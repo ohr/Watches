@@ -11,7 +11,6 @@ import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.model.StopwatchUiState
 import org.ear.watches.ui.components.GlobalControlBar
 import org.ear.watches.ui.dialogs.ClearAllStopwatchesDialog
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test

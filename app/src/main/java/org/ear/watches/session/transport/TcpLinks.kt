@@ -23,6 +23,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
+import org.ear.watches.util.bestEffort
 
 /**
  * [PeerLink] over a connected TCP socket, using [FrameCodec] framing.
@@ -86,7 +87,7 @@ class TcpPeerLink(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        runCatching { socket.close() }
+        bestEffort { socket.close() }
         received.close()
         scope.cancel()
     }
@@ -110,7 +111,7 @@ class TcpPeerLink(
             try {
                 socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MILLIS)
             } catch (e: IOException) {
-                runCatching { socket.close() }
+                bestEffort { socket.close() }
                 throw e
             }
             TcpPeerLink(socket, scope, ioDispatcher, clock)
@@ -154,7 +155,7 @@ class TcpSessionServer(
                     val link = try {
                         linkFactory(socket, scope, ioDispatcher, clock)
                     } catch (_: IOException) {
-                        runCatching { socket.close() }
+                        bestEffort { socket.close() }
                         continue
                     }
                     accepted.send(link)
@@ -169,7 +170,7 @@ class TcpSessionServer(
 
     /** Stops accepting. Links already handed out keep running in the parent scope. */
     override fun close() {
-        runCatching { serverSocket.close() }
+        bestEffort { serverSocket.close() }
         accepted.close()
     }
 }

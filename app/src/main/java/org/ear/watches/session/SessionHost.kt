@@ -65,7 +65,9 @@ class SessionHost(
      */
     suspend fun end(timeout: Duration) {
         endedBy = self.deviceName
-        accepted.keys.forEach { awaitingBye.getOrPut(it) { CompletableDeferred() } }
+        for (linkId in accepted.keys) {
+            if (!awaitingBye.containsKey(linkId)) awaitingBye[linkId] = CompletableDeferred()
+        }
         broadcast(SessionMessage.Ended(self.deviceName))
         withTimeoutOrNull(timeout) { awaitingBye.values.toList().awaitAll() }
     }
@@ -139,7 +141,7 @@ class SessionHost(
 
                     is SessionMessage.Events -> if (isAccepted) {
                         val changed = onClientEvents(message.events)
-                        changed.chunked(SessionMessage.EVENTS_PER_MESSAGE).forEach { broadcast(SessionMessage.Events(it)) }
+                        SessionMessage.eventMessages(changed).forEach { broadcast(it) }
                     }
 
                     is SessionMessage.Bye -> {

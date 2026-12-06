@@ -51,7 +51,10 @@ android {
     }
 
     compileSdk {
-        version = release(37)
+        // 37.1: required by Compose 1.13 (BOM 2026.12.00).
+        version = release(37) {
+            minorApiLevel = 1
+        }
     }
 
     defaultConfig {
@@ -126,6 +129,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    // Shared watches without a common Wi-Fi (Nearby Connections; needs Google Play Services on the device).
+    implementation(libs.play.services.nearby)
     testImplementation(libs.junit.jupiter.api)
     testRuntimeOnly(libs.junit.jupiter.engine)
     testImplementation(libs.junit.jupiter.params)

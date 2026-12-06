@@ -23,7 +23,10 @@ import org.ear.watches.service.StopwatchService
 import org.ear.watches.session.DeviceInfo
 import org.ear.watches.session.SharedSessionController
 import org.ear.watches.session.persistence.FileSessionStore
+import org.ear.watches.session.transport.AutoSessionTransport
+import org.ear.watches.session.transport.NearbySessionTransport
 import org.ear.watches.session.transport.NsdSessionDiscovery
+import org.ear.watches.session.transport.SessionPermissions
 import org.ear.watches.session.transport.WifiLanMonitor
 import org.ear.watches.session.transport.WifiLatencyLock
 import org.ear.watches.session.transport.WifiSessionTransport
@@ -69,7 +72,10 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
         val viewModel = stopwatchViewModel
         SharedSessionController(
             transportFactory = {
-                WifiSessionTransport(WifiLanMonitor(this), NsdSessionDiscovery(this), sessionScope, SystemClock::elapsedRealtimeNanos)
+                val wifi = WifiSessionTransport(
+                    WifiLanMonitor(this), NsdSessionDiscovery(this), sessionScope, SystemClock::elapsedRealtimeNanos
+                )
+                AutoSessionTransport(wifi, nearbyTransport)
             },
             deviceInfo = { DeviceInfo(SettingsRepository(this).deviceId(), Build.MODEL) },
             clock = SystemClock::elapsedRealtimeNanos,
@@ -80,6 +86,15 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
             bootCount = { StopwatchStateRepository.readBootCount(this) }
         ).also(viewModel::attachSession)
     }
+
+    /** Nearby Connections, or null without Google Play Services (then shared watches need Wi-Fi). */
+    private val nearbyTransport: NearbySessionTransport? by lazy {
+        NearbySessionTransport(this, SystemClock::elapsedRealtimeNanos).takeIf { it.playServicesAvailable }
+    }
+
+    /** Runtime permissions shared watches ask for when hosting ([joining] = false) or joining. */
+    fun sharedWatchesPermissions(joining: Boolean): List<String> =
+        SessionPermissions.wifi() + if (nearbyTransport != null) SessionPermissions.nearby(discovering = joining) else emptyList()
 
     /**
      * Shared multi-device sessions. Created on first use only, i.e. never while the

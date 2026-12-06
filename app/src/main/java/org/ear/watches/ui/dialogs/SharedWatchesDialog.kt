@@ -52,6 +52,7 @@ import org.ear.watches.session.SharedSessionController
 import org.ear.watches.session.SharedSessionController.Connection
 import org.ear.watches.session.SharedSessionController.State
 import org.ear.watches.session.transport.HostEndpoint
+import org.ear.watches.session.transport.TransportKind
 import org.ear.watches.session.transport.SessionPermissions
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
@@ -67,6 +68,10 @@ import kotlin.time.Duration.Companion.seconds
 fun SharedWatchesDialog(
     controller: SharedSessionController,
     localWatchCount: Int,
+    /** Runtime permissions for all usable transports (Wi-Fi, Nearby if Play Services exist). */
+    hostPermissions: List<String>,
+    /** As [hostPermissions], plus what finding a host needs (location for Nearby). */
+    joinPermissions: List<String>,
     stationName: String,
     onStationNameChange: (String) -> Unit,
     onDismiss: () -> Unit
@@ -79,6 +84,20 @@ fun SharedWatchesDialog(
     var stationInput by rememberSaveable { mutableStateOf(stationName) }
     var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
+    /** Hosting or joining is being started: buttons off, "Starting…" shown (no double starts). */
+    var starting by remember { mutableStateOf(false) }
+
+    /** Runs a start (host/join) and shows that it is in progress. */
+    fun start(block: suspend () -> Unit) {
+        starting = true
+        scope.launch {
+            try {
+                block()
+            } finally {
+                starting = false
+            }
+        }
+    }
     var confirmJoinCode by remember { mutableStateOf<String?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -86,13 +105,16 @@ fun SharedWatchesDialog(
     ) { results ->
         val action = pendingAction
         pendingAction = null
-        if (results.values.all { it }) action?.invoke() else permissionDenied = true
+        // Go on anyway: each transport checks its own permissions (e.g. Wi-Fi only if Nearby
+        // was denied). The note explains why something may not work.
+        permissionDenied = !results.values.all { it }
+        action?.invoke()
     }
 
-    /** Runs [action] once the local-network permission (Android 17+) is granted. */
-    fun withPermissions(action: () -> Unit) {
+    /** Runs [action] after asking for [permissions] that are not granted yet. */
+    fun withPermissions(permissions: List<String>, action: () -> Unit) {
         permissionDenied = false
-        val missing = SessionPermissions.missing(context, SessionPermissions.wifi())
+        val missing = SessionPermissions.missing(context, permissions)
         if (missing.isEmpty()) {
             action()
         } else {
@@ -101,9 +123,9 @@ fun SharedWatchesDialog(
         }
     }
 
-    fun join(code: String) = withPermissions {
+    fun join(code: String) = withPermissions(joinPermissions) {
         onStationNameChange(stationInput)
-        scope.launch { controller.join(code, stationName = stationInput) }
+        start { controller.join(code, stationName = stationInput) }
     }
 
     AlertDialog(
@@ -123,16 +145,27 @@ fun SharedWatchesDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Problems first: further down they may be outside the visible (capped) area.
+                if (permissionDenied) {
+                    Text(stringResource(R.string.shared_permission_denied), color = MaterialTheme.colorScheme.error)
+                }
+                lastError?.let {
+                    Text(stringResource(R.string.shared_error, it), color = MaterialTheme.colorScheme.error)
+                }
+                if (starting) {
+                    Text(stringResource(R.string.shared_starting), style = MaterialTheme.typography.bodyMedium)
+                }
                 when (val current = state) {
                     State.Idle -> IdleSection(
+                        enabled = !starting,
                         station = stationInput,
                         onStationChange = { stationInput = it.take(MAX_STATION_LENGTH) },
                         code = codeInput,
                         onCodeChange = { codeInput = it.uppercase(Locale.ROOT).filter(Char::isLetterOrDigit).take(12) },
                         onHost = {
-                            withPermissions {
+                            withPermissions(hostPermissions) {
                                 onStationNameChange(stationInput)
-                                scope.launch { controller.host(stationName = stationInput) }
+                                start { controller.host(stationName = stationInput) }
                             }
                         },
                         onJoin = { if (localWatchCount > 0) confirmJoinCode = codeInput else join(codeInput) }
@@ -140,12 +173,6 @@ fun SharedWatchesDialog(
 
                     is State.Hosting -> HostingSection(current, controller)
                     is State.Client -> ClientSection(current, controller)
-                }
-                if (permissionDenied) {
-                    Text(stringResource(R.string.shared_permission_denied), color = MaterialTheme.colorScheme.error)
-                }
-                lastError?.let {
-                    Text(stringResource(R.string.shared_error, it), color = MaterialTheme.colorScheme.error)
                 }
             }
         },
@@ -180,6 +207,7 @@ fun SharedWatchesDialog(
 
 @Composable
 private fun IdleSection(
+    enabled: Boolean,
     station: String,
     onStationChange: (String) -> Unit,
     code: String,
@@ -197,7 +225,7 @@ private fun IdleSection(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth()
     )
-    Button(onClick = onHost, enabled = station.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+    Button(onClick = onHost, enabled = enabled && station.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.shared_host))
     }
     HorizontalDivider()
@@ -209,7 +237,11 @@ private fun IdleSection(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         modifier = Modifier.fillMaxWidth()
     )
-    OutlinedButton(onClick = onJoin, enabled = code.length >= 4 && station.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(
+        onClick = onJoin,
+        enabled = enabled && code.length >= 4 && station.isNotBlank(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Text(stringResource(R.string.shared_join))
     }
 }
@@ -246,7 +278,11 @@ private fun ClientSection(state: State.Client, controller: SharedSessionControll
         text = when (val c = state.connection) {
             Connection.Searching -> stringResource(R.string.shared_status_searching)
             Connection.Connecting -> stringResource(R.string.shared_status_connecting)
-            is Connection.Connected -> stringResource(R.string.shared_status_connected, c.host.deviceName)
+            is Connection.Connected -> stringResource(
+                R.string.shared_status_connected,
+                c.host.deviceName,
+                stringResource(if (c.via == TransportKind.NEARBY) R.string.shared_via_nearby else R.string.shared_via_wifi)
+            )
             is Connection.Disconnected -> stringResource(R.string.shared_status_disconnected, c.reason)
             is Connection.Rejected -> stringResource(R.string.shared_status_rejected, c.reason)
         },
@@ -340,7 +376,8 @@ private fun EventStats(controller: SharedSessionController) {
 private fun monoSmall() = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
 
 private fun describe(endpoint: HostEndpoint): String = when (endpoint) {
-    is HostEndpoint.Wifi -> "${endpoint.host}:${endpoint.port}"
+    is HostEndpoint.Wifi -> "Wi-Fi ${endpoint.host}:${endpoint.port}"
+    is HostEndpoint.Nearby -> "Nearby ${endpoint.name}"
 }
 
 private fun format(value: Double, decimals: Int): String = String.format(Locale.ROOT, "%.${decimals}f", value)

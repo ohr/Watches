@@ -3,6 +3,7 @@ package org.ear.watches.session.protocol
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.ear.watches.data.model.LapRecord
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.session.timeline.SessionEvent
 
@@ -90,35 +91,94 @@ sealed interface SessionMessage {
     companion object {
         const val PROTOCOL_VERSION = 1
 
-        /** Events per message, keeping frames far below the transport limit. */
-        const val EVENTS_PER_MESSAGE = 200
+        /**
+         * Upper bound for one encoded message. Every transport carries a message as one unit
+         * (Nearby: one byte payload of at most 32 KiB), so long histories and many events are
+         * split into several messages instead.
+         */
+        const val MAX_MESSAGE_BYTES = 30 * 1024
 
-        /** Target size of one roster part, well below the 1 MiB frame limit. */
-        const val ROSTER_PART_BYTES = 256 * 1024
+        /** Room for the message envelope (type, version, part numbers) around the content. */
+        private const val ENVELOPE_BYTES = 256
 
         /**
-         * Splits the roster into messages of at most about [maxBytes] each, never splitting a
-         * watch. A single watch whose history alone is too large is sent with its last run only
-         * (the current state; older runs stay on the host).
+         * Splits the roster into messages of at most [maxBytes]. A watch that does not fit into
+         * one message is split into fragments (by runs, and a run with many laps by laps); the
+         * client puts them together again (see [mergeRosterFragments]), so nothing is lost.
          */
-        fun rosterMessages(version: Long, watches: List<StopwatchItem>, maxBytes: Int = ROSTER_PART_BYTES): List<Roster> {
-            val groups = mutableListOf<MutableList<StopwatchItem>>(mutableListOf())
-            var groupBytes = 0
-            for (original in watches) {
-                var watch = original
-                var size = json.encodeToString(StopwatchItem.serializer(), watch).length
-                if (size > maxBytes && watch.runs.size > 1) {
-                    watch = watch.copy(runs = listOf(watch.runs.last()))
-                    size = json.encodeToString(StopwatchItem.serializer(), watch).length
+        fun rosterMessages(version: Long, watches: List<StopwatchItem>, maxBytes: Int = MAX_MESSAGE_BYTES): List<Roster> {
+            val budget = maxBytes - ENVELOPE_BYTES
+            val parts = packBySize(watches.flatMap { fragments(it, budget) }, budget) { size(it) }
+            return parts.mapIndexed { index, part -> Roster(version, part, index, parts.size) }
+        }
+
+        /** Events split into messages of at most [maxBytes]. */
+        fun eventMessages(events: List<SessionEvent>, maxBytes: Int = MAX_MESSAGE_BYTES): List<Events> =
+            packBySize(events, maxBytes - ENVELOPE_BYTES) { json.encodeToString(SessionEvent.serializer(), it).length + 1 }
+                .map { Events(it) }
+
+        /**
+         * Puts roster fragments back together: fragments of the same watch (same ID, in order)
+         * are joined; a run continued in the next fragment (same run index) gets its laps appended.
+         */
+        fun mergeRosterFragments(fragments: List<StopwatchItem>): List<StopwatchItem> {
+            val merged = LinkedHashMap<String, StopwatchItem>()
+            for (fragment in fragments) {
+                val existing = merged[fragment.id]
+                if (existing == null) {
+                    merged[fragment.id] = fragment
+                    continue
                 }
-                if (groupBytes + size > maxBytes && groups.last().isNotEmpty()) {
-                    groups += mutableListOf<StopwatchItem>()
+                val runs = existing.runs.toMutableList()
+                for (run in fragment.runs) {
+                    val last = runs.lastOrNull()
+                    if (last != null && last.runIndex == run.runIndex) {
+                        runs[runs.lastIndex] = last.copy(laps = last.laps + run.laps)
+                    } else {
+                        runs += run
+                    }
+                }
+                merged[fragment.id] = existing.copy(runs = runs)
+            }
+            return merged.values.toList()
+        }
+
+        private fun size(watch: StopwatchItem) = json.encodeToString(StopwatchItem.serializer(), watch).length + 1
+
+        /** [watch] as one piece if it fits into [budget], else split by runs and laps. */
+        private fun fragments(watch: StopwatchItem, budget: Int): List<StopwatchItem> {
+            if (size(watch) <= budget) return listOf(watch)
+            // Every run, and every run part of a long run, carried by an otherwise empty watch.
+            val pieces = watch.runs.flatMap { run ->
+                val single = watch.copy(runs = listOf(run))
+                if (size(single) <= budget) {
+                    listOf(single)
+                } else {
+                    packBySize(run.laps, budget - size(single.copy(runs = listOf(run.copy(laps = emptyList()))))) {
+                        json.encodeToString(LapRecord.serializer(), it).length + 1
+                    }.map { laps -> watch.copy(runs = listOf(run.copy(laps = laps))) }
+                }
+            }.ifEmpty { listOf(watch) }
+            // Join consecutive pieces again as far as they fit.
+            return packBySize(pieces, budget) { size(it) }.map { group ->
+                group.reduce { a, b -> mergeRosterFragments(listOf(a, b)).single() }
+            }
+        }
+
+        /** Greedy packing: consecutive [items] grouped so that each group stays within [budget]. */
+        private fun <T> packBySize(items: List<T>, budget: Int, sizeOf: (T) -> Int): List<List<T>> {
+            val groups = mutableListOf<MutableList<T>>(mutableListOf())
+            var groupBytes = 0
+            for (item in items) {
+                val itemBytes = sizeOf(item)
+                if (groupBytes + itemBytes > budget && groups.last().isNotEmpty()) {
+                    groups += mutableListOf<T>()
                     groupBytes = 0
                 }
-                groups.last() += watch
-                groupBytes += size
+                groups.last() += item
+                groupBytes += itemBytes
             }
-            return groups.mapIndexed { index, group -> Roster(version, group, index, groups.size) }
+            return groups
         }
 
         private val json = Json {

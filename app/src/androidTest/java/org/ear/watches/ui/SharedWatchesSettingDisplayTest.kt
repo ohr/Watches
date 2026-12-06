@@ -72,7 +72,7 @@ class SharedWatchesSettingDisplayTest {
             clock = SystemClock::elapsedRealtimeNanos,
             scope = scope
         )
-        compose.setContent { SharedWatchesDialog(controller = controller, localWatchCount = 0, stationName = "Start", onStationNameChange = {}, onDismiss = {}) }
+        compose.setContent { SharedWatchesDialog(controller = controller, localWatchCount = 0, hostPermissions = emptyList(), joinPermissions = emptyList(), stationName = "Start", onStationNameChange = {}, onDismiss = {}) }
 
         compose.onNodeWithText(context.getString(R.string.shared_title)).assertExists()
         compose.onNodeWithText(context.getString(R.string.shared_host)).assertExists()

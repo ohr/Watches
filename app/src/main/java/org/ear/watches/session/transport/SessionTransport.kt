@@ -48,6 +48,16 @@ sealed interface HostEndpoint {
     data class Wifi(val host: String, val port: Int) : HostEndpoint {
         override val kind get() = TransportKind.WIFI
     }
+
+    /**
+     * Host reachable via Nearby Connections. [name] is what the host advertises (it contains the
+     * code); [endpointId] is only known after discovery and only valid for a while.
+     */
+    @Serializable
+    @SerialName("nearby")
+    data class Nearby(val name: String, val endpointId: String? = null) : HostEndpoint {
+        override val kind get() = TransportKind.NEARBY
+    }
 }
 
 /** A running host: hands out one [PeerLink] per connected client. */

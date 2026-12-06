@@ -101,10 +101,10 @@ class StopwatchTileLogicTest {
         var resetCount = 0
         var fullResetCount = 0
 
-        val onStartStop = { startCount++ }
-        val onLap = { lapCount++ }
-        val onReset = { resetCount++ }
-        val onFullReset = { fullResetCount++ }
+        val onStartStop: () -> Unit = { startCount++ }
+        val onLap: () -> Unit = { lapCount++ }
+        val onReset: () -> Unit = { resetCount++ }
+        val onFullReset: () -> Unit = { fullResetCount++ }
 
         onStartStop()
         assertEquals(1, startCount)

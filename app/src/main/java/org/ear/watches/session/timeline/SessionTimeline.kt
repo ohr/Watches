@@ -2,6 +2,7 @@ package org.ear.watches.session.timeline
 
 import kotlinx.serialization.Serializable
 import org.ear.watches.data.model.StopwatchItem
+import org.ear.watches.session.protocol.SessionMessage
 import org.ear.watches.session.sync.ClockModel
 import org.ear.watches.session.timeline.SessionEvent.Type.LAP
 import org.ear.watches.session.timeline.SessionEvent.Type.RESET
@@ -72,13 +73,13 @@ class SessionTimeline(
      * Parts may arrive in any order. @return true if the roster changed.
      */
     fun applyRosterPart(version: Long, part: Int, parts: Int, watches: List<StopwatchItem>): Boolean {
-        if (parts <= 1) return applyRoster(version, watches)
+        if (parts <= 1) return applyRoster(version, SessionMessage.mergeRosterFragments(watches))
         if (version <= rosterVersion || part !in 0 until parts) return false
         val received = pendingRosterParts.getOrPut(version) { arrayOfNulls(parts) }
         if (received.size != parts) return false
         received[part] = watches
-        if (received.any { it == null }) return false
-        return applyRoster(version, received.flatMap { it.orEmpty() })
+        return !received.any { it == null } &&
+                applyRoster(version, SessionMessage.mergeRosterFragments(received.flatMap { it.orEmpty() }))
     }
 
     /** Master only: edits the roster and bumps its version. */

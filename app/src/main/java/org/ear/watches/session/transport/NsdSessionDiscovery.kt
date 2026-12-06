@@ -18,6 +18,7 @@ import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import org.ear.watches.util.bestEffort
 
 /**
  * Makes a hosted session findable on the local network with DNS-SD (mDNS), and finds it from
@@ -31,7 +32,7 @@ class NsdSessionDiscovery(context: Context) {
     /** Registered advertisement; [close] removes it from the network. */
     inner class Advertisement internal constructor(private val listener: NsdManager.RegistrationListener) : AutoCloseable {
         override fun close() {
-            runCatching { nsdManager.unregisterService(listener) }
+            bestEffort { nsdManager.unregisterService(listener) }
         }
     }
 
@@ -62,7 +63,7 @@ class NsdSessionDiscovery(context: Context) {
                 ?: throw IOException("NSD registration timed out")
             result.getOrThrow()
         } catch (e: Throwable) {
-            runCatching { nsdManager.unregisterService(listener) }
+            bestEffort { nsdManager.unregisterService(listener) }
             throw e
         }
         return Advertisement(listener)
@@ -95,7 +96,7 @@ class NsdSessionDiscovery(context: Context) {
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
         }
         nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
-        awaitClose { runCatching { nsdManager.stopServiceDiscovery(listener) } }
+        awaitClose { bestEffort { nsdManager.stopServiceDiscovery(listener) } }
     }
 
     /** Resolves a found service to an IPv4 endpoint; null if it cannot be resolved. */
@@ -118,7 +119,7 @@ class NsdSessionDiscovery(context: Context) {
             val callback = object : NsdManager.ServiceInfoCallback {
                 override fun onServiceUpdated(serviceInfo: NsdServiceInfo) {
                     if (serviceInfo.hostAddresses.isEmpty() || !continuation.isActive) return
-                    runCatching { nsdManager.unregisterServiceInfoCallback(this) }
+                    bestEffort { nsdManager.unregisterServiceInfoCallback(this) }
                     continuation.resume(Resolved(serviceInfo.hostAddresses, serviceInfo.port))
                 }
 
@@ -130,7 +131,7 @@ class NsdSessionDiscovery(context: Context) {
                 override fun onServiceInfoCallbackUnregistered() = Unit
             }
             nsdManager.registerServiceInfoCallback(service, DirectExecutor, callback)
-            continuation.invokeOnCancellation { runCatching { nsdManager.unregisterServiceInfoCallback(callback) } }
+            continuation.invokeOnCancellation { bestEffort { nsdManager.unregisterServiceInfoCallback(callback) } }
         }
 
     @Suppress("DEPRECATION") // resolveService and NsdServiceInfo.host: the only option before API 34

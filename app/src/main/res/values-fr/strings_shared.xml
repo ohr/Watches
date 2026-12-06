@@ -17,12 +17,15 @@
     <string name="shared_client_code">Rejoint avec le code %1$s</string>
     <string name="shared_status_searching">Recherche de l\'hôte…</string>
     <string name="shared_status_connecting">Connexion…</string>
-    <string name="shared_status_connected">Connecté à %1$s</string>
+    <string name="shared_status_connected">Connecté à %1$s via %2$s</string>
+    <string name="shared_via_wifi">Wi-Fi</string>
+    <string name="shared_via_nearby">Nearby</string>
     <string name="shared_status_disconnected">Non connecté (%1$s), nouvelle tentative…</string>
     <string name="shared_status_rejected">Refusé par l\'hôte : %1$s</string>
     <string name="shared_sync_now">Synchroniser</string>
     <string name="shared_details">Détails de synchronisation</string>
     <string name="shared_syncing">Synchronisation…</string>
+    <string name="shared_starting">Démarrage…</string>
     <string name="shared_no_samples">Pas encore synchronisé</string>
     <string name="shared_endpoint">Adresse : %1$s</string>
     <string name="shared_waiting_for_wifi">En attente du Wi-Fi…</string>

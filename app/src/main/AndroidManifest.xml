@@ -15,6 +15,20 @@
     <!-- Android 17+: runtime permission for mDNS discovery and LAN connections. Requested only
          when the user hosts or joins a shared session. Unknown to (and ignored by) older versions. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Shared watches without a common Wi-Fi: Nearby Connections (Bluetooth / Wi-Fi Direct).
+         Runtime permissions are requested only when hosting or joining. -->
+    <!-- Needed by Nearby on all versions (it aborts otherwise: seen on Android 17). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <!-- Nearby needs location to discover hosts (joining), also on current versions. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
 
     <application
         android:name=".WatchesApplication"

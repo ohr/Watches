@@ -46,36 +46,32 @@ class SyncClient(
     private var nextSeq = 0L
 
     /** Completes when the link is closed or broken. */
-    val closed: Job
-
-    init {
-        closed = scope.launch {
-            try {
-                link.incoming.collect { incoming ->
-                    when (val message = SessionMessage.decode(incoming.payload)) {
-                        is SessionMessage.Welcome -> welcome.complete(message)
-                        is SessionMessage.Reject -> {
-                            welcome.completeExceptionally(SessionRejectedException(message.reason))
-                            link.close()
-                        }
-                        is SessionMessage.SyncResponse -> pending.remove(message.seq)?.complete(
-                            SyncExchange(message.t1, message.t2, message.t3, incoming.receivedAtNanos)
-                        )
-                        is SessionMessage.Ended ->
-                            // Before Welcome: answer to our Hello for an ended session.
-                            if (!welcome.completeExceptionally(SessionEndedException(message.hostName))) {
-                                onSessionMessage(message)
-                            }
-                        is SessionMessage.Roster, is SessionMessage.Events -> onSessionMessage(message)
-                        else -> Unit
+    val closed: Job = scope.launch {
+        try {
+            link.incoming.collect { incoming ->
+                when (val message = SessionMessage.decode(incoming.payload)) {
+                    is SessionMessage.Welcome -> welcome.complete(message)
+                    is SessionMessage.Reject -> {
+                        welcome.completeExceptionally(SessionRejectedException(message.reason))
+                        link.close()
                     }
+                    is SessionMessage.SyncResponse -> pending.remove(message.seq)?.complete(
+                        SyncExchange(message.t1, message.t2, message.t3, incoming.receivedAtNanos)
+                    )
+                    is SessionMessage.Ended ->
+                        // Before Welcome: answer to our Hello for an ended session.
+                        if (!welcome.completeExceptionally(SessionEndedException(message.hostName))) {
+                            onSessionMessage(message)
+                        }
+                    is SessionMessage.Roster, is SessionMessage.Events -> onSessionMessage(message)
+                    else -> Unit
                 }
-            } finally {
-                val gone = IOException("Link closed")
-                welcome.completeExceptionally(gone)
-                pending.values.forEach { it.completeExceptionally(gone) }
-                pending.clear()
             }
+        } finally {
+            val gone = IOException("Link closed")
+            welcome.completeExceptionally(gone)
+            pending.values.forEach { it.completeExceptionally(gone) }
+            pending.clear()
         }
     }
 

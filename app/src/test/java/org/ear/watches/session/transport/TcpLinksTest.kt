@@ -52,7 +52,7 @@ class TcpLinksTest {
     }
 
     @Test
-    fun closingOneSide_endsTheOtherSidesIncomingFlow() = runBlocking {
+    fun closingOneSide_endsTheOtherSidesIncomingFlow(): Unit = runBlocking {
         server().use { server ->
             val client = connect(server)
             val host = server.peers.first()
@@ -63,7 +63,7 @@ class TcpLinksTest {
             assertEquals(listOf("last"), host.incoming.toList().map { String(it.payload) })
             assertFalse(host.isOpen)
             assertFalse(client.isOpen)
-            assertThrows<IOException> { runBlocking { client.send("x".toByteArray()) } }
+            assertThrows<IOException> { client.send("x".toByteArray()) }
         }
     }
 
@@ -86,7 +86,7 @@ class TcpLinksTest {
 
         server.close()
 
-        assertThrows<IOException> { runBlocking { connect(server) } }
+        assertThrows<IOException> { connect(server) }
         client.send("still here".toByteArray())
         assertEquals("still here", String(host.incoming.first().payload))
         client.close()

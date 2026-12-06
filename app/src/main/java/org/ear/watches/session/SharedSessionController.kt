@@ -6,6 +6,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -30,6 +31,7 @@ import org.ear.watches.session.sync.SyncSample
 import org.ear.watches.session.transport.HostEndpoint
 import org.ear.watches.session.transport.HostedSession
 import org.ear.watches.session.transport.SessionTransport
+import org.ear.watches.session.transport.TransportKind
 import java.io.IOException
 import java.security.SecureRandom
 import kotlin.time.Duration
@@ -60,7 +62,7 @@ import kotlin.time.Duration.Companion.seconds
  * @param bootCount Current boot count, to tell whether saved local times are still valid.
  */
 class SharedSessionController(
-    private val transportFactory: () -> SessionTransport,
+    transportFactory: () -> SessionTransport,
     private val deviceInfo: suspend () -> DeviceInfo,
     private val clock: () -> Long,
     private val scope: CoroutineScope,
@@ -97,7 +99,7 @@ class SharedSessionController(
     sealed interface State {
         data object Idle : State
 
-        /** [endpoint] is null while the host waits for Wi-Fi (session continued after a restart). */
+        /** [endpoint] is null while the host waits for a network (session continued after a restart). */
         data class Hosting(
             val sessionId: String,
             val endpoint: HostEndpoint?,
@@ -121,7 +123,8 @@ class SharedSessionController(
     sealed interface Connection {
         data object Searching : Connection
         data object Connecting : Connection
-        data class Connected(val host: DeviceInfo, val remoteDescription: String) : Connection
+        /** [via]: the network in use (Wi-Fi or Nearby). */
+        data class Connected(val host: DeviceInfo, val remoteDescription: String, val via: TransportKind) : Connection
         /** Out of range or host gone; retrying. [reason] is for diagnostics. */
         data class Disconnected(val reason: String) : Connection
         /** Host refused (wrong session, incompatible version); not retrying. */
@@ -177,28 +180,31 @@ class SharedSessionController(
     private val saveRequests = Channel<Unit>(Channel.CONFLATED)
     private val saveMutex = Mutex()
 
-    init {
-        if (store != null) {
-            scope.launch {
-                for (request in saveRequests) {
-                    delay(config.saveDelay)
-                    saveNow()
-                }
-            }
-        }
-    }
     /**
      * Everything of the current session (host or client loop, delayed syncs) runs in this child
      * of [scope]; stopping the session cancels it as a whole.
      */
     @Volatile private var sessionScope: CoroutineScope? = null
 
+    @Volatile private var hosted: HostedSession? = null
+    private val syncTrigger = Channel<Unit>(Channel.CONFLATED)
+
+    init {
+        if (store != null) {
+            // Saves at most every saveDelay: requests arriving meanwhile are conflated into one.
+            scope.launch {
+                saveRequests.consumeEach {
+                    delay(config.saveDelay)
+                    saveNow()
+                }
+            }
+        }
+    }
+
     /** A fresh child scope of [scope] for a new session. */
     private fun newSessionScope(): CoroutineScope =
         CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
             .also { sessionScope = it }
-    @Volatile private var hosted: HostedSession? = null
-    private val syncTrigger = Channel<Unit>(Channel.CONFLATED)
 
     /**
      * Starts hosting a new session; others join with its code. [stationName] (e.g. "Start")
@@ -293,8 +299,9 @@ class SharedSessionController(
     }
 
     /**
-     * Joins [sessionId]. If [endpoint] is known (from the QR code) it is tried first; otherwise,
-     * and whenever it fails, the host is looked up again.
+     * Joins [sessionId] (the code shown on the host). If [endpoint] is known (e.g. saved from an
+     * earlier connection) it is tried first; otherwise, and whenever it fails, the host is looked
+     * up again. [stationName] as for [host].
      */
     suspend fun join(
         sessionId: String,
@@ -523,7 +530,7 @@ class SharedSessionController(
                     try {
                         val welcome = client.handshake()
                         val host = DeviceInfo(welcome.hostDeviceId, welcome.hostDeviceName)
-                        val connected = Connection.Connected(host, link.remoteDescription)
+                        val connected = Connection.Connected(host, link.remoteDescription, target.kind)
                         updateClient { copy(connection = connected, connections = connections + 1) }
                         activeClient = client
                         // Sync first, so events recorded while disconnected get their master time,
@@ -733,9 +740,8 @@ class SharedSessionController(
         }
     }
 
-    /** Events split into messages of at most [SessionMessage.EVENTS_PER_MESSAGE]. */
     private fun eventMessages(events: List<SessionEvent>): List<SessionMessage.Events> =
-        events.chunked(SessionMessage.EVENTS_PER_MESSAGE).map { SessionMessage.Events(it) }
+        SessionMessage.eventMessages(events)
 
     companion object {
         /** No 0/O, 1/I/L: the ID may be read out or typed. */

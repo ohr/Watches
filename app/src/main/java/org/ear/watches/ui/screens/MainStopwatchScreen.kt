@@ -551,6 +551,8 @@ fun MainStopwatchScreen(
         SharedWatchesDialog(
             controller = application.sharedSession,
             localWatchCount = if (uiState.session != null) 0 else uiState.stopwatches.size,
+            hostPermissions = application.sharedWatchesPermissions(joining = false),
+            joinPermissions = application.sharedWatchesPermissions(joining = true),
             stationName = uiState.settings.stationName.ifBlank { Build.MODEL },
             onStationNameChange = viewModel::setStationName,
             onDismiss = { showSharedWatches = false }

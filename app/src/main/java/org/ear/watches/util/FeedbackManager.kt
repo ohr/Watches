@@ -134,7 +134,7 @@ class FeedbackManager(context: Context) {
     }
 
     fun release() {
-        tracks.values.forEach { runCatching { it.release() } }
+        tracks.values.forEach { bestEffort { it.release() } }
     }
 
     companion object {

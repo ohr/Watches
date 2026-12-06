@@ -150,7 +150,7 @@ object RaceResultsFormatter {
         subsecondSeparator: String = "."
     ): String = formatSingleStopwatchResults(null, watch, precision, nowNanos, subsecondSeparator)
 
-    /** Shared watches: " [station] (provisional)" after a lap; empty for local laps. */
+    /** Shared watches: " station (provisional)" after a lap; empty for local laps. */
     private fun lapSourceSuffix(context: Context?, lap: LapRecord): String {
         val station = lap.sourceStation?.let { " [$it]" }.orEmpty()
         val provisional = if (lap.provisional) " (${getString(context, R.string.label_provisional) ?: "provisional"})" else ""

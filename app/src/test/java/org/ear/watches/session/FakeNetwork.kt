@@ -25,8 +25,20 @@ import kotlin.time.Duration.Companion.milliseconds
 class FakeNetwork(
     private val scope: CoroutineScope,
     private val nowMillis: () -> Long,
-    var latencyMillis: (toHost: Boolean) -> Long = { 2 }
+    var latencyMillis: (toHost: Boolean) -> Long = { 2 },
+    /** Which kind of network this plays: its endpoints are Wi-Fi or Nearby endpoints. */
+    private val kind: TransportKind = TransportKind.WIFI
 ) {
+    private fun endpointFor(sessionId: String, port: Int): HostEndpoint = when (kind) {
+        TransportKind.WIFI -> HostEndpoint.Wifi("fake", port)
+        TransportKind.NEARBY -> HostEndpoint.Nearby("cw-$sessionId", port.toString())
+    }
+
+    private fun portOf(endpoint: HostEndpoint): Int = when (endpoint) {
+        is HostEndpoint.Wifi -> endpoint.port
+        is HostEndpoint.Nearby -> endpoint.endpointId?.toIntOrNull() ?: -1
+    }
+
     /** False = devices out of range: discovery finds nothing and connecting fails. */
     var reachable = true
 
@@ -56,7 +68,7 @@ class FakeNetwork(
     fun breakAllLinks() = links.toList().forEach { it.abort() }
 
     fun transport(clock: () -> Long): SessionTransport = object : SessionTransport {
-        override val kind = TransportKind.WIFI
+        override val kind = this@FakeNetwork.kind
 
         override suspend fun isAvailable() = reachable
 
@@ -66,7 +78,7 @@ class FakeNetwork(
             val peers = Channel<PeerLink>(Channel.UNLIMITED)
             hosts[port] = Host(sessionId, peers, clock)
             return object : HostedSession {
-                override val endpoint = HostEndpoint.Wifi("fake", port)
+                override val endpoint = endpointFor(sessionId, port)
                 override val peers: Flow<PeerLink> = peers.receiveAsFlow()
                 override fun close() {
                     hosts.remove(port)
@@ -81,12 +93,11 @@ class FakeNetwork(
                 delay(timeout)
                 return null
             }
-            return hosts.entries.firstOrNull { it.value.sessionId == sessionId }?.let { HostEndpoint.Wifi("fake", it.key) }
+            return hosts.entries.firstOrNull { it.value.sessionId == sessionId }?.let { endpointFor(sessionId, it.key) }
         }
 
         override suspend fun connect(endpoint: HostEndpoint): PeerLink {
-            endpoint as HostEndpoint.Wifi
-            val host = hosts[endpoint.port]
+            val host = hosts[portOf(endpoint)]
             if (!reachable || host == null) throw IOException("Unreachable")
             val clientEnd = FakeLink(clock, toHost = false, "host")
             val hostEnd = FakeLink(host.clock, toHost = true, "client")
