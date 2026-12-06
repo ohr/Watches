@@ -29,12 +29,12 @@
     <string name="dialog_edit_watch_name_label">Nom</string>
     <string name="dialog_edit_watch_color_label">Couleur</string>
 
-    <string name="dialog_name_run_title">Nommer la session</string>
+    <string name="dialog_name_run_title">Nommer la course</string>
     <string name="dialog_name_run_subtitle">Le chronomètre continue de tourner en arrière-plan</string>
-    <string name="dialog_name_run_label">Nom de la session</string>
-    <string name="cd_edit_run_name">Modifier le nom de la session</string>
-    <string name="dialog_name_run_proposed">Noms de session enregistrés</string>
-    <string name="cd_remove_proposed_session">Supprimer le nom de session</string>
+    <string name="dialog_name_run_label">Nom de la course</string>
+    <string name="cd_edit_run_name">Modifier le nom de la course</string>
+    <string name="dialog_name_run_proposed">Noms de course enregistrés</string>
+    <string name="cd_remove_proposed_run_name">Supprimer le nom de course</string>
 
     <string name="dialog_batch_add_title">Ajouter plusieurs chronomètres</string>
     <string name="dialog_batch_add_count_label">Nombre</string>
@@ -46,6 +46,8 @@
     <string name="btn_deselect_all">Tout désélectionner</string>
 
     <string name="dialog_settings_title">Paramètres</string>
+    <string name="settings_group_display">Affichage</string>
+    <string name="settings_group_behavior">Commandes</string>
     <string name="setting_sound">Signaux sonores</string>
     <string name="setting_sound_desc">Jouer un signal sonore lors des clics</string>
     <string name="setting_haptics">Vibreur</string>
@@ -131,7 +133,7 @@
     <string name="btn_append">Ajouter</string>
     <string name="import_empty_toast">Le fichier de sauvegarde ne contient aucun chronomètre</string>
     <string name="import_error_invalid_file">Fichier .watches.json invalide ou corrompu</string>
-    <string name="import_blocked_in_session">Importation impossible pendant une session partagée</string>
+    <string name="import_blocked_in_session">Importation impossible lorsque les chronos sont partagés</string>
 
     <!-- Stopwatch Detail Modal -->
     <string name="label_start_time">Heure de début</string>
@@ -143,7 +145,7 @@
     <string name="header_total_time">Temps total</string>
     <string name="cd_stopwatch_details">Afficher les détails du chronomètre</string>
     <string name="cd_close_details">Fermer les détails</string>
-    <string name="cd_delete_runs">Supprimer toutes les sessions</string>
+    <string name="cd_delete_runs">Supprimer toutes les courses</string>
 
     <!-- Accessibility / Content Descriptions -->
     <string name="cd_decrease_count">Diminuer le nombre</string>
@@ -168,22 +170,6 @@
     <!-- Help Dialog & Tooltips -->
     <string name="cd_help">Aide</string>
     <string name="dialog_help_title">Aide &amp; Guide rapide</string>
-    <string name="help_vol_keys_title">Boutons de volume physiques</string>
-    <string name="help_vol_keys_desc">Volume+ = Tout démarrer / Temps au tour pour le chrono ciblé\nVolume- = Arrêter le chrono ciblé / Maintenir pour tout réinitialiser une fois arrêté</string>
-    <string name="help_reset_title">Contrôles du bouton Réinitialiser</string>
-    <string name="help_reset_desc">Appui court: Réinitialise le temps affiché à 0 et prépare une nouvelle session de course (Course 1, Course 2, …).\nAppui long (&gt;0,3s) : Effectue une suppression complète de toutes les sessions de course et de l\'historique des tours.</string>
-    <string name="help_pace_trend_title">Indicateur de tendance d\'allure</string>
-    <string name="help_pace_trend_desc">Vert ▼ indique un tour plus rapide que le précédent, Rouge ▲ indique un tour plus lent.</string>
-    <string name="help_roster_title">Liste d\'athlètes enregistrés</string>
-    <string name="help_roster_desc">La modification des noms enregistre automatiquement les athlètes. Dans le menu d\'ajout par lot, cochez les athlètes pour créer leurs chronos.</string>
-    <string name="help_csv_title">Exportation &amp; Fichiers CSV</string>
-    <string name="help_csv_desc">Partagez les résultats sous forme de résumé texte ou de fichier .csv pour Excel et Google Sheets.</string>
-    <string name="help_details_title">Vue détaillée &amp; Export</string>
-    <string name="help_details_desc">Appuyez sur l\'icône info d\'un chronomètre pour consulter l\'historique des sessions et exporter les résultats individuels. Les chronomètres arrêtés disposent d\'un bouton \"Supprimer les sessions\" dans la vue détaillée pour effacer l\'historique.</string>
-    <string name="help_settings_title">Paramètres de précision &amp; d\'affichage</string>
-    <string name="help_settings_desc">Configurez séparément la précision du temps en cours et des résultats/tours, les thèmes, la taille du texte, le tri automatique, le maintien de l\'écran allumé et la langue.</string>
-    <string name="help_run_naming_title">Nommer les sessions</string>
-    <string name="help_run_naming_desc">Appuyez longuement sur Démarrer pour nommer une session avec des puces rapides. Vous pouvez aussi renommer les sessions dans les détails.</string>
 
     <!-- Pace Trend & Delta Strings -->
     <string name="cd_pace_faster">Plus rapide</string>
@@ -209,10 +195,10 @@
     <string name="setting_running_notification">Notification en cours</string>
     <string name="setting_running_notification_desc">Afficher les chronos en cours avec les commandes Tour/Arrêt dans une notification et maintenir le chronométrage en arrière-plan</string>
     <string name="setting_shared_watches">Chronos partagés</string>
-    <string name="setting_shared_watches_desc">Chronométrer une session avec d\'autres appareils (par exemple à différents points de la piste). Affiche les commandes de session ; le Wi-Fi ou les appareils à proximité ne sont utilisés que pendant une session partagée</string>
+    <string name="setting_shared_watches_desc">Chronométrer avec d\'autres appareils (par exemple à différents points de la piste). Affiche les commandes pour héberger et rejoindre ; le Wi-Fi ou les appareils à proximité ne sont utilisés que lorsque les chronos sont partagés</string>
     <string name="btn_shared_host_join">Héberger ou rejoindre…</string>
     <string name="a11y_action_full_reset">Réinitialisation complète (effacer l\'historique)</string>
-    <string name="a11y_action_start_and_name_run">Démarrer et nommer la session</string>
+    <string name="a11y_action_start_and_name_run">Démarrer et nommer la course</string>
     <plurals name="dialog_batch_add_confirm">
         <item quantity="one">Ajouter %1$d chronomètre</item>
         <item quantity="many">Ajouter %1$d chronomètres</item>

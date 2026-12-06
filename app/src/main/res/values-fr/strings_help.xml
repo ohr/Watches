@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Help &amp; quick guide (HelpDialog), grouped into sections. -->
+<resources>
+    <string name="help_section_timing">Chronométrage</string>
+    <string name="help_start_title">Démarrer, arrêter, tour</string>
+    <string name="help_start_desc">Démarrer lance un chrono, Arrêter l\'arrête ; Tour enregistre un temps intermédiaire. Le bouton en haut lance tous les chronos arrêtés en même temps (Tout démarrer) ; tant que des chronos tournent, il les arrête tous (Tout arrêter).</string>
+    <string name="help_reset_title">Réinitialiser</string>
+    <string name="help_reset_desc">Réinitialiser, appui court : remet le temps à 0 et commence une nouvelle course (Course 1, Course 2, …) ; les courses précédentes sont conservées.\nRéinitialiser, appui long : supprime toutes les courses et tous les tours du chrono.\nTout réinitialiser, en haut, fait de même pour tous les chronos (seulement si aucun ne tourne).</string>
+    <string name="help_focus_title">Focus &amp; boutons de volume</string>
+    <string name="help_focus_desc">Le chrono avec le focus (cadre bleu) est celui dont le prochain tour est attendu en premier ; touchez un chrono pour lui donner le focus.\nVolume+ = tout démarrer / tour du chrono avec le focus\nVolume− = arrêter le chrono avec le focus ; maintenir pour tout réinitialiser si aucun ne tourne</string>
+    <string name="help_notification_title">Notification</string>
+    <string name="help_notification_desc">Tant qu\'un chrono tourne, une notification silencieuse affiche son temps avec Tour et Arrêt, même écran verrouillé. Elle peut être désactivée dans les paramètres.</string>
+    <string name="help_pace_title">Tendance d\'allure</string>
+    <string name="help_pace_desc">Vert ▼ : le tour était plus rapide que le précédent. Rouge ▲ : plus lent.</string>
+    <string name="help_section_watches">Gérer les chronos</string>
+    <string name="help_add_title">Ajouter &amp; noms d\'athlètes</string>
+    <string name="help_add_desc">Ajouter un chrono en ajoute un, Ajout par lot plusieurs à la fois : numérotés ou en cochant des noms d\'athlètes enregistrés. Les noms sont enregistrés lorsque vous les modifiez.</string>
+    <string name="help_edit_title">Modifier &amp; ordre</string>
+    <string name="help_edit_desc">Touchez un nom pour le modifier ainsi que la couleur. Sans tri automatique, maintenez et faites glisser un chrono pour le déplacer ; sinon l\'app trie par nom ou par prochain tour attendu.</string>
+    <string name="help_minimize_title">Réduire</string>
+    <string name="help_minimize_desc">L\'icône à côté de (i) réduit un chrono à sa ligne de titre avec son temps et le place à la fin, p. ex. pour les athlètes chronométrés par quelqu\'un d\'autre. Tout démarrer/arrêter l\'incluent toujours ; les boutons de volume et le focus non.</string>
+    <string name="help_remove_title">Supprimer</string>
+    <string name="help_remove_desc">La corbeille d\'un chrono le supprime ; l\'icône en haut supprime tous les chronos (seulement si aucun ne tourne).</string>
+    <string name="help_section_results">Courses &amp; résultats</string>
+    <string name="help_run_naming_title">Nommer les courses</string>
+    <string name="help_run_naming_desc">Appuyez longuement sur Démarrer ou Tout démarrer pour démarrer et nommer la course (p. ex. « Échauffement », « Série 2 »), avec vos noms enregistrés en suggestion. Les courses peuvent aussi être renommées plus tard dans les détails.</string>
+    <string name="help_details_title">Détails</string>
+    <string name="help_details_desc">L\'icône (i) affiche toutes les courses d\'un chrono avec leurs tours, temps et écarts, et permet de les partager. Les courses d\'un chrono arrêté peuvent y être supprimées.</string>
+    <string name="help_share_title">Partage &amp; sauvegarde</string>
+    <string name="help_share_desc">Partagez les résultats en texte (messageries) ou en tableau .csv (Excel, Google Sheets), ou tous les chronos comme fichier de sauvegarde. Importer restaure une sauvegarde (remplacer ou ajouter).</string>
+    <string name="help_section_shared">Chronos partagés</string>
+    <string name="help_shared_title">Chronométrer ensemble</string>
+    <string name="help_shared_desc">Plusieurs appareils chronomètrent les mêmes athlètes, p. ex. au départ et à l\'arrivée. Activez « Chronos partagés » dans les paramètres, puis ouvrez « Héberger ou rejoindre… ».</string>
+    <string name="help_host_title">Héberger &amp; rejoindre</string>
+    <string name="help_host_desc">Un appareil démarre comme hôte et affiche un code ; les autres le saisissent pour rejoindre. Rejoindre remplace les chronos de l\'appareil par ceux de l\'hôte. Seul l\'hôte gère les athlètes ; chaque appareil peut démarrer, arrêter et prendre des tours.</string>
+    <string name="help_station_title">Noms de poste</string>
+    <string name="help_station_desc">Chaque appareil a un nom de poste (p. ex. « 200 m », « Arrivée »). Les détails et les exports indiquent quel poste a pris chaque temps. « provisoire » signifie que le temps sera encore légèrement corrigé à la prochaine synchronisation.</string>
+    <string name="help_network_title">Wi-Fi ou Nearby</string>
+    <string name="help_network_desc">Sur le même Wi-Fi, les appareils se connectent par celui-ci ; sinon via Nearby (Bluetooth, Wi-Fi Direct ; nécessite les services Google Play). Android demande les autorisations la première fois ; rejoindre via Nearby nécessite aussi la localisation.</string>
+    <string name="help_offline_title">Hors de portée &amp; fin</string>
+    <string name="help_offline_desc">Perdre la connexion n\'est pas un problème : chaque appareil enregistre ses temps, qui sont réconciliés à la reconnexion, même après un redémarrage de l\'app. Quand l\'hôte met fin à la connexion, chaque appareil garde ses chronos.</string>
+    <string name="help_section_settings">Paramètres</string>
+    <string name="help_settings_title">Affichage &amp; comportement</string>
+    <string name="help_settings_desc">Précision du temps en cours et des résultats/tours, thème, taille du texte, langue, tri automatique, écran allumé, son, vibration, boutons de volume, notification et chronos partagés.</string>
+</resources>

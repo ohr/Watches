@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Help &amp; quick guide (HelpDialog), grouped into sections. -->
+<resources>
+    <string name="help_section_timing">Timing</string>
+    <string name="help_start_title">Start, Stop, Lap</string>
+    <string name="help_start_desc">Start starts a watch, Stop stops it; Lap takes a split time. The button at the top starts all stopped watches at once (Start All); while watches are running, it stops all of them (Stop All).</string>
+    <string name="help_reset_title">Reset</string>
+    <string name="help_reset_desc">Reset, short tap: sets the time to 0 and starts a new run (Run 1, Run 2, …); earlier runs are kept.\nReset, long press: deletes all runs and laps of the watch.\nReset All at the top does the same for all watches (only while none is running).</string>
+    <string name="help_focus_title">Focus &amp; volume buttons</string>
+    <string name="help_focus_desc">The watch with the focus (blue frame) is the one whose next lap is expected first; tap a watch to focus it.\nVolume+ = start all / lap for the focused watch\nVolume− = stop the focused watch; hold to reset all when none is running</string>
+    <string name="help_notification_title">Notification</string>
+    <string name="help_notification_desc">While a watch is running, a silent notification shows its time with Lap and Stop, also when the screen is locked. It can be turned off in the settings.</string>
+    <string name="help_pace_title">Pace trend</string>
+    <string name="help_pace_desc">Green ▼: the lap was faster than the previous one. Red ▲: slower.</string>
+    <string name="help_section_watches">Managing watches</string>
+    <string name="help_add_title">Adding &amp; athlete names</string>
+    <string name="help_add_desc">Add Watch adds one watch, Batch Add many at once: numbered, or by ticking saved athlete names. Names are saved when you edit them.</string>
+    <string name="help_edit_title">Editing &amp; order</string>
+    <string name="help_edit_desc">Tap a name to change it and the color. Without automatic sorting, long-press and drag a watch to move it; otherwise the app sorts by name or by the next expected lap.</string>
+    <string name="help_minimize_title">Minimizing</string>
+    <string name="help_minimize_desc">The icon next to (i) shrinks a watch to its title row with its time and moves it to the end, e.g. for athletes someone else is timing. Start/stop all still include it; the volume buttons and the focus do not.</string>
+    <string name="help_remove_title">Removing</string>
+    <string name="help_remove_desc">The bin on a watch removes it; the icon at the top removes all watches (only when none is running).</string>
+    <string name="help_section_results">Runs &amp; results</string>
+    <string name="help_run_naming_title">Naming runs</string>
+    <string name="help_run_naming_desc">Long-press Start or Start All to start and name the run (e.g. \"Warm-up\", \"Heat 2\"), with your saved names as suggestions. Runs can also be renamed later in the details.</string>
+    <string name="help_details_title">Details</string>
+    <string name="help_details_desc">The (i) icon shows all runs of a watch with their laps, times and deltas, and lets you share them. A stopped watch\'s runs can be deleted there.</string>
+    <string name="help_share_title">Sharing &amp; backup</string>
+    <string name="help_share_desc">Share results as text (messengers) or as a .csv table (Excel, Google Sheets), or all watches as a backup file. Import restores a backup (replace or add).</string>
+    <string name="help_section_shared">Shared watches</string>
+    <string name="help_shared_title">Timing together</string>
+    <string name="help_shared_desc">Several devices time the same athletes, e.g. at the start and at the finish. Turn on \"Shared Watches\" in the settings, then open \"Host or Join…\".</string>
+    <string name="help_host_title">Host &amp; join</string>
+    <string name="help_host_desc">One device starts as host and shows a code; the others enter it to join. Joining replaces the watches on that device with the host\'s. Only the host manages the athletes; every device can start, stop and take laps.</string>
+    <string name="help_station_title">Station names</string>
+    <string name="help_station_desc">Each device has a station name (e.g. \"200 m\", \"Finish\"). The details and exports show which station took each time. \"Provisional\" means the time is still corrected slightly by the next clock sync.</string>
+    <string name="help_network_title">Wi-Fi or Nearby</string>
+    <string name="help_network_desc">On the same Wi-Fi the devices connect through it; otherwise via Nearby (Bluetooth, Wi-Fi Direct; needs Google Play services). Android asks for permissions the first time; joining via Nearby also needs the location permission.</string>
+    <string name="help_offline_title">Out of range &amp; ending</string>
+    <string name="help_offline_desc">Losing the connection is fine: times are recorded on each device and matched up when it reconnects, also after the app was closed. When the host ends the connection, every device keeps its watches.</string>
+    <string name="help_section_settings">Settings</string>
+    <string name="help_settings_title">Display &amp; behavior</string>
+    <string name="help_settings_desc">Precision of the running time and of results/laps, theme, text size, language, automatic sorting, keeping the screen on, sound, vibration, volume buttons, notification and shared watches.</string>
+</resources>

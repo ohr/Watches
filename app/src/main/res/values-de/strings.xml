@@ -14,7 +14,7 @@
     <!-- Global Bar Actions -->
     <string name="action_start_all">Starten</string>
     <string name="action_stop_all">Stoppen</string>
-    <string name="action_reset_all">Alle Zurück</string>
+    <string name="action_reset_all">Alle zurück</string>
     <string name="action_add_watch">Neue Uhr</string>
     <string name="action_batch_add">Mehrere Uhren</string>
     <string name="action_share">Teilen</string>
@@ -29,12 +29,12 @@
     <string name="dialog_edit_watch_name_label">Name</string>
     <string name="dialog_edit_watch_color_label">Farbe</string>
 
-    <string name="dialog_name_run_title">Session benennen</string>
+    <string name="dialog_name_run_title">Lauf benennen</string>
     <string name="dialog_name_run_subtitle">Stoppuhr läuft im Hintergrund weiter</string>
-    <string name="dialog_name_run_label">Session-Name</string>
-    <string name="cd_edit_run_name">Session-Name bearbeiten</string>
-    <string name="dialog_name_run_proposed">Gespeicherte Session-Namen</string>
-    <string name="cd_remove_proposed_session">Session-Name entfernen</string>
+    <string name="dialog_name_run_label">Laufname</string>
+    <string name="cd_edit_run_name">Laufname bearbeiten</string>
+    <string name="dialog_name_run_proposed">Gespeicherte Laufnamen</string>
+    <string name="cd_remove_proposed_run_name">Laufname entfernen</string>
 
     <string name="dialog_batch_add_title">Mehrere Stoppuhren Hinzufügen</string>
     <string name="dialog_batch_add_count_label">Anzahl</string>
@@ -46,6 +46,8 @@
     <string name="btn_deselect_all">Alle abwählen</string>
 
     <string name="dialog_settings_title">Einstellungen</string>
+    <string name="settings_group_display">Anzeige</string>
+    <string name="settings_group_behavior">Bedienung</string>
     <string name="setting_sound">Tonsignale</string>
     <string name="setting_sound_desc">Akustische Signale bei Tastendruck abspielen</string>
     <string name="setting_haptics">Vibration</string>
@@ -131,7 +133,7 @@
     <string name="btn_append">Anhängen</string>
     <string name="import_empty_toast">Sicherungsdatei enthält keine Stoppuhren</string>
     <string name="import_error_invalid_file">Ungültige oder beschädigte .watches.json Datei</string>
-    <string name="import_blocked_in_session">Import ist während einer gemeinsamen Session nicht möglich</string>
+    <string name="import_blocked_in_session">Import ist bei gemeinsamen Stoppuhren nicht möglich</string>
 
     <!-- Stopwatch Detail Modal -->
     <string name="label_start_time">Startzeit</string>
@@ -168,22 +170,6 @@
     <!-- Help Dialog & Tooltips -->
     <string name="cd_help">Hilfe</string>
     <string name="dialog_help_title">Hilfe &amp; Kurzanleitung</string>
-    <string name="help_vol_keys_title">Lautstärketasten</string>
-    <string name="help_vol_keys_desc">Lauter = Alle starten / Rundenzeit für fokussierte Stoppuhr\nLeiser = Fokussierte Stoppuhr stoppen / Gedrückt halten, um alle zurückzusetzen, wenn gestoppt</string>
-    <string name="help_reset_title">Zurücksetzen-Steuerung</string>
-    <string name="help_reset_desc">Kurz drücken: Setzt die Anzeigezeit auf 0 zurück und bereitet einen neuen Lauf vor (Lauf 1, Lauf 2, …).\nLange drücken: Löscht alle Läufe und den Rundenverlauf vollständig.</string>
-    <string name="help_pace_trend_title">Rundentrend-Anzeige</string>
-    <string name="help_pace_trend_desc">Grün ▼ zeigt eine schnellere Runde als die vorherige an, Rot ▲ eine langsamere Runde.</string>
-    <string name="help_roster_title">Gespeicherte Athleten-Liste</string>
-    <string name="help_roster_desc">Beim Bearbeiten von Namen werden diese automatisch in Ihrer Liste gespeichert. Im Dialog \'Mehrere Uhren\' können Sie Athleten aus der Liste auswählen.</string>
-    <string name="help_csv_title">Export &amp; CSV-Tabellen</string>
-    <string name="help_csv_desc">Teilen Sie Ergebnisse als Text für Messenger oder als .csv-Tabelle für Excel und Google Sheets.</string>
-    <string name="help_details_title">Detailansicht &amp; Export</string>
-    <string name="help_details_desc">Tippen Sie auf das Info-Symbol einer Stoppuhr, um den Verlauf der Läufe anzuzeigen und Einzelergebnisse zu exportieren. Gestoppte Stoppuhren bieten in der Detailansicht die Schaltfläche \"Läufe löschen\", um den Verlauf zu leeren.</string>
-    <string name="help_settings_title">Präzisions- &amp; Anzeige-Einstellungen</string>
-    <string name="help_settings_desc">Konfigurieren Sie getrennte Genauigkeit für laufende Zeit und Ergebnisse/Runden, Themes, Textskalierung, automatische Sortierung, Bildschirm anlassen und Spracheinstellungen.</string>
-    <string name="help_run_naming_title">Sessions benennen</string>
-    <string name="help_run_naming_desc">Drücken Sie lange auf Start oder Starten, um eine Session zu benennen. Sie können Sessions auch nachträglich in den Details umbenennen.</string>
 
     <!-- Pace Trend & Delta Strings -->
     <string name="cd_pace_faster">Schneller</string>
@@ -209,10 +195,10 @@
     <string name="setting_running_notification">Benachrichtigung bei laufender Zeit</string>
     <string name="setting_running_notification_desc">Laufende Stoppuhren mit Runden-/Stopp-Steuerung in einer Benachrichtigung anzeigen und die Zeitmessung im Hintergrund aktiv halten</string>
     <string name="setting_shared_watches">Gemeinsame Stoppuhren</string>
-    <string name="setting_shared_watches_desc">Eine Session zusammen mit anderen Geräten messen (z. B. an verschiedenen Punkten der Bahn). Zeigt die Session-Steuerung; WLAN oder Geräte in der Nähe werden nur während einer geteilten Session genutzt</string>
+    <string name="setting_shared_watches_desc">Mit anderen Geräten gemeinsam messen (z. B. an verschiedenen Punkten der Bahn). Zeigt die Bedienung zum Hosten und Beitreten; WLAN oder Geräte in der Nähe werden nur genutzt, solange Stoppuhren geteilt werden</string>
     <string name="btn_shared_host_join">Verbindung…</string>
     <string name="a11y_action_full_reset">Vollständig zurücksetzen (Verlauf löschen)</string>
-    <string name="a11y_action_start_and_name_run">Starten und Session benennen</string>
+    <string name="a11y_action_start_and_name_run">Starten und Lauf benennen</string>
     <plurals name="dialog_batch_add_confirm">
         <item quantity="one">%1$d Stoppuhr hinzufügen</item>
         <item quantity="other">%1$d Stoppuhren hinzufügen</item>

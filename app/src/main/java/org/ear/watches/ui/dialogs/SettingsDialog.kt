@@ -3,6 +3,7 @@ package org.ear.watches.ui.dialogs
 import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -90,147 +91,170 @@ fun SettingsDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Running Display Precision Dropdown
-                SettingDropdown(
-                    label = stringResource(R.string.setting_running_display_precision),
-                    selectedLabel = precisionLabel(settings.runningDisplayPrecision),
-                    options = AppPrecision.entries,
-                    optionLabel = { precisionLabel(it) },
-                    onOptionSelected = onSetRunningDisplayPrecision
-                )
+                // Two groups; side by side when the dialog is wide enough.
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val displayGroup: @Composable () -> Unit = {
+                        SettingsGroupTitle(stringResource(R.string.settings_group_display))
+                        // 1. Running Display Precision Dropdown
+                        SettingDropdown(
+                            label = stringResource(R.string.setting_running_display_precision),
+                            selectedLabel = precisionLabel(settings.runningDisplayPrecision),
+                            options = AppPrecision.entries,
+                            optionLabel = { precisionLabel(it) },
+                            onOptionSelected = onSetRunningDisplayPrecision
+                        )
 
-                // 2. Result & Lap Precision Dropdown
-                SettingDropdown(
-                    label = stringResource(R.string.setting_time_precision),
-                    selectedLabel = precisionLabel(settings.timePrecision),
-                    options = AppPrecision.entries,
-                    optionLabel = { precisionLabel(it) },
-                    onOptionSelected = onSetPrecision
-                )
+                        // 2. Result & Lap Precision Dropdown
+                        SettingDropdown(
+                            label = stringResource(R.string.setting_time_precision),
+                            selectedLabel = precisionLabel(settings.timePrecision),
+                            options = AppPrecision.entries,
+                            optionLabel = { precisionLabel(it) },
+                            onOptionSelected = onSetPrecision
+                        )
 
-                // 3. Theme Mode Dropdown
-                SettingDropdown(
-                    label = stringResource(R.string.setting_theme_mode),
-                    selectedLabel = themeModeLabel(settings.themeMode),
-                    options = AppThemeMode.entries,
-                    optionLabel = { themeModeLabel(it) },
-                    onOptionSelected = onSetThemeMode
-                )
+                        // 3. Theme Mode Dropdown
+                        SettingDropdown(
+                            label = stringResource(R.string.setting_theme_mode),
+                            selectedLabel = themeModeLabel(settings.themeMode),
+                            options = AppThemeMode.entries,
+                            optionLabel = { themeModeLabel(it) },
+                            onOptionSelected = onSetThemeMode
+                        )
 
-                // 4. Font Size Scale Dropdown
-                SettingDropdown(
-                    label = stringResource(R.string.setting_font_size),
-                    selectedLabel = fontSizeLabel(settings.fontSizeScale),
-                    options = AppFontSize.entries,
-                    optionLabel = { fontSizeLabel(it) },
-                    onOptionSelected = onSetFontSizeScale
-                )
+                        // 4. Font Size Scale Dropdown
+                        SettingDropdown(
+                            label = stringResource(R.string.setting_font_size),
+                            selectedLabel = fontSizeLabel(settings.fontSizeScale),
+                            options = AppFontSize.entries,
+                            optionLabel = { fontSizeLabel(it) },
+                            onOptionSelected = onSetFontSizeScale
+                        )
 
-                // 5. Language Dropdown
-                SettingDropdown(
-                    label = stringResource(R.string.setting_language),
-                    selectedLabel = stringResource(settings.language.labelResId),
-                    options = AppLanguage.entries,
-                    optionLabel = { stringResource(it.labelResId) },
-                    onOptionSelected = { language ->
-                        onLanguageSelected(language)
-                        onSetLanguage(language)
+                        // 5. Language Dropdown
+                        SettingDropdown(
+                            label = stringResource(R.string.setting_language),
+                            selectedLabel = stringResource(settings.language.labelResId),
+                            options = AppLanguage.entries,
+                            optionLabel = { stringResource(it.labelResId) },
+                            onOptionSelected = { language ->
+                                onLanguageSelected(language)
+                                onSetLanguage(language)
+                            }
+                        )
+
+                        HorizontalDivider()
+
+                        // Dynamic Colors Switch (Android 12+)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            SettingSwitchRow(
+                                title = stringResource(R.string.setting_dynamic_color),
+                                description = stringResource(R.string.setting_dynamic_color_desc),
+                                checked = settings.useDynamicColor,
+                                onToggle = onToggleDynamicColor
+                            )
+
+                            HorizontalDivider()
+                        }
                     }
-                )
+                    val behaviorGroup: @Composable () -> Unit = {
+                        SettingsGroupTitle(stringResource(R.string.settings_group_behavior))
+                        // Sound Cues Switch
+                        SettingSwitchRow(
+                            title = stringResource(R.string.setting_sound),
+                            description = stringResource(R.string.setting_sound_desc),
+                            checked = settings.soundEnabled,
+                            onToggle = onToggleSound
+                        )
 
-                HorizontalDivider()
+                        HorizontalDivider()
 
-                // Dynamic Colors Switch (Android 12+)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    SettingSwitchRow(
-                        title = stringResource(R.string.setting_dynamic_color),
-                        description = stringResource(R.string.setting_dynamic_color_desc),
-                        checked = settings.useDynamicColor,
-                        onToggle = onToggleDynamicColor
-                    )
+                        // Haptic Vibration Switch
+                        SettingSwitchRow(
+                            title = stringResource(R.string.setting_haptics),
+                            description = stringResource(R.string.setting_haptics_desc),
+                            checked = settings.hapticsEnabled,
+                            onToggle = onToggleHaptics
+                        )
 
-                    HorizontalDivider()
-                }
+                        HorizontalDivider()
 
-                // Sound Cues Switch
-                SettingSwitchRow(
-                    title = stringResource(R.string.setting_sound),
-                    description = stringResource(R.string.setting_sound_desc),
-                    checked = settings.soundEnabled,
-                    onToggle = onToggleSound
-                )
+                        // Hardware Volume Keys Control Switch
+                        SettingSwitchRow(
+                            title = stringResource(R.string.setting_hardware_keys),
+                            description = stringResource(R.string.setting_hardware_keys_desc),
+                            checked = settings.hardwareVolumeKeysEnabled,
+                            onToggle = onToggleHardwareKeys
+                        )
 
-                HorizontalDivider()
+                        HorizontalDivider()
 
-                // Haptic Vibration Switch
-                SettingSwitchRow(
-                    title = stringResource(R.string.setting_haptics),
-                    description = stringResource(R.string.setting_haptics_desc),
-                    checked = settings.hapticsEnabled,
-                    onToggle = onToggleHaptics
-                )
+                        // Auto-Sort Dropdown
+                        SettingDropdown(
+                            label = stringResource(R.string.setting_auto_sort),
+                            selectedLabel = autoSortLabel(settings.autoSortOption),
+                            options = AppAutoSortOption.entries,
+                            optionLabel = { autoSortLabel(it) },
+                            onOptionSelected = onSetAutoSortOption
+                        )
 
-                HorizontalDivider()
+                        HorizontalDivider()
 
-                // Hardware Volume Keys Control Switch
-                SettingSwitchRow(
-                    title = stringResource(R.string.setting_hardware_keys),
-                    description = stringResource(R.string.setting_hardware_keys_desc),
-                    checked = settings.hardwareVolumeKeysEnabled,
-                    onToggle = onToggleHardwareKeys
-                )
+                        // Keep Screen Awake Switch
+                        SettingSwitchRow(
+                            title = stringResource(R.string.setting_keep_screen_on),
+                            description = stringResource(R.string.setting_keep_screen_on_desc),
+                            checked = settings.keepScreenOnWhileRunning,
+                            onToggle = onToggleKeepScreenOn
+                        )
 
-                HorizontalDivider()
+                        HorizontalDivider()
 
-                // Auto-Sort Dropdown
-                SettingDropdown(
-                    label = stringResource(R.string.setting_auto_sort),
-                    selectedLabel = autoSortLabel(settings.autoSortOption),
-                    options = AppAutoSortOption.entries,
-                    optionLabel = { autoSortLabel(it) },
-                    onOptionSelected = onSetAutoSortOption
-                )
+                        // Running-notification / background service switch
+                        SettingSwitchRow(
+                            title = stringResource(R.string.setting_running_notification),
+                            description = stringResource(R.string.setting_running_notification_desc),
+                            checked = settings.showRunningNotification,
+                            onToggle = onToggleRunningNotification
+                        )
 
-                HorizontalDivider()
+                        HorizontalDivider()
 
-                // Keep Screen Awake Switch
-                SettingSwitchRow(
-                    title = stringResource(R.string.setting_keep_screen_on),
-                    description = stringResource(R.string.setting_keep_screen_on_desc),
-                    checked = settings.keepScreenOnWhileRunning,
-                    onToggle = onToggleKeepScreenOn
-                )
+                        // Shared watches (multi-device sessions); hides all session controls when off
+                        SettingSwitchRow(
+                            title = stringResource(R.string.setting_shared_watches),
+                            description = stringResource(R.string.setting_shared_watches_desc),
+                            checked = settings.sharedWatchesEnabled,
+                            onToggle = onToggleSharedWatches
+                        )
+                        if (settings.sharedWatchesEnabled) {
+                            OutlinedButton(
+                                onClick = onOpenSharedWatches,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(stringResource(R.string.btn_shared_host_join))
+                            }
+                        }
 
-                HorizontalDivider()
-
-                // Running-notification / background service switch
-                SettingSwitchRow(
-                    title = stringResource(R.string.setting_running_notification),
-                    description = stringResource(R.string.setting_running_notification_desc),
-                    checked = settings.showRunningNotification,
-                    onToggle = onToggleRunningNotification
-                )
-
-                HorizontalDivider()
-
-                // Shared watches (multi-device sessions); hides all session controls when off
-                SettingSwitchRow(
-                    title = stringResource(R.string.setting_shared_watches),
-                    description = stringResource(R.string.setting_shared_watches_desc),
-                    checked = settings.sharedWatchesEnabled,
-                    onToggle = onToggleSharedWatches
-                )
-                if (settings.sharedWatchesEnabled) {
-                    OutlinedButton(
-                        onClick = onOpenSharedWatches,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(stringResource(R.string.btn_shared_host_join))
+                        HorizontalDivider()
+                    }
+                    if (maxWidth >= SETTINGS_TWO_COLUMN_MIN_WIDTH) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                displayGroup()
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                behaviorGroup()
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            displayGroup()
+                            behaviorGroup()
+                        }
                     }
                 }
-
-                HorizontalDivider()
 
                 // Reset Settings to Default Button
                 OutlinedButton(
@@ -264,6 +288,20 @@ fun SettingsDialog(
                 Text(stringResource(R.string.btn_done))
             }
         }
+    )
+}
+
+/** From this width on, the two setting groups are shown side by side. */
+private val SETTINGS_TWO_COLUMN_MIN_WIDTH = 600.dp
+
+@Composable
+private fun SettingsGroupTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium.copy(
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
     )
 }
 

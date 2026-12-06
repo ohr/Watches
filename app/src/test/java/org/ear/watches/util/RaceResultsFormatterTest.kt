@@ -146,7 +146,7 @@ class RaceResultsFormatterTest {
     @Test
     fun formatAsCsv_emptyList_returnsHeaderOnly() {
         val csv = RaceResultsFormatter.formatAsCsv(emptyList())
-        assertEquals("\"Athlete\",\"Run Session\",\"Lap Number\",\"Lap Time\",\"Total Time\"", csv)
+        assertEquals("\"Athlete\",\"Run\",\"Lap Number\",\"Lap Time\",\"Total Time\"", csv)
     }
 
     @Test
@@ -172,7 +172,7 @@ class RaceResultsFormatterTest {
 
         val csv = RaceResultsFormatter.formatSingleAsCsv(item, precision = AppPrecision.HUNDREDTHS)
         val expected = listOf(
-            "\"Athlete\",\"Run Session\",\"Lap Number\",\"Lap Time\",\"Total Time\"",
+            "\"Athlete\",\"Run\",\"Lap Number\",\"Lap Time\",\"Total Time\"",
             "\"Athlete Alpha\",\"Run 1\",\"1\",\"00:20.00\",\"00:20.00\"",
             "\"Athlete Alpha\",\"Run 1\",\"2\",\"00:30.00\",\"00:50.00\""
         ).joinToString("\n")
@@ -219,7 +219,7 @@ class RaceResultsFormatterTest {
 
         val csv = RaceResultsFormatter.formatAsCsv(listOf(item1, item2), precision = AppPrecision.HUNDREDTHS)
         val expected = listOf(
-            "\"Athlete\",\"Run Session\",\"Lap Number\",\"Lap Time\",\"Total Time\"",
+            "\"Athlete\",\"Run\",\"Lap Number\",\"Lap Time\",\"Total Time\"",
             "\"Athlete Alpha\",\"Run 1\",\"1\",\"00:15.00\",\"00:15.00\"",
             "\"Athlete Beta\",\"Run 1\",\"1\",\"00:12.00\",\"00:12.00\"",
             "\"Athlete Beta\",\"Run 1\",\"2\",\"00:14.00\",\"00:26.00\""
@@ -268,7 +268,7 @@ class RaceResultsFormatterTest {
     @Test
     fun formatAsCsv_sharedWatches_addsStationAndProvisionalColumns() {
         val lines = RaceResultsFormatter.formatAsCsv(listOf(sharedWatch()), AppPrecision.SECONDS).lines()
-        assertEquals("\"Athlete\",\"Run Session\",\"Lap Number\",\"Lap Time\",\"Total Time\",\"Station\",\"Provisional\"", lines[0])
+        assertEquals("\"Athlete\",\"Run\",\"Lap Number\",\"Lap Time\",\"Total Time\",\"Station\",\"Provisional\"", lines[0])
         assertTrue(lines[1].endsWith(",\"200 m\",\"\""), lines[1])
         assertTrue(lines[2].endsWith(",\"Finish\",\"yes\""), lines[2])
     }

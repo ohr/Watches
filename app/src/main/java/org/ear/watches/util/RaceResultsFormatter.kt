@@ -165,7 +165,7 @@ object RaceResultsFormatter {
         // Station columns only for results from shared watches, so other exports stay unchanged.
         val withStations = stopwatches.any { watch -> watch.allLaps.any { it.sourceStation != null } }
         val stationHeader = if (withStations) ",\"Station\",\"Provisional\"" else ""
-        sb.appendLine("\"Athlete\",\"Run Session\",\"Lap Number\",\"Lap Time\",\"Total Time\"$stationHeader")
+        sb.appendLine("\"Athlete\",\"Run\",\"Lap Number\",\"Lap Time\",\"Total Time\"$stationHeader")
 
         stopwatches.forEach { watch ->
             val escapedName = watch.name.replace("\"", "\"\"")

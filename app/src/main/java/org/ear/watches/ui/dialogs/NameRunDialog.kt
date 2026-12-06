@@ -146,7 +146,7 @@ private fun ProposedSessionChipsSection(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.cd_remove_proposed_session),
+                                    contentDescription = stringResource(R.string.cd_remove_proposed_run_name),
                                     modifier = Modifier.size(14.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

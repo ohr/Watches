@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Help &amp; quick guide (HelpDialog), grouped into sections. -->
+<resources>
+    <string name="help_section_timing">Stoppen</string>
+    <string name="help_start_title">Starten, Stoppen, Runde</string>
+    <string name="help_start_desc">„Start“ startet eine Uhr, „Stopp“ hält sie an; „Runde“ nimmt eine Zwischenzeit. Die Schaltfläche oben startet alle gestoppten Uhren gleichzeitig („Starten“); solange Uhren laufen, stoppt sie alle („Stoppen“).</string>
+    <string name="help_reset_title">Zurücksetzen</string>
+    <string name="help_reset_desc">„Zurück“ kurz tippen: setzt die Zeit auf 0 und beginnt einen neuen Lauf (Lauf 1, Lauf 2, …); frühere Läufe bleiben erhalten.\n„Zurück“ lange drücken: löscht alle Läufe und Runden der Uhr.\n„Alle zurück“ oben macht dasselbe für alle Uhren (nur, solange keine läuft).</string>
+    <string name="help_focus_title">Fokus &amp; Lautstärketasten</string>
+    <string name="help_focus_desc">Die Uhr mit Fokus (blauer Rahmen) ist die, deren nächste Runde als Nächstes erwartet wird; Antippen setzt den Fokus.\nLauter = alle starten / Runde für die Uhr im Fokus\nLeiser = Uhr im Fokus stoppen; halten setzt alle zurück, wenn keine läuft</string>
+    <string name="help_notification_title">Benachrichtigung</string>
+    <string name="help_notification_desc">Solange eine Uhr läuft, zeigt eine lautlose Benachrichtigung ihre Zeit mit „Runde“ und „Stopp“, auch bei gesperrtem Bildschirm. Abschaltbar in den Einstellungen.</string>
+    <string name="help_pace_title">Tempo-Trend</string>
+    <string name="help_pace_desc">Grün ▼: Die Runde war schneller als die vorige. Rot ▲: langsamer.</string>
+    <string name="help_section_watches">Uhren verwalten</string>
+    <string name="help_add_title">Hinzufügen &amp; Athletennamen</string>
+    <string name="help_add_desc">„Neue Uhr“ fügt eine Uhr hinzu, „Mehrere Uhren“ viele auf einmal: nummeriert oder durch Ankreuzen gespeicherter Athletennamen. Namen werden beim Bearbeiten gespeichert.</string>
+    <string name="help_edit_title">Bearbeiten &amp; Reihenfolge</string>
+    <string name="help_edit_desc">Namen antippen, um ihn und die Farbe zu ändern. Ohne automatische Sortierung lässt sich eine Uhr lange drücken und verschieben; sonst sortiert die App nach Name oder nächster erwarteter Runde.</string>
+    <string name="help_minimize_title">Minimieren</string>
+    <string name="help_minimize_desc">Das Symbol neben (i) verkleinert eine Uhr auf ihre Titelzeile mit der Zeit und stellt sie ans Ende, z. B. für Athleten, die jemand anderes stoppt. „Alle starten/stoppen“ wirken weiter auf sie, Lautstärketasten und Fokus nicht.</string>
+    <string name="help_remove_title">Entfernen</string>
+    <string name="help_remove_desc">Der Papierkorb an einer Uhr entfernt sie; das Symbol oben entfernt alle Uhren (nur, wenn keine läuft).</string>
+    <string name="help_section_results">Läufe &amp; Ergebnisse</string>
+    <string name="help_run_naming_title">Läufe benennen</string>
+    <string name="help_run_naming_desc">Lange auf Start oder „Starten“ drücken, um zu starten und den Lauf zu benennen (z. B. „Einlaufen“, „Vorlauf 2“), mit gespeicherten Namen als Vorschlag. Läufe lassen sich auch später in den Details umbenennen.</string>
+    <string name="help_details_title">Details</string>
+    <string name="help_details_desc">Das (i)-Symbol zeigt alle Läufe einer Uhr mit Runden, Zeiten und Abweichungen und lässt sie teilen. Bei einer gestoppten Uhr lassen sich dort die Läufe löschen.</string>
+    <string name="help_share_title">Teilen &amp; Sichern</string>
+    <string name="help_share_desc">Ergebnisse als Text (Messenger) oder als .csv-Tabelle (Excel, Google Sheets) teilen, oder alle Uhren als Sicherungsdatei. „Importieren“ stellt eine Sicherung wieder her (ersetzen oder hinzufügen).</string>
+    <string name="help_section_shared">Gemeinsame Stoppuhren</string>
+    <string name="help_shared_title">Gemeinsam messen</string>
+    <string name="help_shared_desc">Mehrere Geräte stoppen dieselben Athleten, z. B. am Start und im Ziel. In den Einstellungen „Gemeinsame Stoppuhren“ einschalten, dann „Verbindung…“ öffnen.</string>
+    <string name="help_host_title">Host &amp; Beitreten</string>
+    <string name="help_host_desc">Ein Gerät startet als Host und zeigt einen Code, die anderen geben ihn ein und treten bei. Beim Beitreten werden die Uhren des Geräts durch die des Hosts ersetzt. Nur der Host verwaltet die Athleten; jedes Gerät kann starten, stoppen und Runden nehmen.</string>
+    <string name="help_station_title">Stationsnamen</string>
+    <string name="help_station_desc">Jedes Gerät hat einen Stationsnamen (z. B. „200 m“, „Ziel“). Details und Exporte zeigen, welche Station welche Zeit genommen hat. „vorläufig“ heißt: Die Zeit wird bei der nächsten Synchronisierung noch leicht korrigiert.</string>
+    <string name="help_network_title">WLAN oder Nearby</string>
+    <string name="help_network_desc">Im selben WLAN verbinden sich die Geräte darüber, sonst über Nearby (Bluetooth, WLAN-Direkt; braucht Google-Play-Dienste). Android fragt beim ersten Mal nach Berechtigungen; zum Beitreten über Nearby braucht es auch den Standort.</string>
+    <string name="help_offline_title">Außer Reichweite &amp; Beenden</string>
+    <string name="help_offline_desc">Ein Verbindungsabbruch ist kein Problem: Jedes Gerät erfasst seine Zeiten weiter, sie werden beim Wiederverbinden abgeglichen, auch nach einem Neustart der App. Beendet der Host die Verbindung, behalten alle Geräte ihre Uhren.</string>
+    <string name="help_section_settings">Einstellungen</string>
+    <string name="help_settings_title">Anzeige &amp; Verhalten</string>
+    <string name="help_settings_desc">Genauigkeit der laufenden Zeit und der Ergebnisse/Runden, Design, Textgröße, Sprache, automatische Sortierung, Bildschirm anlassen, Ton, Vibration, Lautstärketasten, Benachrichtigung und gemeinsame Stoppuhren.</string>
+</resources>
