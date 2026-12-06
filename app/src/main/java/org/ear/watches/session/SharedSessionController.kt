@@ -3,6 +3,8 @@ package org.ear.watches.session
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -28,6 +30,8 @@ import org.ear.watches.session.transport.HostedSession
 import org.ear.watches.session.transport.SessionTransport
 import java.io.IOException
 import java.security.SecureRandom
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Entry point for shared sessions: hosts a session, or joins one and keeps its clock in sync.
@@ -67,9 +71,9 @@ class SharedSessionController(
     }
 
     data class Config(
-        val syncIntervalMillis: Long = 20_000,
-        val reconnectDelayMillis: Long = 3_000,
-        val discoveryTimeoutMillis: Long = 10_000
+        val syncInterval: Duration = 20.seconds,
+        val reconnectDelay: Duration = 3.seconds,
+        val discoveryTimeout: Duration = 10.seconds
     )
 
     sealed interface State {
@@ -133,7 +137,16 @@ class SharedSessionController(
 
     private val lifecycle = Mutex()
     private var transport: SessionTransport? = null
-    @Volatile private var job: Job? = null
+    /**
+     * Everything of the current session (host or client loop, delayed syncs) runs in this child
+     * of [scope]; stopping the session cancels it as a whole.
+     */
+    @Volatile private var sessionScope: CoroutineScope? = null
+
+    /** A fresh child scope of [scope] for a new session. */
+    private fun newSessionScope(): CoroutineScope =
+        CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+            .also { sessionScope = it }
     private var hosted: HostedSession? = null
     private val syncTrigger = Channel<Unit>(Channel.CONFLATED)
 
@@ -164,7 +177,7 @@ class SharedSessionController(
         latencyLock.acquire()
         refreshProjection()
         // The host and its per-client coroutines live in this job, so stopping cancels them all.
-        job = scope.launch {
+        newSessionScope().launch {
             val host = SessionHost(
                 sessionId, self, clock, this,
                 snapshot = {
@@ -208,7 +221,7 @@ class SharedSessionController(
         _state.value = State.Client(sessionId, Connection.Searching, emptyList(), syncing = false)
         latencyLock.acquire()
         refreshProjection()
-        job = scope.launch { clientLoop(transport, self, sessionId, endpoint) }
+        newSessionScope().launch { clientLoop(transport, self, sessionId, endpoint) }
     }
 
     /**
@@ -224,24 +237,24 @@ class SharedSessionController(
         syncTrigger.trySend(Unit)
     }
 
-    /** Runs a sync burst [delayMillis] from now, e.g. shortly after a lap was taken. */
-    fun syncSoon(delayMillis: Long = 1_500) {
+    /** Runs a sync burst [delay] from now, e.g. shortly after a lap was taken. */
+    fun syncSoon(delay: Duration = 1.5.seconds) {
         if (_state.value !is State.Client) return
-        // A child of the session job: cancelled with the session, never fires in the next one.
-        val sessionJob = job ?: return
-        scope.launch(sessionJob) {
-            delay(delayMillis)
+        // In the session's scope: cancelled with the session, never fires in the next one.
+        val session = sessionScope ?: return
+        session.launch {
+            delay(delay)
             syncTrigger.trySend(Unit)
         }
     }
 
     private fun stopLocked() {
         if (_state.value != State.Idle) latencyLock.release()
-        job?.cancel()
-        job = null
+        sessionScope?.cancel()
+        sessionScope = null
         hosted?.close()
         hosted = null
-        while (syncTrigger.tryReceive().isSuccess) Unit
+        syncTrigger.tryReceive() // Drop a pending sync request (conflated: at most one).
         synchronized(timelineLock) {
             timeline = null
             hosting = false
@@ -266,21 +279,21 @@ class SharedSessionController(
         while (currentCoroutineContext().isActive) {
             setConnection(Connection.Searching)
             val target = try {
-                endpoint ?: transport.discover(sessionId, config.discoveryTimeoutMillis)
+                endpoint ?: transport.discover(sessionId, config.discoveryTimeout)
             } catch (e: IOException) {
                 // E.g. NSD refused to start discovery: retry like "not found".
                 setConnection(Connection.Disconnected(e.message ?: e.toString()))
-                delay(config.reconnectDelayMillis)
+                delay(config.reconnectDelay)
                 continue
             } catch (e: SecurityException) {
                 // Local-network permission missing or revoked.
                 setConnection(Connection.Disconnected(e.message ?: e.toString()))
-                delay(config.reconnectDelayMillis)
+                delay(config.reconnectDelay)
                 continue
             }
             if (target == null) {
                 setConnection(Connection.Disconnected("Session not found"))
-                delay(config.reconnectDelayMillis)
+                delay(config.reconnectDelay)
                 continue
             }
             setConnection(Connection.Connecting)
@@ -306,7 +319,7 @@ class SharedSessionController(
                         sendToHost(synchronized(timelineLock) { timeline?.ownEvents.orEmpty() })
                         while (link.isOpen) {
                             // Wait for the next interval, an explicit request, or the link closing.
-                            withTimeoutOrNull(config.syncIntervalMillis) {
+                            withTimeoutOrNull(config.syncInterval) {
                                 select {
                                     syncTrigger.onReceive { }
                                     client.closed.onJoin { }
@@ -332,7 +345,7 @@ class SharedSessionController(
             } catch (e: SecurityException) {
                 setConnection(Connection.Disconnected(e.message ?: e.toString()))
             }
-            delay(config.reconnectDelayMillis)
+            delay(config.reconnectDelay)
         }
     }
 

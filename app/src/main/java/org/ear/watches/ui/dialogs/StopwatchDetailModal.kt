@@ -82,6 +82,8 @@ fun StopwatchDetailModal(
     tickerFlow: StateFlow<Long>,
     onDeleteRuns: (String) -> Unit = {},
     onUpdateRunName: (watchId: String, runIndex: Int, newName: String) -> Unit = { _, _, _ -> },
+    /** False during shared watches: run names are not shared between devices yet. */
+    canRenameRuns: Boolean = true,
     onRemoveProposedSessionName: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -167,7 +169,7 @@ fun StopwatchDetailModal(
                                 effectiveRunsCount = effectiveRuns.size,
                                 timeFormatter = timeFormatter,
                                 subsecondSeparator = subsecondSeparator,
-                                onRenameRun = { renamingRun = run }
+                                onRenameRun = if (canRenameRuns) ({ renamingRun = run }) else null
                             )
                         }
                     }
@@ -311,7 +313,7 @@ private fun RunCard(
     effectiveRunsCount: Int,
     timeFormatter: SimpleDateFormat,
     subsecondSeparator: String,
-    onRenameRun: () -> Unit,
+    onRenameRun: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val runStartString = if (run.startTimeMillis > 0L) {
@@ -375,16 +377,18 @@ private fun RunCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    IconButton(
-                        onClick = onRenameRun,
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = stringResource(R.string.cd_edit_session_name),
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                            modifier = Modifier.size(16.dp)
-                        )
+                    if (onRenameRun != null) {
+                        IconButton(
+                            onClick = onRenameRun,
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = stringResource(R.string.cd_edit_session_name),
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
                 LiveText(

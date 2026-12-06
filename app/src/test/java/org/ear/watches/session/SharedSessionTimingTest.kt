@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 private const val MS = 1_000_000L
 private const val S = 1_000_000_000L
@@ -52,7 +54,7 @@ class SharedSessionTimingTest {
         )
         assertTrue(host.host())
         client.join((host.state.value as State.Hosting).sessionId)
-        withTimeout(60_000) {
+        withTimeout(1.minutes) {
             client.state.first { it is State.Client && it.connection is Connection.Connected && it.samples.isNotEmpty() }
             client.watches.first { it?.size == roster.size }
         }
@@ -60,7 +62,7 @@ class SharedSessionTimingTest {
     }
 
     private suspend fun SharedSessionController.awaitWatch(id: String, predicate: (StopwatchItem) -> Boolean): StopwatchItem =
-        withTimeout(600_000) { watches.first { list -> list?.firstOrNull { it.id == id }?.let(predicate) == true } }!!
+        withTimeout(10.minutes) { watches.first { list -> list?.firstOrNull { it.id == id }?.let(predicate) == true } }!!
             .first { it.id == id }
 
     @Test
@@ -71,7 +73,7 @@ class SharedSessionTimingTest {
         s.host.record(Type.START, listOf("anna"), hostClock()(), 0)
         val onClient = s.client.awaitWatch("anna") { it.isRunning }
 
-        advanceTimeBy(10_000)
+        advanceTimeBy(10.seconds)
         val elapsedOnClient = onClient.getElapsedNanos(clientClock()())
         val elapsedOnHost = s.host.watches.value!!.first { it.id == "anna" }.getElapsedNanos(hostClock()())
         assertTrue(abs(elapsedOnClient - elapsedOnHost) < 2 * MS, "client ${elapsedOnClient / 1e6} vs host ${elapsedOnHost / 1e6} ms")
@@ -84,7 +86,7 @@ class SharedSessionTimingTest {
         val startAt = hostClock()()
         s.host.record(Type.START, listOf("anna"), startAt, 0)
         s.client.awaitWatch("anna") { it.isRunning }
-        advanceTimeBy(42_000)
+        advanceTimeBy(42.seconds)
 
         val trueLapHostTime = hostClock()()
         s.client.record(Type.LAP, listOf("anna"), clientClock()(), 0)
@@ -95,7 +97,7 @@ class SharedSessionTimingTest {
         assertTrue(abs(lap.totalTimeNanos - (trueLapHostTime - startAt)) < 2 * MS)
 
         // The sync shortly after the lap makes it final.
-        withTimeout(60_000) { s.client.stats.first { it.ownEvents == 1 && it.ownProvisional == 0 } }
+        withTimeout(1.minutes) { s.client.stats.first { it.ownEvents == 1 && it.ownProvisional == 0 } }
     }
 
     @Test
@@ -107,10 +109,10 @@ class SharedSessionTimingTest {
 
         s.network.reachable = false
         s.network.breakAllLinks()
-        advanceTimeBy(30_000)
+        advanceTimeBy(30.seconds)
         val lap1 = hostClock()() - startAt
         s.client.record(Type.LAP, listOf("anna"), clientClock()(), 0)
-        advanceTimeBy(31_000)
+        advanceTimeBy(31.seconds)
         val lap2 = hostClock()() - startAt
         s.client.record(Type.LAP, listOf("anna"), clientClock()(), 0)
         // Meanwhile the host recorded a lap of its own between the two client laps (15 s ago).
@@ -122,7 +124,7 @@ class SharedSessionTimingTest {
         assertEquals(1, s.host.watches.value!!.first { it.id == "anna" }.currentRunLaps.size)
 
         // Back in range after the race.
-        advanceTimeBy(120_000)
+        advanceTimeBy(2.minutes)
         s.network.reachable = true
         val laps = s.host.awaitWatch("anna") { it.currentRunLaps.size == 3 }.currentRunLaps
 
@@ -142,10 +144,10 @@ class SharedSessionTimingTest {
         val s = connected()
 
         s.host.editRoster { it + StopwatchItem(id = "cara", name = "Cara", pastelColorHex = 3) }
-        withTimeout(60_000) { s.client.watches.first { list -> list?.any { it.name == "Cara" } == true } }
+        withTimeout(1.minutes) { s.client.watches.first { list -> list?.any { it.name == "Cara" } == true } }
 
         s.client.editRoster { emptyList() }
-        advanceTimeBy(5_000)
+        advanceTimeBy(5.seconds)
         assertEquals(3, s.host.watches.value!!.size)
         assertEquals(3, s.client.watches.value!!.size)
     }
@@ -165,7 +167,7 @@ class SharedSessionTimingTest {
         val sessionId = (s.host.state.value as State.Hosting).sessionId
         s.host.record(Type.START, listOf("anna"), hostClock()(), 0)
         s.client.awaitWatch("anna") { it.isRunning }
-        advanceTimeBy(10_000)
+        advanceTimeBy(10.seconds)
         s.client.record(Type.LAP, listOf("anna"), clientClock()(), 0)
         s.host.awaitWatch("anna") { it.currentRunLaps.size == 1 }
 
@@ -173,7 +175,7 @@ class SharedSessionTimingTest {
         s.client.join(sessionId)
         // The lap from the first join comes back from the host.
         s.client.awaitWatch("anna") { it.currentRunLaps.size == 1 }
-        advanceTimeBy(10_000)
+        advanceTimeBy(10.seconds)
         s.client.record(Type.LAP, listOf("anna"), clientClock()(), 0)
 
         // Event IDs of the second join must not collide with the first: the host gets lap 2.

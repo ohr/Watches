@@ -14,6 +14,8 @@ import org.ear.watches.session.transport.PeerLink
 import org.ear.watches.session.transport.SessionTransport
 import org.ear.watches.session.transport.TransportKind
 import java.io.IOException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * In-memory network for tests, driven by virtual time ([nowMillis], e.g. the test scheduler).
@@ -66,10 +68,10 @@ class FakeNetwork(
             }
         }
 
-        override suspend fun discover(sessionId: String, timeoutMillis: Long): HostEndpoint? {
+        override suspend fun discover(sessionId: String, timeout: Duration): HostEndpoint? {
             discoveryError?.let { throw it }
             if (!reachable) {
-                delay(timeoutMillis)
+                delay(timeout)
                 return null
             }
             return hosts.entries.firstOrNull { it.value.sessionId == sessionId }?.let { HostEndpoint.Wifi("fake", it.key) }
@@ -101,7 +103,7 @@ class FakeNetwork(
         private val outbox = Channel<Pair<ByteArray, Long>>(Channel.UNLIMITED)
         private val pump: Job = scope.launch {
             for ((payload, deliverAt) in outbox) {
-                delay((deliverAt - nowMillis()).coerceAtLeast(0))
+                delay((deliverAt - nowMillis()).coerceAtLeast(0).milliseconds)
                 if (peer.open && !blackhole) peer.inbox.trySend(IncomingMessage(payload, peer.clock()))
             }
             // Like TCP: the other side sees the close after all data sent before it.

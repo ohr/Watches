@@ -134,6 +134,29 @@ class StopwatchViewModelSessionTest {
     }
 
     @Test
+    fun uiState_knowsTheRole_andWhatMayBeEdited() {
+        val vm = viewModel()
+        assertTrue(vm.uiState.value.canEditWatches && vm.uiState.value.canImport && vm.uiState.value.canNameRuns)
+
+        val client = FakeSession(isHost = false, roster = listOf(anna))
+        vm.attachSession(client)
+        client.begin()
+        val asClient = vm.uiState.value
+        assertEquals(false, asClient.session?.isHost)
+        assertFalse(asClient.canEditWatches || asClient.canImport || asClient.canNameRuns)
+
+        client.end()
+        assertEquals(null, vm.uiState.value.session)
+        assertTrue(vm.uiState.value.canEditWatches)
+
+        val host = FakeSession(isHost = true, roster = listOf(anna))
+        val hostVm = viewModel().apply { attachSession(host); host.begin() }
+        val asHost = hostVm.uiState.value
+        assertTrue(asHost.canEditWatches)
+        assertFalse(asHost.canImport || asHost.canNameRuns)
+    }
+
+    @Test
     fun leavingSession_keepsLastWatchesAsLocalWatches() {
         val vm = viewModel()
         val session = FakeSession(isHost = false, roster = listOf(anna))

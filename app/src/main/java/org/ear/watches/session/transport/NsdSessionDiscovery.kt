@@ -16,7 +16,8 @@ import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.Executor
 import kotlin.coroutines.resume
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Makes a hosted session findable on the local network with DNS-SD (mDNS), and finds it from
@@ -57,7 +58,7 @@ class NsdSessionDiscovery(context: Context) {
         nsdManager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
         try {
             // Some NSD implementations never call back; do not hang (the caller holds a lock).
-            val result = withTimeoutOrNull(REGISTRATION_TIMEOUT_MILLIS) { registered.await() }
+            val result = withTimeoutOrNull(REGISTRATION_TIMEOUT) { registered.await() }
                 ?: throw IOException("NSD registration timed out")
             result.getOrThrow()
         } catch (e: Throwable) {
@@ -67,10 +68,10 @@ class NsdSessionDiscovery(context: Context) {
         return Advertisement(listener)
     }
 
-    /** Finds the host of [sessionId]; null if it was not found within [timeoutMillis]. */
-    suspend fun find(sessionId: String, timeoutMillis: Long): HostEndpoint.Wifi? {
+    /** Finds the host of [sessionId]; null if it was not found within [timeout]. */
+    suspend fun find(sessionId: String, timeout: Duration): HostEndpoint.Wifi? {
         val wanted = serviceNameFor(sessionId)
-        return withTimeoutOrNull(timeoutMillis.milliseconds) {
+        return withTimeoutOrNull(timeout) {
             discoveredServices()
                 // NSD may append " (2)" etc. on a name conflict.
                 .mapNotNull { found -> if (found.serviceName.startsWith(wanted)) resolve(found) else null }
@@ -154,7 +155,7 @@ class NsdSessionDiscovery(context: Context) {
 
     companion object {
         const val SERVICE_TYPE = "_coachwatch._tcp"
-        const val REGISTRATION_TIMEOUT_MILLIS = 10_000L
+        val REGISTRATION_TIMEOUT = 10.seconds
 
         /** DNS-SD instance names are limited to 63 bytes; session IDs are short and ASCII. */
         fun serviceNameFor(sessionId: String): String = "cw-$sessionId".take(63)

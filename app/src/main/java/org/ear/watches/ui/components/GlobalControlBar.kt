@@ -119,9 +119,11 @@ fun GlobalControlBar(
             Column(modifier = Modifier.fillMaxWidth()) {
                 GlobalControlBarHeader(
                     onShareResults = onShareResults,
-                    onImportWatches = onImportWatches,
+                    // Shared watches: imports and list changes are not available (clients may not
+                    // change the list; an import would replace the shared watches).
+                    onImportWatches = onImportWatches.takeIf { uiState.canImport },
                     importEnabled = allStopped,
-                    onClearAll = onClearAll,
+                    onClearAll = onClearAll.takeIf { uiState.canEditWatches },
                     clearAllEnabled = hasWatches && allStopped,
                     onOpenAbout = onOpenAbout,
                     onOpenHelp = onOpenHelp,
@@ -137,24 +139,26 @@ fun GlobalControlBar(
                         horizontalArrangement = Arrangement.spacedBy(GlobalControlBarDefaults.RowSpacing),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AddWatchButton(
-                            modifier = Modifier.weight(1f),
-                            onClick = onAddWatch,
-                            showText = showButtonText
-                        )
+                        if (uiState.canEditWatches) {
+                            AddWatchButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = onAddWatch,
+                                showText = showButtonText
+                            )
 
-                        BatchAddButton(
-                            modifier = Modifier.weight(1f),
-                            onClick = onBatchAdd,
-                            showText = showButtonText
-                        )
+                            BatchAddButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = onBatchAdd,
+                                showText = showButtonText
+                            )
+                        }
 
                         GlobalStartStopButton(
                             modifier = Modifier.weight(if (showButtonText) 1.2f else 1f),
                             anyRunning = anyRunning,
                             onStartAll = onStartAll,
                             onStopAll = onStopAll,
-                            onNameAllSessions = onNameAllSessions,
+                            onNameAllSessions = onNameAllSessions.takeIf { uiState.canNameRuns },
                             showText = showButtonText
                         )
 
@@ -176,9 +180,9 @@ fun GlobalControlBar(
 @Composable
 private fun GlobalControlBarHeader(
     onShareResults: () -> Unit,
-    onImportWatches: () -> Unit,
+    onImportWatches: (() -> Unit)?,
     importEnabled: Boolean,
-    onClearAll: () -> Unit,
+    onClearAll: (() -> Unit)?,
     clearAllEnabled: Boolean,
     onOpenAbout: () -> Unit,
     onOpenHelp: () -> Unit,
@@ -222,26 +226,30 @@ private fun GlobalControlBarHeader(
                     contentDescription = stringResource(R.string.action_share)
                 )
             }
-            IconButton(
-                onClick = onImportWatches,
-                enabled = importEnabled,
-                modifier = actionButtonModifier
-            ) {
-                Icon(
-                    imageVector = Icons.Default.FileUpload,
-                    contentDescription = stringResource(R.string.action_import)
-                )
+            if (onImportWatches != null) {
+                IconButton(
+                    onClick = onImportWatches,
+                    enabled = importEnabled,
+                    modifier = actionButtonModifier
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FileUpload,
+                        contentDescription = stringResource(R.string.action_import)
+                    )
+                }
             }
-            IconButton(
-                onClick = onClearAll,
-                enabled = clearAllEnabled,
-                modifier = actionButtonModifier
-            ) {
-                Icon(
-                    imageVector = Icons.Default.DeleteSweep,
-                    contentDescription = stringResource(R.string.action_clear_all),
-                    tint = if (clearAllEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                )
+            if (onClearAll != null) {
+                IconButton(
+                    onClick = onClearAll,
+                    enabled = clearAllEnabled,
+                    modifier = actionButtonModifier
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteSweep,
+                        contentDescription = stringResource(R.string.action_clear_all),
+                        tint = if (clearAllEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    )
+                }
             }
             IconButton(onClick = onOpenAbout, modifier = actionButtonModifier) {
                 Icon(
@@ -336,7 +344,7 @@ private fun GlobalStartStopButton(
     anyRunning: Boolean,
     onStartAll: () -> Unit,
     onStopAll: () -> Unit,
-    onNameAllSessions: () -> Unit,
+    onNameAllSessions: (() -> Unit)?,
     modifier: Modifier = Modifier,
     showText: Boolean = true
 ) {

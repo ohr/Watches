@@ -204,7 +204,7 @@
     <string name="setting_running_notification_desc">Show running stopwatches with Lap/Stop controls in a notification and keep timing alive in the background</string>
     <string name="setting_shared_watches">Shared Watches</string>
     <string name="setting_shared_watches_desc">Time one session together with other devices (for example at different points on the track). Shows session controls; uses Wi-Fi or nearby devices only while a session is shared</string>
-    <string name="btn_session_diagnostics">Session Diagnostics</string>
+    <string name="btn_shared_host_join">Host or Join…</string>
     <string name="a11y_action_full_reset">Full reset (clear history)</string>
     <string name="a11y_action_start_and_name_session">Start and name session</string>
     <plurals name="dialog_batch_add_confirm">

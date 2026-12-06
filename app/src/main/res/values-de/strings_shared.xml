@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared watches (multi-device sessions, proposal #19). The UI avoids the word "session":
+     in this app a "session" is a named run. -->
+<resources>
+    <string name="shared_title">Gemeinsame Stoppuhren</string>
+    <string name="shared_intro">Mit anderen Geräten im selben WLAN gemeinsam messen: Ein Gerät ist Host, die anderen treten mit dessen Code bei.</string>
+    <string name="shared_host">Als Host starten</string>
+    <string name="shared_code">Code</string>
+    <string name="shared_join">Beitreten</string>
+    <string name="shared_leave">Verlassen</string>
+    <string name="shared_stop_hosting">Verbindung beenden</string>
+    <string name="shared_hosting">Dieses Gerät ist Host. Andere Geräte treten mit diesem Code bei:</string>
+    <string name="shared_clients_none">Noch keine Geräte verbunden</string>
+    <string name="shared_clients">Verbundene Geräte:</string>
+    <string name="shared_client_code">Beigetreten mit Code %1$s</string>
+    <string name="shared_status_searching">Suche den Host…</string>
+    <string name="shared_status_connecting">Verbinde…</string>
+    <string name="shared_status_connected">Verbunden mit %1$s</string>
+    <string name="shared_status_disconnected">Nicht verbunden (%1$s), neuer Versuch…</string>
+    <string name="shared_status_rejected">Vom Host abgelehnt: %1$s</string>
+    <string name="shared_sync_now">Jetzt synchronisieren</string>
+    <string name="shared_details">Synchronisationsdetails</string>
+    <string name="shared_syncing">Synchronisiere…</string>
+    <string name="shared_no_samples">Noch nicht synchronisiert</string>
+    <string name="shared_endpoint">Adresse: %1$s</string>
+    <string name="shared_offset">Abweichung zum Host: %1$s s</string>
+    <string name="shared_offset_change">Änderung seit der ersten Synchronisation: %1$s ms</string>
+    <string name="shared_rtt">Laufzeit (letzte / beste): %1$s / %2$s ms</string>
+    <string name="shared_drift">Gangabweichung: %1$s ppm</string>
+    <string name="shared_drift_unknown">Gangabweichung: noch unbekannt</string>
+    <string name="shared_max_error">Max. Fehler jetzt: ±%1$s ms</string>
+    <string name="shared_counters">Synchronisationen: %1$d · fehlgeschlagen: %2$d · Verbindungen: %3$d</string>
+    <string name="shared_events">Erfasste Zeiten: %1$d (dieses Gerät: %2$d, vorläufig: %3$d)</string>
+    <string name="shared_recent">Letzte Synchronisationen (Alter · Änderung · Laufzeit):</string>
+    <string name="shared_sample_row">vor %1$s s · %2$s ms · %3$s ms</string>
+    <string name="shared_error">Fehler: %1$s</string>
+    <string name="shared_permission_denied">Für gemeinsame Stoppuhren wird die Berechtigung für das lokale Netzwerk benötigt.</string>
+    <string name="shared_banner_client">Gemeinsame Stoppuhren · Code %1$s · %2$s</string>
+    <string name="shared_short_connected">verbunden mit %1$s</string>
+    <string name="shared_short_offline">nicht verbunden</string>
+    <string name="shared_short_rejected">abgelehnt</string>
+    <string name="shared_waiting_for_host">Der Host verwaltet die Athleten. Sie erscheinen hier, sobald der Host sie hinzufügt.</string>
+    <plurals name="shared_join_replaces">
+        <item quantity="one">Beim Beitreten wird die %1$d Stoppuhr auf diesem Gerät durch die Stoppuhren des Hosts ersetzt. Exportieren Sie sie vorher, wenn Sie sie behalten möchten.</item>
+        <item quantity="other">Beim Beitreten werden die %1$d Stoppuhren auf diesem Gerät durch die Stoppuhren des Hosts ersetzt. Exportieren Sie diese vorher, wenn Sie sie behalten möchten.</item>
+    </plurals>
+    <plurals name="shared_banner_host">
+        <item quantity="one">Gemeinsame Stoppuhren · Code %1$s · Host · %2$d Gerät verbunden</item>
+        <item quantity="other">Gemeinsame Stoppuhren · Code %1$s · Host · %2$d Geräte verbunden</item>
+    </plurals>
+</resources>

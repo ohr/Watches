@@ -98,9 +98,9 @@ internal fun StopwatchTileHeader(
     isFocused: Boolean,
     darkContentColor: Color,
     autoSortOption: AppAutoSortOption,
-    onEdit: (StopwatchItem) -> Unit,
+    onEdit: ((StopwatchItem) -> Unit)?,
     onOpenDetails: (StopwatchItem) -> Unit,
-    onDelete: (String) -> Unit,
+    onDelete: ((String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -131,14 +131,16 @@ private fun TileTitleGroup(
     watch: StopwatchItem,
     darkContentColor: Color,
     autoSortOption: AppAutoSortOption,
-    onEdit: (StopwatchItem) -> Unit,
+    onEdit: ((StopwatchItem) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
+    // Without onEdit (shared watches on a client) the list cannot be changed: no rename, no
+    // reordering, so neither the edit icon nor the drag handle is shown.
     Row(
-        modifier = modifier.clickable { onEdit(watch) },
+        modifier = if (onEdit != null) modifier.clickable { onEdit(watch) } else modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (autoSortOption == AppAutoSortOption.NONE) {
+        if (autoSortOption == AppAutoSortOption.NONE && onEdit != null) {
             Icon(
                 imageVector = Icons.Default.DragHandle,
                 contentDescription = stringResource(R.string.cd_drag_handle),
@@ -156,13 +158,15 @@ private fun TileTitleGroup(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Spacer(modifier = Modifier.width(StopwatchTileDefaults.ElementSpacing))
-        Icon(
-            imageVector = Icons.Default.Edit,
-            contentDescription = stringResource(R.string.cd_edit_watch),
-            tint = darkContentColor.copy(alpha = 0.6f),
-            modifier = Modifier.size(StopwatchTileDefaults.SmallIconSize)
-        )
+        if (onEdit != null) {
+            Spacer(modifier = Modifier.width(StopwatchTileDefaults.ElementSpacing))
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = stringResource(R.string.cd_edit_watch),
+                tint = darkContentColor.copy(alpha = 0.6f),
+                modifier = Modifier.size(StopwatchTileDefaults.SmallIconSize)
+            )
+        }
     }
 }
 
@@ -172,7 +176,7 @@ private fun TileHeaderActionGroup(
     isFocused: Boolean,
     darkContentColor: Color,
     onOpenDetails: (StopwatchItem) -> Unit,
-    onDelete: (String) -> Unit
+    onDelete: ((String) -> Unit)?
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (isFocused) {
@@ -194,18 +198,20 @@ private fun TileHeaderActionGroup(
             )
         }
 
-        IconButton(
-            onClick = { onDelete(watch.id) },
-            colors = IconButtonDefaults.iconButtonColors(
-                contentColor = StopwatchTileDefaults.DeleteIconColor
-            ),
-            modifier = Modifier.size(32.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = stringResource(R.string.cd_delete_watch),
-                modifier = Modifier.size(StopwatchTileDefaults.ActionButtonIconSize)
-            )
+        if (onDelete != null) {
+            IconButton(
+                onClick = { onDelete(watch.id) },
+                colors = IconButtonDefaults.iconButtonColors(
+                    contentColor = StopwatchTileDefaults.DeleteIconColor
+                ),
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = stringResource(R.string.cd_delete_watch),
+                    modifier = Modifier.size(StopwatchTileDefaults.ActionButtonIconSize)
+                )
+            }
         }
     }
 }
@@ -441,7 +447,7 @@ internal fun StopwatchActionControls(
     onLap: (String) -> Unit,
     onReset: (String) -> Unit,
     onFullReset: (String) -> Unit,
-    onNameSession: (String) -> Unit,
+    onNameSession: ((String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -528,7 +534,7 @@ private fun TileStartStopButton(
     watch: StopwatchItem,
     onStart: (String) -> Unit,
     onPause: (String) -> Unit,
-    onNameSession: (String) -> Unit,
+    onNameSession: ((String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -537,7 +543,7 @@ private fun TileStartStopButton(
         isRunning = watch.isRunning,
         onStart = { onStart(watch.id) },
         onPause = { onPause(watch.id) },
-        onLongPressNameSession = { onNameSession(watch.id) },
+        onLongPressNameSession = onNameSession?.let { name -> { name(watch.id) } },
         onLongPressHaptic = {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }

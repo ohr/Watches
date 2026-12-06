@@ -204,7 +204,7 @@
     <string name="setting_running_notification_desc">Afficher les chronos en cours avec les commandes Tour/Arrêt dans une notification et maintenir le chronométrage en arrière-plan</string>
     <string name="setting_shared_watches">Chronos partagés</string>
     <string name="setting_shared_watches_desc">Chronométrer une session avec d\'autres appareils (par exemple à différents points de la piste). Affiche les commandes de session ; le Wi-Fi ou les appareils à proximité ne sont utilisés que pendant une session partagée</string>
-    <string name="btn_session_diagnostics">Diagnostic de session</string>
+    <string name="btn_shared_host_join">Héberger ou rejoindre…</string>
     <string name="a11y_action_full_reset">Réinitialisation complète (effacer l\'historique)</string>
     <string name="a11y_action_start_and_name_session">Démarrer et nommer la session</string>
     <plurals name="dialog_batch_add_confirm">

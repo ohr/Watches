@@ -57,6 +57,7 @@ import org.ear.watches.R
 import org.ear.watches.data.model.AppAutoSortOption
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.ui.components.GlobalControlBar
+import org.ear.watches.ui.components.SharedWatchesBanner
 import org.ear.watches.ui.components.StopwatchTile
 import org.ear.watches.WatchesApplication
 import org.ear.watches.ui.dialogs.AboutDialog
@@ -66,7 +67,7 @@ import org.ear.watches.ui.dialogs.EditWatchDialog
 import org.ear.watches.ui.dialogs.HelpDialog
 import org.ear.watches.ui.dialogs.ImportConfirmDialog
 import org.ear.watches.ui.dialogs.NameSessionDialog
-import org.ear.watches.ui.dialogs.SessionDiagnosticsDialog
+import org.ear.watches.ui.dialogs.SharedWatchesDialog
 import org.ear.watches.ui.dialogs.SettingsDialog
 import org.ear.watches.ui.dialogs.ShareFormatDialog
 import org.ear.watches.ui.dialogs.StopwatchDetailModal
@@ -103,7 +104,7 @@ fun MainStopwatchScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showShareFormatDialog by remember { mutableStateOf(false) }
     var showClearAllDialog by remember { mutableStateOf(false) }
-    var showSessionDiagnostics by remember { mutableStateOf(false) }
+    var showSharedWatches by remember { mutableStateOf(false) }
     var namingSingleWatchId by remember { mutableStateOf<String?>(null) }
     var showNameAllDialog by remember { mutableStateOf(false) }
 
@@ -160,38 +161,48 @@ fun MainStopwatchScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            GlobalControlBar(
-                uiState = uiState,
-                onStartAll = {
-                    viewModel.startAll()
-                    haptics.playStart(uiState.settings.soundEnabled, uiState.settings.hapticsEnabled)
-                },
-                onNameAllSessions = {
-                    showNameAllDialog = true
-                },
-                onStopAll = {
-                    viewModel.pauseAll()
-                    haptics.playStop(uiState.settings.soundEnabled, uiState.settings.hapticsEnabled)
-                },
-                onResetAll = {
-                    viewModel.resetAll()
-                    haptics.playReset(uiState.settings.soundEnabled, uiState.settings.hapticsEnabled)
-                },
-                onFullResetAll = {
-                    viewModel.resetAllFull()
-                    haptics.playReset(uiState.settings.soundEnabled, uiState.settings.hapticsEnabled)
-                },
-                onAddWatch = { viewModel.addStopwatch(defaultNamePrefix = defaultPrefix) },
-                onBatchAdd = { showBatchAddDialog = true },
-                onShareResults = { showShareFormatDialog = true },
-                onClearAll = { showClearAllDialog = true },
-                onImportWatches = {
-                    importLauncher.launch(arrayOf("application/json", "*/*"))
-                },
-                onOpenSettings = { showSettingsDialog = true },
-                onOpenHelp = { showHelpDialog = true },
-                onOpenAbout = { showAboutDialog = true }
-            )
+            Column {
+                GlobalControlBar(
+                    uiState = uiState,
+                    onStartAll = {
+                        viewModel.startAll()
+                        haptics.playStart(uiState.settings.soundEnabled, uiState.settings.hapticsEnabled)
+                    },
+                    onNameAllSessions = {
+                        showNameAllDialog = true
+                    },
+                    onStopAll = {
+                        viewModel.pauseAll()
+                        haptics.playStop(uiState.settings.soundEnabled, uiState.settings.hapticsEnabled)
+                    },
+                    onResetAll = {
+                        viewModel.resetAll()
+                        haptics.playReset(uiState.settings.soundEnabled, uiState.settings.hapticsEnabled)
+                    },
+                    onFullResetAll = {
+                        viewModel.resetAllFull()
+                        haptics.playReset(uiState.settings.soundEnabled, uiState.settings.hapticsEnabled)
+                    },
+                    onAddWatch = { viewModel.addStopwatch(defaultNamePrefix = defaultPrefix) },
+                    onBatchAdd = { showBatchAddDialog = true },
+                    onShareResults = { showShareFormatDialog = true },
+                    onClearAll = { showClearAllDialog = true },
+                    onImportWatches = {
+                        importLauncher.launch(arrayOf("application/json", "*/*"))
+                    },
+                    onOpenSettings = { showSettingsDialog = true },
+                    onOpenHelp = { showHelpDialog = true },
+                    onOpenAbout = { showAboutDialog = true }
+                )
+                // Shared watches: code, role and connection at a glance; tap for details.
+                if (uiState.session != null) {
+                    val application = LocalContext.current.applicationContext as WatchesApplication
+                    SharedWatchesBanner(
+                        controller = application.sharedSession,
+                        onClick = { showSharedWatches = true }
+                    )
+                }
+            }
         }
     ) { innerPadding ->
         Box(
@@ -237,50 +248,54 @@ fun MainStopwatchScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = stringResource(R.string.empty_state_message),
+                                text = stringResource(
+                                    if (uiState.canEditWatches) R.string.empty_state_message else R.string.shared_waiting_for_host
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(modifier = Modifier.height(24.dp))
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Button(
-                                    onClick = { viewModel.addStopwatch(defaultNamePrefix = defaultPrefix) },
-                                    modifier = Modifier.fillMaxWidth(0.85f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+                            if (uiState.canEditWatches) {
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.action_add_watch),
-                                        maxLines = 1
-                                    )
-                                }
-                                FilledTonalButton(
-                                    onClick = { showBatchAddDialog = true },
-                                    modifier = Modifier.fillMaxWidth(0.85f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.GroupAdd,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.action_batch_add),
-                                        maxLines = 1
-                                    )
+                                    Button(
+                                        onClick = { viewModel.addStopwatch(defaultNamePrefix = defaultPrefix) },
+                                        modifier = Modifier.fillMaxWidth(0.85f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.action_add_watch),
+                                            maxLines = 1
+                                        )
+                                    }
+                                    FilledTonalButton(
+                                        onClick = { showBatchAddDialog = true },
+                                        modifier = Modifier.fillMaxWidth(0.85f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.GroupAdd,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.action_batch_add),
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -288,7 +303,7 @@ fun MainStopwatchScreen(
                 }
             } else {
                 // Adaptive Tile Grid
-                val dragAndDropModifier = if (uiState.settings.autoSortOption == AppAutoSortOption.NONE) {
+                val dragAndDropModifier = if (uiState.settings.autoSortOption == AppAutoSortOption.NONE && uiState.canEditWatches) {
                     remember(viewModel, haptics, lazyGridState) {
                         Modifier.pointerInput(Unit) {
                             detectDragGesturesAfterLongPress(
@@ -416,13 +431,14 @@ fun MainStopwatchScreen(
                             tickerFlow = viewModel.tickerFlow,
                             autoSortOption = uiState.settings.autoSortOption,
                             onStart = onStartWatch,
-                            onNameSession = onNameSessionWatch,
+                            onNameSession = onNameSessionWatch.takeIf { uiState.canNameRuns },
                             onPause = onPauseWatch,
                             onLap = onLapWatch,
                             onReset = onResetWatch,
                             onFullReset = onFullResetWatch,
-                            onDelete = onDeleteWatch,
-                            onEdit = onEditWatch,
+                            // Shared watches on a client: the host manages the list.
+                            onDelete = onDeleteWatch.takeIf { uiState.canEditWatches },
+                            onEdit = onEditWatch.takeIf { uiState.canEditWatches },
                             onOpenDetails = onOpenDetailsWatch,
                             onSelectFocus = onSelectFocusWatch,
                             modifier = tileModifier
@@ -443,6 +459,7 @@ fun MainStopwatchScreen(
             onUpdateRunName = { watchId, runIndex, newName ->
                 viewModel.updateRunName(watchId, runIndex, newName)
             },
+            canRenameRuns = uiState.canNameRuns,
             onRemoveProposedSessionName = { viewModel.removeProposedSessionName(it) },
             onDismiss = { detailWatchItem = null }
         )
@@ -498,9 +515,9 @@ fun MainStopwatchScreen(
             onToggleKeepScreenOn = { viewModel.toggleKeepScreenOn() },
             onToggleRunningNotification = { viewModel.toggleRunningNotification() },
             onToggleSharedWatches = { viewModel.toggleSharedWatches() },
-            onOpenSessionDiagnostics = {
+            onOpenSharedWatches = {
                 showSettingsDialog = false
-                showSessionDiagnostics = true
+                showSharedWatches = true
             },
             onToggleDynamicColor = { viewModel.toggleDynamicColor() },
             onSetPrecision = { viewModel.setPrecision(it) },
@@ -513,12 +530,12 @@ fun MainStopwatchScreen(
         )
     }
 
-    if (showSessionDiagnostics && uiState.settings.sharedWatchesEnabled) {
+    if (showSharedWatches && uiState.settings.sharedWatchesEnabled) {
         val application = LocalContext.current.applicationContext as WatchesApplication
-        SessionDiagnosticsDialog(
+        SharedWatchesDialog(
             controller = application.sharedSession,
-            localWatchCount = if (viewModel.isInSession) 0 else uiState.stopwatches.size,
-            onDismiss = { showSessionDiagnostics = false }
+            localWatchCount = if (uiState.session != null) 0 else uiState.stopwatches.size,
+            onDismiss = { showSharedWatches = false }
         )
     }
 

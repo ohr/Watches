@@ -27,6 +27,7 @@ import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.AppSettings
 import org.ear.watches.data.model.AppThemeMode
 import org.ear.watches.data.model.PersistedStopwatchState
+import org.ear.watches.data.model.SessionUiInfo
 import org.ear.watches.data.model.StopwatchBackupPayload
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.model.StopwatchUiState
@@ -41,6 +42,7 @@ import org.ear.watches.util.StopwatchBackupHelper
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
 
 /**
  * Primary ViewModel for the application, responsible for maintaining the state of all stopwatches,
@@ -52,7 +54,7 @@ class StopwatchViewModel(
     private val timeProvider: TimeProvider = SystemTimeProvider(),
     private val dispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val stateStore: StopwatchStateStore? = null,
-    private val persistDebounceMillis: Long = PERSIST_DEBOUNCE_MILLIS,
+    private val persistDebounce: Duration = PERSIST_DEBOUNCE,
     private val localeController: LocaleController? = null
 ) : ViewModel() {
 
@@ -122,7 +124,11 @@ class StopwatchViewModel(
             timing.watches.collect { watches ->
                 if (watches != null) {
                     updateWatchesState { watches }
+                    val info = SessionUiInfo(isHost = timing.isHost)
+                    if (_uiState.value.session != info) _uiState.update { it.copy(session = info) }
                     checkTicker()
+                } else if (_uiState.value.session != null) {
+                    _uiState.update { it.copy(session = null) }
                 }
             }
         }
@@ -188,7 +194,7 @@ class StopwatchViewModel(
         _uiState
             .map { it.toPersistedState() }
             .distinctUntilChanged()
-            .debounce(persistDebounceMillis.milliseconds)
+            .debounce(persistDebounce)
             .collect { store.save(it) }
     }
 
@@ -908,6 +914,6 @@ class StopwatchViewModel(
     }
 
     companion object {
-        const val PERSIST_DEBOUNCE_MILLIS = 300L
+        val PERSIST_DEBOUNCE = 300.milliseconds
     }
 }

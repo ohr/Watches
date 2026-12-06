@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import java.net.InetAddress
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** IPv4 address of this device on a Wi-Fi network, with its subnet. */
 data class WifiLan(
@@ -92,8 +93,8 @@ class WifiLanMonitor(context: Context) {
     }.distinctUntilChanged()
 
     /** Current Wi-Fi LAN, waiting briefly for the first callback. */
-    suspend fun current(timeoutMillis: Long = 1_000): WifiLan? =
-        withTimeoutOrNull(timeoutMillis.milliseconds) { wifiLan.first { it != null } }
+    suspend fun current(timeout: Duration = 1.seconds): WifiLan? =
+        withTimeoutOrNull(timeout) { wifiLan.first { it != null } }
 
     companion object {
         /** True if [address] is a usable IPv4 address of a LAN host. */

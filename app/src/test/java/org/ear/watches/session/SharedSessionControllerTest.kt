@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Timeout
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 private const val MS = 1_000_000L
 private const val S = 1_000_000_000L
@@ -63,7 +65,7 @@ class SharedSessionControllerTest {
     }
 
     private suspend fun SharedSessionController.awaitClient(predicate: (State.Client) -> Boolean): State.Client =
-        withTimeout(600_000) { state.first { it is State.Client && predicate(it) } as State.Client }
+        withTimeout(10.minutes) { state.first { it is State.Client && predicate(it) } as State.Client }
 
     private suspend fun SharedSessionController.hostSessionId(): String {
         assertTrue(host())
@@ -97,7 +99,7 @@ class SharedSessionControllerTest {
         s.client.join(s.host.hostSessionId())
         s.client.awaitClient { it.samples.size == 1 }
 
-        advanceTimeBy(21_000)
+        advanceTimeBy(21.seconds)
         s.client.awaitClient { it.samples.size == 2 }
 
         s.client.syncNow()
@@ -131,7 +133,7 @@ class SharedSessionControllerTest {
         s.network.breakAllLinks()
         val away = s.client.awaitClient { it.connection is Connection.Disconnected }
         assertEquals(1, away.samples.size)
-        advanceTimeBy(60_000)
+        advanceTimeBy(1.minutes)
         assertTrue((s.client.state.value as State.Client).connection !is Connection.Connected)
 
         // Back in range after the race.
@@ -150,7 +152,7 @@ class SharedSessionControllerTest {
         val state = s.client.awaitClient { it.connection is Connection.Rejected }
 
         assertTrue((state.connection as Connection.Rejected).reason.contains("WRONG1"))
-        advanceTimeBy(30_000)
+        advanceTimeBy(30.seconds)
         assertTrue((s.client.state.value as State.Client).connection is Connection.Rejected)
     }
 
@@ -253,7 +255,7 @@ class SharedSessionControllerTest {
         assertEquals("NSD discovery failed: 4", (failing.connection as Connection.Disconnected).reason)
 
         s.network.discoveryError = SecurityException("Missing local network permission")
-        advanceTimeBy(10_000)
+        advanceTimeBy(10.seconds)
         assertTrue((s.client.state.value as State.Client).connection is Connection.Disconnected)
 
         s.network.discoveryError = null

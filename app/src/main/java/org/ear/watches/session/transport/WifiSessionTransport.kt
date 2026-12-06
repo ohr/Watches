@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import java.io.IOException
 import java.net.Socket
+import kotlin.time.Duration
 
 /**
  * Session transport over the Wi-Fi network both devices are connected to: TCP links (see
@@ -50,8 +51,8 @@ class WifiSessionTransport(
         }
     }
 
-    override suspend fun discover(sessionId: String, timeoutMillis: Long): HostEndpoint? =
-        discovery.find(sessionId, timeoutMillis)
+    override suspend fun discover(sessionId: String, timeout: Duration): HostEndpoint? =
+        discovery.find(sessionId, timeout)
 
     override suspend fun connect(endpoint: HostEndpoint): PeerLink {
         require(endpoint is HostEndpoint.Wifi) { "Not a Wi-Fi endpoint: $endpoint" }

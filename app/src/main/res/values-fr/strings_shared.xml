@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared watches (multi-device sessions, proposal #19). The UI avoids the word "session":
+     in this app a "session" is a named run. -->
+<resources>
+    <string name="shared_title">Chronos partagés</string>
+    <string name="shared_intro">Chronométrez avec d\'autres appareils sur le même Wi-Fi : un appareil héberge, les autres rejoignent avec son code.</string>
+    <string name="shared_host">Démarrer comme hôte</string>
+    <string name="shared_code">Code</string>
+    <string name="shared_join">Rejoindre</string>
+    <string name="shared_leave">Quitter</string>
+    <string name="shared_stop_hosting">Arrêter l\'hébergement</string>
+    <string name="shared_hosting">Cet appareil est l\'hôte. Les autres appareils rejoignent avec ce code :</string>
+    <string name="shared_clients_none">Aucun appareil connecté pour l\'instant</string>
+    <string name="shared_clients">Appareils connectés :</string>
+    <string name="shared_client_code">Rejoint avec le code %1$s</string>
+    <string name="shared_status_searching">Recherche de l\'hôte…</string>
+    <string name="shared_status_connecting">Connexion…</string>
+    <string name="shared_status_connected">Connecté à %1$s</string>
+    <string name="shared_status_disconnected">Non connecté (%1$s), nouvelle tentative…</string>
+    <string name="shared_status_rejected">Refusé par l\'hôte : %1$s</string>
+    <string name="shared_sync_now">Synchroniser</string>
+    <string name="shared_details">Détails de synchronisation</string>
+    <string name="shared_syncing">Synchronisation…</string>
+    <string name="shared_no_samples">Pas encore synchronisé</string>
+    <string name="shared_endpoint">Adresse : %1$s</string>
+    <string name="shared_offset">Décalage par rapport à l\'hôte : %1$s s</string>
+    <string name="shared_offset_change">Variation depuis la première synchronisation : %1$s ms</string>
+    <string name="shared_rtt">Aller-retour (dernier / meilleur) : %1$s / %2$s ms</string>
+    <string name="shared_drift">Dérive d\'horloge : %1$s ppm</string>
+    <string name="shared_drift_unknown">Dérive d\'horloge : pas encore connue</string>
+    <string name="shared_max_error">Erreur max. actuelle : ±%1$s ms</string>
+    <string name="shared_counters">Synchronisations : %1$d · échouées : %2$d · connexions : %3$d</string>
+    <string name="shared_events">Temps enregistrés : %1$d (cet appareil : %2$d, provisoires : %3$d)</string>
+    <string name="shared_recent">Dernières synchronisations (âge · variation · aller-retour) :</string>
+    <string name="shared_sample_row">il y a %1$s s · %2$s ms · %3$s ms</string>
+    <string name="shared_error">Erreur : %1$s</string>
+    <string name="shared_permission_denied">Les chronos partagés nécessitent l\'autorisation du réseau local.</string>
+    <string name="shared_banner_client">Chronos partagés · code %1$s · %2$s</string>
+    <string name="shared_short_connected">connecté à %1$s</string>
+    <string name="shared_short_offline">non connecté</string>
+    <string name="shared_short_rejected">refusé</string>
+    <string name="shared_waiting_for_host">L\'hôte gère les athlètes. Ils apparaissent ici dès que l\'hôte les ajoute.</string>
+    <plurals name="shared_join_replaces">
+        <item quantity="one">Rejoindre remplace le %1$d chronomètre de cet appareil par ceux de l\'hôte. Exportez-le d\'abord si vous souhaitez le conserver.</item>
+        <item quantity="many">Rejoindre remplace les %1$d chronomètres de cet appareil par ceux de l\'hôte. Exportez-les d\'abord si vous souhaitez les conserver.</item>
+        <item quantity="other">Rejoindre remplace les %1$d chronomètres de cet appareil par ceux de l\'hôte. Exportez-les d\'abord si vous souhaitez les conserver.</item>
+    </plurals>
+    <plurals name="shared_banner_host">
+        <item quantity="one">Chronos partagés · code %1$s · hôte · %2$d appareil connecté</item>
+        <item quantity="many">Chronos partagés · code %1$s · hôte · %2$d appareils connectés</item>
+        <item quantity="other">Chronos partagés · code %1$s · hôte · %2$d appareils connectés</item>
+    </plurals>
+</resources>

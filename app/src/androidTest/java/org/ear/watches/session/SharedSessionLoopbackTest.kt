@@ -23,6 +23,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Hosts and joins a session on the same device over the real Wi-Fi stack (TCP + NSD). Host and
@@ -62,7 +63,7 @@ class SharedSessionLoopbackTest {
         val sessionId = (host.state.value as State.Hosting).sessionId
         client.join(sessionId)
 
-        val state = withTimeout(30_000) {
+        val state = withTimeout(30.seconds) {
             client.state.first { it is State.Client && it.samples.isNotEmpty() } as State.Client
         }
         assertTrue(state.connection is Connection.Connected)

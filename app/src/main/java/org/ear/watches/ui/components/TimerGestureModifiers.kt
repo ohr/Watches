@@ -19,6 +19,7 @@ import org.ear.watches.R
  * Timeout duration in milliseconds for button long-press detection (e.g. Full Reset or Session Naming).
  * Set to 300ms to trigger before the system drag-and-drop reorder long-press threshold (~500ms).
  */
+/** Milliseconds: AwaitPointerEventScope.withTimeoutOrNull has no Duration overload. */
 private const val LONG_PRESS_TIMEOUT_MS = 300L
 
 /**
@@ -42,6 +43,9 @@ private fun Modifier.timerButtonSemantics(
 /**
  * Custom pointer-input gesture modifier for instant response start/pause press
  * with long-press detection for session naming.
+ *
+ * @param onLongPressNameSession `null` disables naming on long press (e.g. during shared
+ *   watches): a long press then just starts, like a tap.
  */
 @Composable
 fun Modifier.onStartInstantPressWithLongPressNaming(
@@ -49,7 +53,7 @@ fun Modifier.onStartInstantPressWithLongPressNaming(
     isRunning: Boolean = false,
     onStart: () -> Unit,
     onPause: () -> Unit = {},
-    onLongPressNameSession: () -> Unit,
+    onLongPressNameSession: (() -> Unit)?,
     onLongPressHaptic: () -> Unit = {}
 ): Modifier {
     val currentEnabled by rememberUpdatedState(enabled)
@@ -65,7 +69,8 @@ fun Modifier.onStartInstantPressWithLongPressNaming(
         onClick = { if (isRunning) onPause() else onStart() },
         // Mirrors the gesture: a long press on a stopped watch starts it and opens session naming.
         longClickLabel = nameSessionLabel,
-        onLongClick = if (isRunning) null else ({ onStart(); onLongPressNameSession() })
+        onLongClick = if (isRunning || onLongPressNameSession == null) null
+        else ({ onStart(); onLongPressNameSession() })
     ).pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
@@ -98,9 +103,10 @@ fun Modifier.onStartInstantPressWithLongPressNaming(
                             true
                         }
 
-                        if (releasedBeforeTimeout == null && !isReleased) {
+                        val nameSession = currentOnLongPressNameSession
+                        if (releasedBeforeTimeout == null && !isReleased && nameSession != null) {
                             currentOnLongPressHaptic()
-                            currentOnLongPressNameSession()
+                            nameSession()
                             while (true) {
                                 val nextEvent = awaitPointerEvent()
                                 nextEvent.changes.forEach { it.consume() }

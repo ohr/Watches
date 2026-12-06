@@ -55,15 +55,15 @@ fun StopwatchTile(
     onPause: (String) -> Unit,
     onLap: (String) -> Unit,
     onReset: (String) -> Unit,
-    onDelete: (String) -> Unit,
-    onEdit: (StopwatchItem) -> Unit,
+    onDelete: ((String) -> Unit)?,
+    onEdit: ((StopwatchItem) -> Unit)?,
     onOpenDetails: (StopwatchItem) -> Unit,
     onSelectFocus: (String) -> Unit,
     modifier: Modifier = Modifier,
     isFocused: Boolean = false,
     runningDisplayPrecision: AppPrecision = timePrecision,
     onFullReset: (String) -> Unit = onReset,
-    onNameSession: (String) -> Unit = {},
+    onNameSession: ((String) -> Unit)? = {},
     autoSortOption: AppAutoSortOption = AppAutoSortOption.NONE
 ) {
     var showCurrentLapTime by rememberSaveable { mutableStateOf(false) }

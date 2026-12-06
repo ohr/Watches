@@ -6,6 +6,8 @@ import androidx.compose.runtime.Stable
  * The primary UI state holding the entire configuration and data payload for the app.
  * Contains the list of active stopwatches, user settings, the currently focused watch (if any),
  * and dialog visibility flags.
+ *
+ * @property session Set while this device takes part in shared watches (see [SessionUiInfo]).
  */
 @Stable
 data class StopwatchUiState(
@@ -14,5 +16,19 @@ data class StopwatchUiState(
     val activeFocusedWatchId: String? = null,
     val showHelpDialog: Boolean = false,
     val showAboutDialog: Boolean = false,
-    val pendingImportPayload: StopwatchBackupPayload? = null
-)
+    val pendingImportPayload: StopwatchBackupPayload? = null,
+    val session: SessionUiInfo? = null
+) {
+    /** Adding, removing, renaming and reordering watches: locally and on the host, not on clients. */
+    val canEditWatches: Boolean get() = session?.isHost != false
+
+    /** Naming runs is not shared between devices yet, so it is off during shared watches. */
+    val canNameRuns: Boolean get() = session == null
+
+    /** An import would replace the shared watches, so it is off during shared watches. */
+    val canImport: Boolean get() = session == null
+}
+
+/** Shared watches as far as the UI needs to know: whether this device is the host. */
+@Stable
+data class SessionUiInfo(val isHost: Boolean)

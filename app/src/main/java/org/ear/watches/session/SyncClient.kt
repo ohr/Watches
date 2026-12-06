@@ -15,6 +15,9 @@ import org.ear.watches.session.sync.SyncSample
 import org.ear.watches.session.transport.PeerLink
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** The host refused the connection (wrong session, incompatible version). Retrying will not help. */
 class SessionRejectedException(reason: String) : IOException(reason)
@@ -69,14 +72,14 @@ class SyncClient(
     }
 
     /** Sends Hello and waits for Welcome. @throws SessionRejectedException, IOException */
-    suspend fun handshake(timeoutMillis: Long = HANDSHAKE_TIMEOUT_MILLIS): SessionMessage.Welcome {
+    suspend fun handshake(timeout: Duration = HANDSHAKE_TIMEOUT): SessionMessage.Welcome {
         link.send(
             SessionMessage.encode(
                 SessionMessage.Hello(SessionMessage.PROTOCOL_VERSION, sessionId, self.deviceId, self.deviceName)
             )
         )
         return try {
-            withTimeout(timeoutMillis) { welcome.await() }
+            withTimeout(timeout) { welcome.await() }
         } catch (e: TimeoutCancellationException) {
             link.close()
             throw IOException("No answer from host", e)
@@ -93,8 +96,8 @@ class SyncClient(
     /** Runs one burst of [count] sequential pings. @throws IOException if the link breaks. */
     suspend fun burst(
         count: Int = BURST_SIZE,
-        spacingMillis: Long = BURST_SPACING_MILLIS,
-        timeoutMillis: Long = PING_TIMEOUT_MILLIS
+        spacing: Duration = BURST_SPACING,
+        timeout: Duration = PING_TIMEOUT
     ): BurstResult {
         val exchanges = ArrayList<SyncExchange>(count)
         repeat(count) { index ->
@@ -104,10 +107,10 @@ class SyncClient(
             pending[seq] = answer
             val t1 = clock()
             link.send(SessionMessage.encode(SessionMessage.SyncRequest(seq, t1)))
-            val exchange = withTimeoutOrNull(timeoutMillis) { answer.await() }
+            val exchange = withTimeoutOrNull(timeout) { answer.await() }
             pending.remove(seq)
             if (exchange != null) exchanges += exchange
-            if (index < count - 1) delay(spacingMillis)
+            if (index < count - 1) delay(spacing)
         }
         return BurstResult(SyncBurst.evaluate(exchanges), exchanges.size)
     }
@@ -120,9 +123,9 @@ class SyncClient(
     fun close() = link.close()
 
     companion object {
-        const val HANDSHAKE_TIMEOUT_MILLIS = 5_000L
+        val HANDSHAKE_TIMEOUT = 5.seconds
         const val BURST_SIZE = 16
-        const val BURST_SPACING_MILLIS = 20L
-        const val PING_TIMEOUT_MILLIS = 1_000L
+        val BURST_SPACING = 20.milliseconds
+        val PING_TIMEOUT = 1.seconds
     }
 }

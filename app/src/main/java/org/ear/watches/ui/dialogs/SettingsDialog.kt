@@ -64,7 +64,7 @@ fun SettingsDialog(
     onToggleKeepScreenOn: () -> Unit = {},
     onToggleRunningNotification: () -> Unit = {},
     onToggleSharedWatches: () -> Unit = {},
-    onOpenSessionDiagnostics: () -> Unit = {},
+    onOpenSharedWatches: () -> Unit = {},
     onToggleDynamicColor: () -> Unit = {},
     onSetPrecision: (AppPrecision) -> Unit,
     onSetRunningDisplayPrecision: (AppPrecision) -> Unit = {},
@@ -222,11 +222,11 @@ fun SettingsDialog(
                 )
                 if (settings.sharedWatchesEnabled) {
                     OutlinedButton(
-                        onClick = onOpenSessionDiagnostics,
+                        onClick = onOpenSharedWatches,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text(stringResource(R.string.btn_session_diagnostics))
+                        Text(stringResource(R.string.btn_shared_host_join))
                     }
                 }
 

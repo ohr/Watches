@@ -18,7 +18,7 @@ import org.ear.watches.R
 import org.ear.watches.data.model.AppSettings
 import org.ear.watches.session.DeviceInfo
 import org.ear.watches.session.SharedSessionController
-import org.ear.watches.ui.dialogs.SessionDiagnosticsDialog
+import org.ear.watches.ui.dialogs.SharedWatchesDialog
 import org.ear.watches.ui.dialogs.SettingsDialog
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -39,7 +39,7 @@ class SharedWatchesSettingDisplayTest {
     fun tearDown() = scope.cancel()
 
     @Test
-    fun diagnosticsButton_onlyVisibleWhenSharedWatchesEnabled() {
+    fun hostJoinButton_onlyVisibleWhenSharedWatchesEnabled() {
         var settings by mutableStateOf(AppSettings())
         var opened = false
         compose.setContent {
@@ -49,12 +49,12 @@ class SharedWatchesSettingDisplayTest {
                 onToggleHaptics = {},
                 onToggleHardwareKeys = {},
                 onToggleSharedWatches = { settings = settings.copy(sharedWatchesEnabled = !settings.sharedWatchesEnabled) },
-                onOpenSessionDiagnostics = { opened = true },
+                onOpenSharedWatches = { opened = true },
                 onSetPrecision = {},
                 onDismiss = {}
             )
         }
-        val buttonText = context.getString(R.string.btn_session_diagnostics)
+        val buttonText = context.getString(R.string.btn_shared_host_join)
 
         compose.onNodeWithText(buttonText).assertDoesNotExist()
 
@@ -65,17 +65,17 @@ class SharedWatchesSettingDisplayTest {
     }
 
     @Test
-    fun diagnosticsDialog_idle_offersHostAndJoin() {
+    fun sharedWatchesDialog_idle_offersHostAndJoin() {
         val controller = SharedSessionController(
             transportFactory = { error("not used: nothing is started by just showing the dialog") },
             deviceInfo = { DeviceInfo("id", "name") },
             clock = SystemClock::elapsedRealtimeNanos,
             scope = scope
         )
-        compose.setContent { SessionDiagnosticsDialog(controller = controller, localWatchCount = 0, onDismiss = {}) }
+        compose.setContent { SharedWatchesDialog(controller = controller, localWatchCount = 0, onDismiss = {}) }
 
-        compose.onNodeWithText(context.getString(R.string.diag_title)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.diag_host)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.diag_join)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.shared_title)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.shared_host)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.shared_join)).assertExists()
     }
 }

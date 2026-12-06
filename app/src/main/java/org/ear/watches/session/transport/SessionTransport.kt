@@ -2,6 +2,7 @@ package org.ear.watches.session.transport
 
 import kotlinx.coroutines.flow.Flow
 import java.io.IOException
+import kotlin.time.Duration
 
 /**
  * Transport layer for shared multi-device sessions (proposal #19).
@@ -25,8 +26,8 @@ interface SessionTransport {
      */
     suspend fun startHosting(sessionId: String): HostedSession
 
-    /** Looks for the host of [sessionId]; returns null if none was found within [timeoutMillis]. */
-    suspend fun discover(sessionId: String, timeoutMillis: Long): HostEndpoint?
+    /** Looks for the host of [sessionId]; returns null if none was found within [timeout]. */
+    suspend fun discover(sessionId: String, timeout: Duration): HostEndpoint?
 
     /** Opens a link to a host. @throws IOException if the host cannot be reached. */
     suspend fun connect(endpoint: HostEndpoint): PeerLink

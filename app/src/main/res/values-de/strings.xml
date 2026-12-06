@@ -204,7 +204,7 @@
     <string name="setting_running_notification_desc">Laufende Stoppuhren mit Runden-/Stopp-Steuerung in einer Benachrichtigung anzeigen und die Zeitmessung im Hintergrund aktiv halten</string>
     <string name="setting_shared_watches">Gemeinsame Stoppuhren</string>
     <string name="setting_shared_watches_desc">Eine Session zusammen mit anderen Geräten messen (z. B. an verschiedenen Punkten der Bahn). Zeigt die Session-Steuerung; WLAN oder Geräte in der Nähe werden nur während einer geteilten Session genutzt</string>
-    <string name="btn_session_diagnostics">Session-Diagnose</string>
+    <string name="btn_shared_host_join">Verbindung…</string>
     <string name="a11y_action_full_reset">Vollständig zurücksetzen (Verlauf löschen)</string>
     <string name="a11y_action_start_and_name_session">Starten und Session benennen</string>
     <plurals name="dialog_batch_add_confirm">

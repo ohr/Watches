@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
 
 private class FakeStateStore(initial: PersistedStopwatchState? = null) : StopwatchStateStore {
     var stored: PersistedStopwatchState? = initial
@@ -71,7 +72,7 @@ class StopwatchPersistenceTest {
     )
 
     private fun advancePastDebounce() {
-        testDispatcher.scheduler.advanceTimeBy(StopwatchViewModel.PERSIST_DEBOUNCE_MILLIS + 1)
+        testDispatcher.scheduler.advanceTimeBy(StopwatchViewModel.PERSIST_DEBOUNCE + 1.milliseconds)
         testDispatcher.scheduler.runCurrent()
     }
 

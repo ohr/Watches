@@ -24,6 +24,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Hosts a session over Wi-Fi, finds it with NSD and connects to it, all on one device.
@@ -53,11 +54,11 @@ class WifiSessionTransportTest {
         transport.startHosting(sessionId).use { hosted ->
             val hostEndpoint = hosted.endpoint as HostEndpoint.Wifi
 
-            val found = transport.discover(sessionId, timeoutMillis = 15_000)
+            val found = transport.discover(sessionId, timeout = 15.seconds)
             assertNotNull("Session not found via NSD", found)
             assertEquals(hostEndpoint.port, (found as HostEndpoint.Wifi).port)
 
-            withTimeout(10_000) {
+            withTimeout(10.seconds) {
                 val acceptedLink = async { hosted.peers.first() }
                 val client = transport.connect(found)
                 val host = acceptedLink.await()
@@ -76,6 +77,6 @@ class WifiSessionTransportTest {
     @Test
     fun unknownSession_isNotFound() = runBlocking {
         assumeTrue("No Wi-Fi", transport.isAvailable())
-        assertEquals(null, transport.discover("no-such-session", timeoutMillis = 3_000))
+        assertEquals(null, transport.discover("no-such-session", timeout = 3.seconds))
     }
 }

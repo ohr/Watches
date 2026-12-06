@@ -47,7 +47,7 @@ class SessionHost(
     fun serve(hosted: HostedSession): Job = scope.launch {
         hosted.peers.collect { link ->
             val linkId = nextLinkId++
-            launch { handle(link, linkId) }
+            this@launch.launch { handle(link, linkId) }
         }
     }
 
