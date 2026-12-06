@@ -45,6 +45,13 @@ class FakeNetwork(
     private val links = mutableListOf<FakeLink>()
     private var nextPort = 1
 
+    /** The hosting app was killed: its sessions disappear from the network, its links break. */
+    fun killHosts() {
+        hosts.values.forEach { it.peers.close() }
+        hosts.clear()
+        breakAllLinks()
+    }
+
     /** Breaks every open link at once, as when walking out of range (messages in flight are lost). */
     fun breakAllLinks() = links.toList().forEach { it.abort() }
 

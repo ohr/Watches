@@ -132,6 +132,7 @@ class MainActivity : AppCompatActivity() {
         viewModel.onUiStopped()
         // The process may be killed at any time once in the background: flush pending changes.
         viewModel.persistNow()
+        (application as WatchesApplication).saveSharedSessionNow()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -23,6 +23,8 @@
     <string name="shared_syncing">Synchronisation…</string>
     <string name="shared_no_samples">Pas encore synchronisé</string>
     <string name="shared_endpoint">Adresse : %1$s</string>
+    <string name="shared_waiting_for_wifi">En attente du Wi-Fi…</string>
+    <string name="shared_banner_host_no_wifi">Chronos partagés · code %1$s · hôte · pas de Wi-Fi</string>
     <string name="shared_offset">Décalage par rapport à l\'hôte : %1$s s</string>
     <string name="shared_offset_change">Variation depuis la première synchronisation : %1$s ms</string>
     <string name="shared_rtt">Aller-retour (dernier / meilleur) : %1$s / %2$s ms</string>

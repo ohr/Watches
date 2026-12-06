@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -21,6 +22,7 @@ import org.ear.watches.data.repository.StopwatchStateRepository
 import org.ear.watches.service.StopwatchService
 import org.ear.watches.session.DeviceInfo
 import org.ear.watches.session.SharedSessionController
+import org.ear.watches.session.persistence.FileSessionStore
 import org.ear.watches.session.transport.NsdSessionDiscovery
 import org.ear.watches.session.transport.WifiLanMonitor
 import org.ear.watches.session.transport.WifiLatencyLock
@@ -73,7 +75,9 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
             clock = SystemClock::elapsedRealtimeNanos,
             scope = sessionScope,
             latencyLock = WifiLatencyLock(this),
-            rosterProvider = { viewModel.uiState.value.stopwatches }
+            rosterProvider = { viewModel.uiState.value.stopwatches },
+            store = FileSessionStore(this),
+            bootCount = { StopwatchStateRepository.readBootCount(this) }
         ).also(viewModel::attachSession)
     }
 
@@ -82,6 +86,11 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
      * "Shared watches" setting is off.
      */
     val sharedSession: SharedSessionController by sharedSessionLazy
+
+    /** Saves a running shared session at once (the app is going to the background). */
+    fun saveSharedSessionNow() {
+        if (sharedSessionLazy.isInitialized()) sessionScope.launch { sharedSession.saveNow() }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -94,6 +103,16 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
                 .distinctUntilChanged()
                 .filter { shouldRun -> shouldRun }
                 .collect { StopwatchService.start(this@WatchesApplication) }
+        }
+        // Continue a shared session saved before the app was closed. Only after the saved watches
+        // are back: restoring them must not overwrite the session's newer state.
+        sessionScope.launch {
+            viewModel.isRestored.first { it }
+            if (SettingsRepository(this@WatchesApplication).settingsFlow.first().sharedWatchesEnabled) {
+                sharedSession.restore()
+            } else {
+                FileSessionStore(this@WatchesApplication).clear()
+            }
         }
         // Switching "Shared watches" off ends any session.
         viewModel.viewModelScope.launch {

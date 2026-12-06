@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import org.ear.watches.session.protocol.SessionMessage
 import org.ear.watches.session.timeline.SessionEvent
 import org.ear.watches.session.transport.HostedSession
@@ -19,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 
 /** Identifies a device in a session. [deviceId] is stable per installation. */
+@Serializable
 data class DeviceInfo(val deviceId: String, val deviceName: String)
 
 /**

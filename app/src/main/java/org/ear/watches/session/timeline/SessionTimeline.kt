@@ -1,5 +1,6 @@
 package org.ear.watches.session.timeline
 
+import kotlinx.serialization.Serializable
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.session.sync.ClockModel
 import org.ear.watches.session.timeline.SessionEvent.Type.LAP
@@ -197,7 +198,32 @@ class SessionTimeline(
         RESET_FULL -> resetFull()
     }
 
+    /** Everything needed to continue this timeline after the app was restarted. */
+    @Serializable
+    data class Snapshot(
+        val roster: List<StopwatchItem>,
+        val rosterVersion: Long,
+        val events: List<SessionEvent>,
+        val recordedHere: List<SessionEvent.Id>,
+        val nextSeq: Long
+    )
+
+    fun snapshot(): Snapshot = Snapshot(roster, rosterVersion, events.values.toList(), recordedHere.toList(), nextSeq)
+
     companion object {
+        /**
+         * Continues a saved timeline. With [ownLocalTimesValid] = false (the device rebooted, so its
+         * clock restarted) this device's earlier events keep the master time they had but are no
+         * longer converted or resent, like another device's; new events get new IDs.
+         */
+        fun restore(selfDeviceId: String, snapshot: Snapshot, ownLocalTimesValid: Boolean): SessionTimeline =
+            SessionTimeline(selfDeviceId, if (ownLocalTimesValid) snapshot.nextSeq else randomSeqBase()).apply {
+                roster = snapshot.roster
+                rosterVersion = snapshot.rosterVersion
+                snapshot.events.forEach { events[it.id] = it }
+                if (ownLocalTimesValid) recordedHere += snapshot.recordedHere
+            }
+
         /** Own events are re-sent only if their master time moved at least this much. */
         const val MIN_RESEND_CHANGE_NANOS = 100_000L
 

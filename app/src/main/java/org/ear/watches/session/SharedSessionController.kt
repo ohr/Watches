@@ -20,6 +20,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.ear.watches.data.model.StopwatchItem
+import org.ear.watches.session.persistence.SessionSnapshot
+import org.ear.watches.session.persistence.SessionStore
 import org.ear.watches.session.protocol.SessionMessage
 import org.ear.watches.session.sync.ClockModel
 import org.ear.watches.session.timeline.SessionEvent
@@ -31,6 +33,7 @@ import org.ear.watches.session.transport.SessionTransport
 import java.io.IOException
 import java.security.SecureRandom
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -46,9 +49,15 @@ import kotlin.time.Duration.Companion.seconds
  * ([watches]). A client converts its events to the host's clock with its sync samples and sends
  * them again whenever that conversion improves.
  *
- * Nothing here runs until [host] or [join] is called.
+ * The session is saved ([store]) shortly after every change and continues after the app was
+ * closed or killed ([restore]). After a reboot a client continues (its earlier events keep their
+ * last master time); a host cannot, because its clock is the session's reference.
+ *
+ * Nothing here runs until [host], [join] or [restore] is called.
  *
  * @param rosterProvider The watches the host starts the session with (its current watches).
+ * @param store Where the session is saved between app starts (none: not saved).
+ * @param bootCount Current boot count, to tell whether saved local times are still valid.
  */
 class SharedSessionController(
     private val transportFactory: () -> SessionTransport,
@@ -58,7 +67,9 @@ class SharedSessionController(
     private val config: Config = Config(),
     private val rosterProvider: () -> List<StopwatchItem> = { emptyList() },
     /** Keeps the network in low-latency mode while in a session (Wi-Fi power saving adds ms). */
-    private val latencyLock: LatencyLock = LatencyLock.None
+    private val latencyLock: LatencyLock = LatencyLock.None,
+    private val store: SessionStore? = null,
+    private val bootCount: () -> Int? = { null }
 ) : SessionTiming {
     /** Held while hosting or joined; released on [leave]. */
     interface LatencyLock {
@@ -78,15 +89,18 @@ class SharedSessionController(
         /** How long the host waits for the clients' last events when ending the session. */
         val endFlushTimeout: Duration = 3.seconds,
         /** How long an ended session still answers returning clients with "ended". */
-        val endedAnswerTime: Duration = 15.minutes
+        val endedAnswerTime: Duration = 15.minutes,
+        /** Changes are saved together, this long after the first one. */
+        val saveDelay: Duration = 500.milliseconds
     )
 
     sealed interface State {
         data object Idle : State
 
+        /** [endpoint] is null while the host waits for Wi-Fi (session continued after a restart). */
         data class Hosting(
             val sessionId: String,
-            val endpoint: HostEndpoint,
+            val endpoint: HostEndpoint?,
             val clients: List<SessionHost.ConnectedClient>
         ) : State
 
@@ -155,7 +169,24 @@ class SharedSessionController(
     @Volatile private var activeClient: SyncClient? = null
 
     private val lifecycle = Mutex()
-    private var transport: SessionTransport? = null
+    private val transport by lazy(transportFactory)
+
+    /** Client: where the host was reached last; saved, tried first when reconnecting. */
+    @Volatile private var lastEndpoint: HostEndpoint? = null
+
+    private val saveRequests = Channel<Unit>(Channel.CONFLATED)
+    private val saveMutex = Mutex()
+
+    init {
+        if (store != null) {
+            scope.launch {
+                for (request in saveRequests) {
+                    delay(config.saveDelay)
+                    saveNow()
+                }
+            }
+        }
+    }
     /**
      * Everything of the current session (host or client loop, delayed syncs) runs in this child
      * of [scope]; stopping the session cancels it as a whole.
@@ -166,7 +197,7 @@ class SharedSessionController(
     private fun newSessionScope(): CoroutineScope =
         CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
             .also { sessionScope = it }
-    private var hosted: HostedSession? = null
+    @Volatile private var hosted: HostedSession? = null
     private val syncTrigger = Channel<Unit>(Channel.CONFLATED)
 
     /** Starts hosting a new session. The session ID goes into the QR code. */
@@ -175,7 +206,6 @@ class SharedSessionController(
         _lastError.value = null
         val sessionId = newSessionId()
         val self = deviceInfo()
-        val transport = transport()
         val hosted = try {
             transport.startHosting(sessionId)
         } catch (e: IOException) {
@@ -185,18 +215,29 @@ class SharedSessionController(
             _lastError.value = e.message ?: e.toString()
             return false
         }
-        this.hosted = hosted
-        val timeline = SessionTimeline(self.deviceId).apply { editRoster { rosterProvider() } }
+        startHostLocked(sessionId, self, SessionTimeline(self.deviceId).apply { editRoster { rosterProvider() } }, hosted)
+        true
+    }
+
+    /**
+     * Runs the host side of [sessionId]. Without [hostedNow] (continuing after a restart) hosting
+     * is started in the background and retried until it works, e.g. once Wi-Fi is back; timing
+     * on this device goes on meanwhile.
+     */
+    private fun startHostLocked(sessionId: String, self: DeviceInfo, timeline: SessionTimeline, hostedNow: HostedSession?) {
         synchronized(timelineLock) {
             this.timeline = timeline
             this.self = self
             hosting = true
         }
-        _state.value = State.Hosting(sessionId, hosted.endpoint, emptyList())
+        hosted = hostedNow
+        _state.value = State.Hosting(sessionId, hostedNow?.endpoint, emptyList())
         latencyLock.acquire()
         refreshProjection()
-        // The host and its per-client coroutines live in this job, so stopping cancels them all.
+        requestSave()
+        // The host and its per-client coroutines live in this scope, so stopping cancels them all.
         newSessionScope().launch {
+            val hosted = hostedNow ?: startHostingWithRetry(sessionId)
             val host = SessionHost(
                 sessionId, self, clock, this,
                 snapshot = {
@@ -207,7 +248,10 @@ class SharedSessionController(
                 },
                 onClientEvents = { events ->
                     val changed = synchronized(timelineLock) { timeline.merge(events) }
-                    if (changed.isNotEmpty()) refreshProjection()
+                    if (changed.isNotEmpty()) {
+                        refreshProjection()
+                        requestSave()
+                    }
                     changed
                 }
             )
@@ -223,7 +267,25 @@ class SharedSessionController(
             }
             host.serve(hosted)
         }
-        true
+    }
+
+    private suspend fun startHostingWithRetry(sessionId: String): HostedSession {
+        while (true) {
+            try {
+                val started = transport.startHosting(sessionId)
+                hosted = started
+                _lastError.value = null
+                _state.update { current ->
+                    (current as? State.Hosting)?.takeIf { it.sessionId == sessionId }?.copy(endpoint = started.endpoint) ?: current
+                }
+                return started
+            } catch (e: IOException) {
+                _lastError.value = e.message ?: e.toString()
+            } catch (e: SecurityException) {
+                _lastError.value = e.message ?: e.toString()
+            }
+            delay(config.reconnectDelay)
+        }
     }
 
     /**
@@ -234,17 +296,94 @@ class SharedSessionController(
         stopLocked()
         _lastError.value = null
         val self = deviceInfo()
-        val transport = transport()
+        // The device's own watches are replaced by the session's (they arrive with the roster).
+        startClientLocked(sessionId, self, SessionTimeline(self.deviceId), emptyList(), endpoint)
+    }
+
+    private fun startClientLocked(
+        sessionId: String,
+        self: DeviceInfo,
+        timeline: SessionTimeline,
+        samples: List<SyncSample>,
+        endpoint: HostEndpoint?
+    ) {
         synchronized(timelineLock) {
-            // The device's own watches are replaced by the session's (they arrive with the roster).
-            timeline = SessionTimeline(self.deviceId)
+            this.timeline = timeline
             this.self = self
             hosting = false
         }
-        _state.value = State.Client(sessionId, Connection.Searching, emptyList(), syncing = false)
+        lastEndpoint = endpoint
+        _state.value = State.Client(sessionId, Connection.Searching, samples, syncing = false)
         latencyLock.acquire()
         refreshProjection()
+        requestSave()
         newSessionScope().launch { clientLoop(transport, self, sessionId, endpoint) }
+    }
+
+    /**
+     * Continues the session saved before the app was closed or killed, if any. A host whose
+     * device rebooted cannot continue (its clock was the reference): the saved session is
+     * dropped; the watches stay as local watches. @return true if a session was continued.
+     */
+    suspend fun restore(): Boolean = lifecycle.withLock {
+        if (_state.value != State.Idle) return false
+        val snapshot = store?.load() ?: return false
+        val now = bootCount()
+        val sameBoot = snapshot.bootCount == null || now == null || snapshot.bootCount == now
+        if (snapshot.isHost) {
+            if (!sameBoot) {
+                store.clear()
+                return false
+            }
+            startHostLocked(
+                snapshot.sessionId, snapshot.self,
+                SessionTimeline.restore(snapshot.self.deviceId, snapshot.timeline, ownLocalTimesValid = true),
+                hostedNow = null
+            )
+        } else {
+            startClientLocked(
+                snapshot.sessionId, snapshot.self,
+                SessionTimeline.restore(snapshot.self.deviceId, snapshot.timeline, ownLocalTimesValid = sameBoot),
+                samples = if (sameBoot) snapshot.samples else emptyList(),
+                endpoint = snapshot.endpoint
+            )
+        }
+        true
+    }
+
+    /** Saves the session now (e.g. when the app goes to the background), or deletes it if none. */
+    suspend fun saveNow() {
+        val store = store ?: return
+        saveMutex.withLock {
+            val snapshot = buildSnapshot()
+            if (snapshot == null) store.clear() else store.save(snapshot)
+        }
+    }
+
+    private fun requestSave() {
+        saveRequests.trySend(Unit)
+    }
+
+    private fun buildSnapshot(): SessionSnapshot? {
+        val state = _state.value
+        val sessionId = when (state) {
+            is State.Hosting -> state.sessionId
+            is State.Client -> state.sessionId
+            State.Idle -> return null
+        }
+        return synchronized(timelineLock) {
+            val timeline = timeline ?: return null
+            val self = self ?: return null
+            SessionSnapshot(
+                bootCount = bootCount(),
+                isHost = hosting,
+                sessionId = sessionId,
+                self = self,
+                endpoint = if (hosting) null else lastEndpoint,
+                timeline = timeline.snapshot(),
+                samples = (state as? State.Client)?.samples.orEmpty()
+            )
+        }
     }
 
     /**
@@ -255,6 +394,7 @@ class SharedSessionController(
      */
     suspend fun leave() = lifecycle.withLock {
         if (hosting) endHostedSessionLocked(keepAnswering = true) else stopLocked()
+        saveNow() // nothing to save anymore: deletes the saved session
     }
 
     /**
@@ -263,6 +403,7 @@ class SharedSessionController(
      */
     suspend fun shutdown() = lifecycle.withLock {
         if (hosting) endHostedSessionLocked(keepAnswering = false) else stopLocked()
+        saveNow()
         synchronized(endedSessions) {
             endedSessions.forEach { it.cancel() }
             endedSessions.clear()
@@ -325,8 +466,6 @@ class SharedSessionController(
         _stats.value = TimelineStats()
     }
 
-    private fun transport(): SessionTransport = transport ?: transportFactory().also { transport = it }
-
     private suspend fun clientLoop(
         transport: SessionTransport,
         self: DeviceInfo,
@@ -358,6 +497,10 @@ class SharedSessionController(
             try {
                 val link = transport.connect(target)
                 endpoint = target
+                if (lastEndpoint != target) {
+                    lastEndpoint = target
+                    requestSave()
+                }
                 coroutineScope {
                     val client = SyncClient(link, self, sessionId, clock, this, ::onHostMessage)
                     try {
@@ -456,6 +599,7 @@ class SharedSessionController(
             events to hosting
         }
         refreshProjection()
+        requestSave()
         if (isHostNow) {
             recorded.chunked(SessionMessage.EVENTS_PER_MESSAGE).forEach { activeHost?.broadcast(SessionMessage.Events(it)) }
         } else {
@@ -472,6 +616,7 @@ class SharedSessionController(
             SessionMessage.rosterMessages(timeline.rosterVersion, timeline.roster)
         }
         refreshProjection()
+        requestSave()
         messages.forEach { activeHost?.broadcast(it) }
     }
 
@@ -488,7 +633,10 @@ class SharedSessionController(
                 else -> false
             }
         }
-        if (changed) refreshProjection()
+        if (changed) {
+            refreshProjection()
+            requestSave()
+        }
     }
 
     /**
@@ -517,6 +665,7 @@ class SharedSessionController(
         val model = (_state.value as? State.Client)?.clockModel ?: return
         val changed = synchronized(timelineLock) { timeline?.refreshOwnHostTimes(model).orEmpty() }
         refreshProjection()
+        requestSave() // the new sample, too
         sendToHost(changed)
     }
 

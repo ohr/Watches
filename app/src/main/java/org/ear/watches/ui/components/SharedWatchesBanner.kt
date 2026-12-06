@@ -40,9 +40,11 @@ fun SharedWatchesBanner(
     val state by controller.state.collectAsState()
     val text = when (val current = state) {
         State.Idle -> return
-        is State.Hosting -> pluralStringResource(
-            R.plurals.shared_banner_host, current.clients.size, current.sessionId, current.clients.size
-        )
+        is State.Hosting -> if (current.endpoint == null) {
+            stringResource(R.string.shared_banner_host_no_wifi, current.sessionId)
+        } else {
+            pluralStringResource(R.plurals.shared_banner_host, current.clients.size, current.sessionId, current.clients.size)
+        }
         is State.Client -> stringResource(
             R.string.shared_banner_client,
             current.sessionId,
@@ -53,7 +55,11 @@ fun SharedWatchesBanner(
             }
         )
     }
-    val offline = (state as? State.Client)?.connection.let { it != null && it !is Connection.Connected }
+    val offline = when (val current = state) {
+        is State.Client -> current.connection !is Connection.Connected
+        is State.Hosting -> current.endpoint == null
+        State.Idle -> false
+    }
     Surface(
         color = if (offline) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
         contentColor = if (offline) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,

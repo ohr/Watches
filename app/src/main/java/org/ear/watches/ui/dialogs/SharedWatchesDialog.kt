@@ -203,8 +203,11 @@ private fun HostingSection(state: State.Hosting, controller: SharedSessionContro
             Text("• ${client.device.deviceName}", style = MaterialTheme.typography.bodyMedium)
         }
     }
+    if (state.endpoint == null) {
+        Text(stringResource(R.string.shared_waiting_for_wifi), color = MaterialTheme.colorScheme.error)
+    }
     DetailsSection {
-        Text(stringResource(R.string.shared_endpoint, describe(state.endpoint)), style = monoSmall())
+        state.endpoint?.let { Text(stringResource(R.string.shared_endpoint, describe(it)), style = monoSmall()) }
         EventStats(controller)
     }
 }

@@ -1,6 +1,8 @@
 package org.ear.watches.session.transport
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import java.io.IOException
 import kotlin.time.Duration
 
@@ -36,10 +38,13 @@ interface SessionTransport {
 enum class TransportKind { WIFI, NEARBY }
 
 /** How a client reaches a session host: found by discovery or read from the QR code. */
+@Serializable
 sealed interface HostEndpoint {
     val kind: TransportKind
 
     /** Host on the same Wi-Fi network. [host] is a numeric IP address. */
+    @Serializable
+    @SerialName("wifi")
     data class Wifi(val host: String, val port: Int) : HostEndpoint {
         override val kind get() = TransportKind.WIFI
     }
