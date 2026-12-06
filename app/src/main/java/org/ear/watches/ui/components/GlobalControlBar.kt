@@ -99,7 +99,7 @@ fun GlobalControlBar(
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
-    onNameAllSessions: () -> Unit = {},
+    onNameAllRuns: () -> Unit = {},
     onImportWatches: () -> Unit = {},
     onClearAll: () -> Unit = {}
 ) {
@@ -158,7 +158,7 @@ fun GlobalControlBar(
                             anyRunning = anyRunning,
                             onStartAll = onStartAll,
                             onStopAll = onStopAll,
-                            onNameAllSessions = onNameAllSessions.takeIf { uiState.canNameRuns },
+                            onNameAllRuns = onNameAllRuns.takeIf { uiState.canNameRuns },
                             showText = showButtonText
                         )
 
@@ -344,7 +344,7 @@ private fun GlobalStartStopButton(
     anyRunning: Boolean,
     onStartAll: () -> Unit,
     onStopAll: () -> Unit,
-    onNameAllSessions: (() -> Unit)?,
+    onNameAllRuns: (() -> Unit)?,
     modifier: Modifier = Modifier,
     showText: Boolean = true
 ) {
@@ -365,7 +365,7 @@ private fun GlobalStartStopButton(
                 isRunning = anyRunning,
                 onStart = onStartAll,
                 onPause = onStopAll,
-                onLongPressNameSession = onNameAllSessions,
+                onLongPressNameRun = onNameAllRuns,
                 onLongPressHaptic = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 }

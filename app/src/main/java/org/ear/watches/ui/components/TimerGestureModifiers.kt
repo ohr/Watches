@@ -44,7 +44,7 @@ private fun Modifier.timerButtonSemantics(
  * Custom pointer-input gesture modifier for instant response start/pause press
  * with long-press detection for session naming.
  *
- * @param onLongPressNameSession `null` disables naming on long press (e.g. during shared
+ * @param onLongPressNameRun `null` disables naming on long press (e.g. during shared
  *   watches): a long press then just starts, like a tap.
  */
 @Composable
@@ -53,24 +53,24 @@ fun Modifier.onStartInstantPressWithLongPressNaming(
     isRunning: Boolean = false,
     onStart: () -> Unit,
     onPause: () -> Unit = {},
-    onLongPressNameSession: (() -> Unit)?,
+    onLongPressNameRun: (() -> Unit)?,
     onLongPressHaptic: () -> Unit = {}
 ): Modifier {
     val currentEnabled by rememberUpdatedState(enabled)
     val currentIsRunning by rememberUpdatedState(isRunning)
     val currentOnStart by rememberUpdatedState(onStart)
     val currentOnPause by rememberUpdatedState(onPause)
-    val currentOnLongPressNameSession by rememberUpdatedState(onLongPressNameSession)
+    val currentOnLongPressNameRun by rememberUpdatedState(onLongPressNameRun)
     val currentOnLongPressHaptic by rememberUpdatedState(onLongPressHaptic)
-    val nameSessionLabel = stringResource(R.string.a11y_action_start_and_name_session)
+    val nameSessionLabel = stringResource(R.string.a11y_action_start_and_name_run)
 
     return this.timerButtonSemantics(
         enabled = enabled,
         onClick = { if (isRunning) onPause() else onStart() },
         // Mirrors the gesture: a long press on a stopped watch starts it and opens session naming.
         longClickLabel = nameSessionLabel,
-        onLongClick = if (isRunning || onLongPressNameSession == null) null
-        else ({ onStart(); onLongPressNameSession() })
+        onLongClick = if (isRunning || onLongPressNameRun == null) null
+        else ({ onStart(); onLongPressNameRun() })
     ).pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
@@ -103,7 +103,7 @@ fun Modifier.onStartInstantPressWithLongPressNaming(
                             true
                         }
 
-                        val nameSession = currentOnLongPressNameSession
+                        val nameSession = currentOnLongPressNameRun
                         if (releasedBeforeTimeout == null && !isReleased && nameSession != null) {
                             currentOnLongPressHaptic()
                             nameSession()

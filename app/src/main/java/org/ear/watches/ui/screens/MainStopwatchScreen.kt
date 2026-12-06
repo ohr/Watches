@@ -69,7 +69,7 @@ import org.ear.watches.ui.dialogs.ClearAllStopwatchesDialog
 import org.ear.watches.ui.dialogs.EditWatchDialog
 import org.ear.watches.ui.dialogs.HelpDialog
 import org.ear.watches.ui.dialogs.ImportConfirmDialog
-import org.ear.watches.ui.dialogs.NameSessionDialog
+import org.ear.watches.ui.dialogs.NameRunDialog
 import org.ear.watches.ui.dialogs.SharedWatchesDialog
 import org.ear.watches.ui.dialogs.SettingsDialog
 import org.ear.watches.ui.dialogs.ShareFormatDialog
@@ -171,7 +171,7 @@ fun MainStopwatchScreen(
                         viewModel.startAll()
                         haptics.playStart(uiState.settings.soundEnabled, uiState.settings.hapticsEnabled)
                     },
-                    onNameAllSessions = {
+                    onNameAllRuns = {
                         showNameAllDialog = true
                     },
                     onStopAll = {
@@ -397,7 +397,7 @@ fun MainStopwatchScreen(
                 val onDeleteWatch = remember(viewModel) { { id: String -> viewModel.deleteStopwatch(id) } }
                 val onSelectFocusWatch = remember(viewModel) { { id: String -> viewModel.setFocusedWatch(id) } }
                 val onToggleMinimizedWatch = remember(viewModel) { { id: String -> viewModel.toggleMinimized(id) } }
-                val onNameSessionWatch = remember { { id: String -> namingSingleWatchId = id } }
+                val onNameRunWatch = remember { { id: String -> namingSingleWatchId = id } }
                 val onEditWatch = remember { { item: StopwatchItem -> editingWatchItem = item } }
                 val onOpenDetailsWatch = remember { { item: StopwatchItem -> detailWatchItem = item } }
 
@@ -437,7 +437,7 @@ fun MainStopwatchScreen(
                             tickerFlow = viewModel.tickerFlow,
                             autoSortOption = uiState.settings.autoSortOption,
                             onStart = onStartWatch,
-                            onNameSession = onNameSessionWatch.takeIf { uiState.canNameRuns },
+                            onNameRun = onNameRunWatch.takeIf { uiState.canNameRuns },
                             minimized = uiState.isMinimized(watch.id),
                             onToggleMinimized = onToggleMinimizedWatch,
                             onPause = onPauseWatch,
@@ -468,7 +468,7 @@ fun MainStopwatchScreen(
                 viewModel.updateRunName(watchId, runIndex, newName)
             },
             canRenameRuns = uiState.canNameRuns,
-            onRemoveProposedSessionName = { viewModel.removeProposedSessionName(it) },
+            onRemoveProposedRunName = { viewModel.removeProposedRunName(it) },
             onDismiss = { detailWatchItem = null }
         )
     }
@@ -642,28 +642,28 @@ fun MainStopwatchScreen(
     namingSingleWatchId?.let { watchId ->
         val watch = uiState.stopwatches.find { it.id == watchId }
         val initialName = watch?.activeRun?.name ?: ""
-        NameSessionDialog(
+        NameRunDialog(
             initialName = initialName,
-            proposedSessionNames = uiState.settings.proposedSessionNames,
+            proposedRunNames = uiState.settings.proposedRunNames,
             onConfirm = { newName ->
                 viewModel.updateActiveRunName(watchId, newName)
                 namingSingleWatchId = null
             },
             onDismiss = { namingSingleWatchId = null },
-            onRemoveProposedSessionName = { viewModel.removeProposedSessionName(it) }
+            onRemoveProposedRunName = { viewModel.removeProposedRunName(it) }
         )
     }
 
     if (showNameAllDialog) {
-        NameSessionDialog(
+        NameRunDialog(
             initialName = "",
-            proposedSessionNames = uiState.settings.proposedSessionNames,
+            proposedRunNames = uiState.settings.proposedRunNames,
             onConfirm = { newName ->
                 viewModel.updateAllActiveRunNames(newName)
                 showNameAllDialog = false
             },
             onDismiss = { showNameAllDialog = false },
-            onRemoveProposedSessionName = { viewModel.removeProposedSessionName(it) }
+            onRemoveProposedRunName = { viewModel.removeProposedRunName(it) }
         )
     }
 }

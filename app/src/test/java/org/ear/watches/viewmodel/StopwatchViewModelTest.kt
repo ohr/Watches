@@ -885,11 +885,11 @@ class StopwatchViewModelTest {
     }
 
     @Test
-    fun startStopwatch_withSessionName_and_updateActiveRunName() {
+    fun startStopwatch_withRunName_and_updateActiveRunName() {
         viewModel.addStopwatch("Athlete")
         val id = viewModel.uiState.value.stopwatches.first().id
 
-        viewModel.startStopwatch(id, sessionName = "Warm-up")
+        viewModel.startStopwatch(id, runName = "Warm-up")
 
         val watch1 = viewModel.uiState.value.stopwatches.first()
         assertEquals("Warm-up", watch1.activeRun?.name)
@@ -901,10 +901,10 @@ class StopwatchViewModelTest {
     }
 
     @Test
-    fun startAll_withSessionName_and_updateAllActiveRunNames() {
+    fun startAll_withRunName_and_updateAllActiveRunNames() {
         viewModel.batchAddStopwatches(2, "Runner")
 
-        viewModel.startAll(sessionName = "Heat 1")
+        viewModel.startAll(runName = "Heat 1")
 
         val watches1 = viewModel.uiState.value.stopwatches
         assertEquals("Heat 1", watches1[0].activeRun?.name)
@@ -947,7 +947,7 @@ class StopwatchViewModelTest {
     }
 
     @Test
-    fun addProposedSessionName_and_removeProposedSessionName_updatesStateAndRepository() = runTest(testDispatcher) {
+    fun addProposedRunName_and_removeProposedRunName_updatesStateAndRepository() = runTest(testDispatcher) {
         val testFile = File(tempDir, "vm_proposed_session.preferences_pb")
         val dataStore = PreferenceDataStoreFactory.create(
             scope = this,
@@ -961,22 +961,22 @@ class StopwatchViewModelTest {
             dispatcher = testDispatcher
         )
 
-        vm.addProposedSessionName("  Session A  ")
-        vm.addProposedSessionName("Session B")
-        assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Session A"))
-        assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Session B"))
+        vm.addProposedRunName("  Session A  ")
+        vm.addProposedRunName("Session B")
+        assertTrue(vm.uiState.value.settings.proposedRunNames.contains("Session A"))
+        assertTrue(vm.uiState.value.settings.proposedRunNames.contains("Session B"))
 
-        vm.removeProposedSessionName("Session A")
-        assertFalse(vm.uiState.value.settings.proposedSessionNames.contains("Session A"))
-        assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Session B"))
+        vm.removeProposedRunName("Session A")
+        assertFalse(vm.uiState.value.settings.proposedRunNames.contains("Session A"))
+        assertTrue(vm.uiState.value.settings.proposedRunNames.contains("Session B"))
 
         val repoSettings = settingsRepository.settingsFlow.first()
-        assertFalse(repoSettings.proposedSessionNames.contains("Session A"))
-        assertTrue(repoSettings.proposedSessionNames.contains("Session B"))
+        assertFalse(repoSettings.proposedRunNames.contains("Session A"))
+        assertTrue(repoSettings.proposedRunNames.contains("Session B"))
     }
 
     @Test
-    fun sessionNameCreationAndUpdates_automaticallyAddsToProposedSessionNames() = runTest(testDispatcher) {
+    fun runNameCreationAndUpdates_automaticallyAddsToProposedRunNames() = runTest(testDispatcher) {
         val testFile = File(tempDir, "vm_auto_session.preferences_pb")
         val dataStore = PreferenceDataStoreFactory.create(
             scope = this,
@@ -994,25 +994,25 @@ class StopwatchViewModelTest {
         val id = vm.uiState.value.stopwatches.first().id
 
         // 1. startStopwatch with name
-        vm.startStopwatch(id, sessionName = "Warm-up")
-        assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Warm-up"))
-        assertTrue(settingsRepository.settingsFlow.first().proposedSessionNames.contains("Warm-up"))
+        vm.startStopwatch(id, runName = "Warm-up")
+        assertTrue(vm.uiState.value.settings.proposedRunNames.contains("Warm-up"))
+        assertTrue(settingsRepository.settingsFlow.first().proposedRunNames.contains("Warm-up"))
 
         // 2. updateActiveRunName
         vm.updateActiveRunName(id, "Heat 1")
-        assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Heat 1"))
+        assertTrue(vm.uiState.value.settings.proposedRunNames.contains("Heat 1"))
 
         // 3. startAll with name
-        vm.startAll(sessionName = "Heat 2")
-        assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Heat 2"))
+        vm.startAll(runName = "Heat 2")
+        assertTrue(vm.uiState.value.settings.proposedRunNames.contains("Heat 2"))
 
         // 4. updateAllActiveRunNames
         vm.updateAllActiveRunNames("Finals")
-        assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Finals"))
+        assertTrue(vm.uiState.value.settings.proposedRunNames.contains("Finals"))
 
         // 5. updateRunName
         vm.updateRunName(id, runIndex = 1, newName = "Interval 1")
-        assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Interval 1"))
+        assertTrue(vm.uiState.value.settings.proposedRunNames.contains("Interval 1"))
     }
 
     @Test

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -128,7 +127,7 @@ fun SharedWatchesDialog(
         start { controller.join(code, stationName = stationInput) }
     }
 
-    AlertDialog(
+    WideAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -140,8 +139,6 @@ fun SharedWatchesDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // Keeps the buttons in view: the details can get long.
-                    .heightIn(max = MAX_CONTENT_HEIGHT)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -382,6 +379,5 @@ private fun describe(endpoint: HostEndpoint): String = when (endpoint) {
 
 private fun format(value: Double, decimals: Int): String = String.format(Locale.ROOT, "%.${decimals}f", value)
 
-private val MAX_CONTENT_HEIGHT = 420.dp
 private const val RECENT_SAMPLES = 5
 private const val MAX_STATION_LENGTH = 30

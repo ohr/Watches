@@ -38,20 +38,20 @@ import org.ear.watches.ui.theme.WatchesTheme
  * A dialog enabling the user to assign a custom session name or pick from saved dynamic proposed session names.
  */
 @Composable
-fun NameSessionDialog(
+fun NameRunDialog(
     initialName: String = "",
-    proposedSessionNames: List<String> = emptyList(),
+    proposedRunNames: List<String> = emptyList(),
     onConfirm: (newName: String) -> Unit,
     onDismiss: () -> Unit,
-    onRemoveProposedSessionName: ((String) -> Unit)? = null
+    onRemoveProposedRunName: ((String) -> Unit)? = null
 ) {
-    var sessionNameText by remember { mutableStateOf(initialName) }
+    var runNameText by remember { mutableStateOf(initialName) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = stringResource(R.string.dialog_name_session_title),
+                text = stringResource(R.string.dialog_name_run_title),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             )
         },
@@ -61,25 +61,25 @@ fun NameSessionDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.dialog_name_session_subtitle),
+                    text = stringResource(R.string.dialog_name_run_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                if (proposedSessionNames.isNotEmpty()) {
+                if (proposedRunNames.isNotEmpty()) {
                     ProposedSessionChipsSection(
-                        proposedSessionNames = proposedSessionNames,
-                        selectedName = sessionNameText,
-                        onSelectProposal = { sessionNameText = it },
-                        onRemoveProposal = onRemoveProposedSessionName
+                        proposedRunNames = proposedRunNames,
+                        selectedName = runNameText,
+                        onSelectProposal = { runNameText = it },
+                        onRemoveProposal = onRemoveProposedRunName
                     )
                 }
 
                 // Custom input field
                 OutlinedTextField(
-                    value = sessionNameText,
-                    onValueChange = { sessionNameText = it },
-                    label = { Text(stringResource(R.string.dialog_name_session_label)) },
+                    value = runNameText,
+                    onValueChange = { runNameText = it },
+                    label = { Text(stringResource(R.string.dialog_name_run_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
@@ -89,7 +89,7 @@ fun NameSessionDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    onConfirm(sessionNameText.trim())
+                    onConfirm(runNameText.trim())
                 },
                 shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
@@ -110,7 +110,7 @@ fun NameSessionDialog(
 
 @Composable
 private fun ProposedSessionChipsSection(
-    proposedSessionNames: List<String>,
+    proposedRunNames: List<String>,
     selectedName: String,
     onSelectProposal: (String) -> Unit,
     onRemoveProposal: ((String) -> Unit)?,
@@ -121,7 +121,7 @@ private fun ProposedSessionChipsSection(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            text = stringResource(R.string.dialog_name_session_proposed),
+            text = stringResource(R.string.dialog_name_run_proposed),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -133,7 +133,7 @@ private fun ProposedSessionChipsSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            proposedSessionNames.forEach { proposal ->
+            proposedRunNames.forEach { proposal ->
                 FilterChip(
                     selected = (selectedName == proposal),
                     onClick = { onSelectProposal(proposal) },
@@ -162,14 +162,14 @@ private fun ProposedSessionChipsSection(
 
 @Preview
 @Composable
-fun NameSessionDialogPreview() {
+fun NameRunDialogPreview() {
     WatchesTheme {
-        NameSessionDialog(
+        NameRunDialog(
             initialName = "Heat 1",
-            proposedSessionNames = listOf("Warm-up", "Heat 1", "Heat 2", "Finals"),
+            proposedRunNames = listOf("Warm-up", "Heat 1", "Heat 2", "Finals"),
             onConfirm = {},
             onDismiss = {},
-            onRemoveProposedSessionName = {}
+            onRemoveProposedRunName = {}
         )
     }
 }

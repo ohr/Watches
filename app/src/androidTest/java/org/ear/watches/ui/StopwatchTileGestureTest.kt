@@ -7,7 +7,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -48,7 +48,7 @@ class StopwatchTileGestureTest {
                 onLap = { events += "lap" },
                 onReset = { events += "reset" },
                 onFullReset = { events += "fullReset" },
-                onNameSession = { events += "name" },
+                onNameRun = { events += "name" },
                 onDelete = {},
                 onEdit = {},
                 onOpenDetails = {},

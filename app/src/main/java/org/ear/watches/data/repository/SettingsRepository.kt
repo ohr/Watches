@@ -122,17 +122,17 @@ class SettingsRepository(
     suspend fun removeProposedAthleteName(name: String) =
         updateSettings { it.copy(proposedAthleteNames = it.proposedAthleteNames - name) }
 
-    suspend fun addProposedSessionName(name: String) {
+    suspend fun addProposedRunName(name: String) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) return
         updateSettings { current ->
-            if (trimmed in current.proposedSessionNames) current
-            else current.copy(proposedSessionNames = current.proposedSessionNames + trimmed)
+            if (trimmed in current.proposedRunNames) current
+            else current.copy(proposedRunNames = current.proposedRunNames + trimmed)
         }
     }
 
-    suspend fun removeProposedSessionName(name: String) =
-        updateSettings { it.copy(proposedSessionNames = it.proposedSessionNames - name) }
+    suspend fun removeProposedRunName(name: String) =
+        updateSettings { it.copy(proposedRunNames = it.proposedRunNames - name) }
 
     companion object {
         val APP_SETTINGS_JSON = stringPreferencesKey("app_settings_json")

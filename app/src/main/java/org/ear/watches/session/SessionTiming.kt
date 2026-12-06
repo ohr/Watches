@@ -22,7 +22,7 @@ interface SessionTiming {
         watchIds: List<String>,
         localTimeNanos: Long,
         wallClockMillis: Long,
-        sessionName: String? = null
+        runName: String? = null
     )
 
     /** Master only: changes the athlete list (add, remove, rename, reorder). Ignored on clients. */

@@ -26,8 +26,6 @@ class TileContrastTest {
             "content" to StopwatchTileDefaults.TileContentColor,
             "pace faster" to StopwatchTileDefaults.PaceFasterColor,
             "pace slower" to StopwatchTileDefaults.PaceSlowerColor,
-            "status running" to StopwatchTileDefaults.StatusRunningColor,
-            "status stopped" to StopwatchTileDefaults.StatusStoppedColor,
             "delete icon" to StopwatchTileDefaults.DeleteIconColor
         )
         foregrounds.forEach { (name, fg) ->

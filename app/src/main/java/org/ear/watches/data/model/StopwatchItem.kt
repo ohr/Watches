@@ -146,15 +146,15 @@ data class StopwatchItem(
      *   [reset].
      * - Last run prepared by [reset] (unstarted): starts it.
      *
-     * Sets [isRunning] to `true`. Optionally assigns a custom session [sessionName].
+     * Sets [isRunning] to `true`. Optionally assigns a custom session [runName].
      *
      * @param nowNanos Current system monotonic timestamp in nanoseconds (System.nanoTime()).
      * @param nowMillis Current wall-clock timestamp in milliseconds (System.currentTimeMillis()).
-     * @param sessionName Optional title to assign to the newly created or activated [Run].
+     * @param runName Optional title to assign to the newly created or activated [Run].
      * @param station Shared sessions: station that started the run (see [Run.startedBy]).
      * @return A new [StopwatchItem] instance with updated running state and runs.
      */
-    fun start(nowNanos: Long, nowMillis: Long, sessionName: String? = null, station: String? = null): StopwatchItem {
+    fun start(nowNanos: Long, nowMillis: Long, runName: String? = null, station: String? = null): StopwatchItem {
         if (isRunning) return this
         val newRuns = if (runs.isEmpty()) {
             listOf(
@@ -162,7 +162,7 @@ data class StopwatchItem(
                     runIndex = 1,
                     startTimeNanos = nowNanos.nonZero(),
                     startTimeMillis = nowMillis,
-                    name = sessionName,
+                    name = runName,
                     startedBy = station
                 )
             )
@@ -173,7 +173,7 @@ data class StopwatchItem(
                     // Must not be 0: a start time of 0 marks an unstarted run.
                     startTimeNanos = (nowNanos - lastRun.accumulatedNanos).nonZero(),
                     endTimeNanos = 0L,
-                    name = sessionName ?: lastRun.name,
+                    name = runName ?: lastRun.name,
                     stoppedBy = null
                 )
                 runs.dropLast(1) + resumedRun
@@ -182,7 +182,7 @@ data class StopwatchItem(
                     startTimeNanos = nowNanos.nonZero(),
                     startTimeMillis = if (lastRun.startTimeMillis == 0L)
                         nowMillis else lastRun.startTimeMillis,
-                    name = sessionName ?: lastRun.name,
+                    name = runName ?: lastRun.name,
                     startedBy = station
                 )
                 runs.dropLast(1) + updatedLastRun

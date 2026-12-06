@@ -29,11 +29,11 @@
     <string name="dialog_edit_watch_name_label">Nom</string>
     <string name="dialog_edit_watch_color_label">Couleur</string>
 
-    <string name="dialog_name_session_title">Nommer la session</string>
-    <string name="dialog_name_session_subtitle">Le chronomètre continue de tourner en arrière-plan</string>
-    <string name="dialog_name_session_label">Nom de la session</string>
-    <string name="cd_edit_session_name">Modifier le nom de la session</string>
-    <string name="dialog_name_session_proposed">Noms de session enregistrés</string>
+    <string name="dialog_name_run_title">Nommer la session</string>
+    <string name="dialog_name_run_subtitle">Le chronomètre continue de tourner en arrière-plan</string>
+    <string name="dialog_name_run_label">Nom de la session</string>
+    <string name="cd_edit_run_name">Modifier le nom de la session</string>
+    <string name="dialog_name_run_proposed">Noms de session enregistrés</string>
     <string name="cd_remove_proposed_session">Supprimer le nom de session</string>
 
     <string name="dialog_batch_add_title">Ajouter plusieurs chronomètres</string>
@@ -182,8 +182,8 @@
     <string name="help_details_desc">Appuyez sur l\'icône info d\'un chronomètre pour consulter l\'historique des sessions et exporter les résultats individuels. Les chronomètres arrêtés disposent d\'un bouton \"Supprimer les sessions\" dans la vue détaillée pour effacer l\'historique.</string>
     <string name="help_settings_title">Paramètres de précision &amp; d\'affichage</string>
     <string name="help_settings_desc">Configurez séparément la précision du temps en cours et des résultats/tours, les thèmes, la taille du texte, le tri automatique, le maintien de l\'écran allumé et la langue.</string>
-    <string name="help_session_naming_title">Nommer les sessions</string>
-    <string name="help_session_naming_desc">Appuyez longuement sur Démarrer pour nommer une session avec des puces rapides. Vous pouvez aussi renommer les sessions dans les détails.</string>
+    <string name="help_run_naming_title">Nommer les sessions</string>
+    <string name="help_run_naming_desc">Appuyez longuement sur Démarrer pour nommer une session avec des puces rapides. Vous pouvez aussi renommer les sessions dans les détails.</string>
 
     <!-- Pace Trend & Delta Strings -->
     <string name="cd_pace_faster">Plus rapide</string>
@@ -212,7 +212,7 @@
     <string name="setting_shared_watches_desc">Chronométrer une session avec d\'autres appareils (par exemple à différents points de la piste). Affiche les commandes de session ; le Wi-Fi ou les appareils à proximité ne sont utilisés que pendant une session partagée</string>
     <string name="btn_shared_host_join">Héberger ou rejoindre…</string>
     <string name="a11y_action_full_reset">Réinitialisation complète (effacer l\'historique)</string>
-    <string name="a11y_action_start_and_name_session">Démarrer et nommer la session</string>
+    <string name="a11y_action_start_and_name_run">Démarrer et nommer la session</string>
     <plurals name="dialog_batch_add_confirm">
         <item quantity="one">Ajouter %1$d chronomètre</item>
         <item quantity="many">Ajouter %1$d chronomètres</item>

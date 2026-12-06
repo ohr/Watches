@@ -75,13 +75,13 @@ fun AboutDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = WideDialogProperties) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             modifier = Modifier
-                .fillMaxWidth(0.95f)
+                .wideDialogWidth()
                 .fillMaxHeight(0.9f)
                 .padding(vertical = 16.dp),
         ) {

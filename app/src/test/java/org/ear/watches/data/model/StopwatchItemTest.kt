@@ -73,11 +73,11 @@ class StopwatchItemTest {
 
     @Test
     fun start_stoppedWatch_keepsRunNameUnlessANewOneIsGiven() {
-        val paused = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L, sessionName = "Heat 1")
+        val paused = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L, runName = "Heat 1")
             .pause(nowNanos = 2_000_000_000L)
 
         assertEquals("Heat 1", paused.start(3_000_000_000L, 3_000L).runs[0].name)
-        assertEquals("Final", paused.start(3_000_000_000L, 3_000L, sessionName = "Final").runs[0].name)
+        assertEquals("Final", paused.start(3_000_000_000L, 3_000L, runName = "Final").runs[0].name)
     }
 
     @Test
@@ -212,8 +212,8 @@ class StopwatchItemTest {
     }
 
     @Test
-    fun start_withSessionName_assignsCustomSessionName() {
-        val started = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L, sessionName = "Warm-up")
+    fun start_withRunName_assignsCustomRunName() {
+        val started = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L, runName = "Warm-up")
 
         assertEquals("Warm-up", started.activeRun?.name)
         assertEquals("Warm-up", started.activeRun?.getDisplayName("Run 1"))
@@ -229,9 +229,9 @@ class StopwatchItemTest {
 
     @Test
     fun updateRunName_updatesSpecificSessionByIndex() {
-        val started1 = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L, sessionName = "Run 1 Name")
+        val started1 = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L, runName = "Run 1 Name")
         val paused1 = started1.pause(nowNanos = 5_000_000_000L).reset(nowNanos = 5_000_000_000L)
-        val started2 = paused1.start(nowNanos = 6_000_000_000L, nowMillis = 6_000L, sessionName = "Run 2 Name")
+        val started2 = paused1.start(nowNanos = 6_000_000_000L, nowMillis = 6_000L, runName = "Run 2 Name")
 
         val updated = started2.updateRunName(runIndex = 1, newName = "Warm-up Final")
 
@@ -313,8 +313,11 @@ class StopwatchItemTest {
     @Test
     fun legacyJsonWithIsFocusedField_stillDecodes() {
         val legacy = """{"id":"x","name":"Old","pastelColorHex":1,"isRunning":false,"runs":[],"isFocused":true}"""
-        val decoded = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
-            .decodeFromString(StopwatchItem.serializer(), legacy)
+        val decoded = lenientJson.decodeFromString(StopwatchItem.serializer(), legacy)
         assertEquals("Old", decoded.name)
+    }
+
+    private companion object {
+        val lenientJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
     }
 }

@@ -97,7 +97,7 @@ class SessionTimeline(
         final: Boolean,
         wallClockMillis: Long,
         station: String,
-        sessionName: String? = null
+        runName: String? = null
     ): SessionEvent {
         val event = SessionEvent(
             deviceId = selfDeviceId,
@@ -109,7 +109,7 @@ class SessionTimeline(
             final = final,
             wallClockMillis = wallClockMillis,
             station = station,
-            sessionName = sessionName
+            runName = runName
         )
         events[event.id] = event
         recordedHere += event.id
@@ -192,7 +192,7 @@ class SessionTimeline(
     }
 
     private fun StopwatchItem.apply(event: SessionEvent, localNanos: Long): StopwatchItem = when (event.type) {
-        START -> start(localNanos, event.wallClockMillis, event.sessionName, event.station)
+        START -> start(localNanos, event.wallClockMillis, event.runName, event.station)
         STOP -> pause(localNanos, event.station)
         LAP -> lap(localNanos, event.deviceId, event.station, provisional = !event.final)
         RESET -> reset(localNanos)

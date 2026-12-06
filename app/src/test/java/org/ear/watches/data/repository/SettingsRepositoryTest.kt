@@ -318,34 +318,42 @@ class SettingsRepositoryTest {
     }
 
     @Test
-    fun addProposedSessionName_addsTrimmedNonBlankUniqueNames() = testScope.runTest {
-        repository.addProposedSessionName("  Warm-up  ")
+    fun addProposedRunName_addsTrimmedNonBlankUniqueNames() = testScope.runTest {
+        repository.addProposedRunName("  Warm-up  ")
         var settings = repository.settingsFlow.first()
-        assertEquals(listOf("Warm-up"), settings.proposedSessionNames)
+        assertEquals(listOf("Warm-up"), settings.proposedRunNames)
 
         // Blank name ignored
-        repository.addProposedSessionName("   ")
+        repository.addProposedRunName("   ")
         settings = repository.settingsFlow.first()
-        assertEquals(listOf("Warm-up"), settings.proposedSessionNames)
+        assertEquals(listOf("Warm-up"), settings.proposedRunNames)
 
         // Duplicate name not added again
-        repository.addProposedSessionName("Warm-up")
+        repository.addProposedRunName("Warm-up")
         settings = repository.settingsFlow.first()
-        assertEquals(listOf("Warm-up"), settings.proposedSessionNames)
+        assertEquals(listOf("Warm-up"), settings.proposedRunNames)
 
         // Distinct new name added
-        repository.addProposedSessionName("Heat 1")
+        repository.addProposedRunName("Heat 1")
         settings = repository.settingsFlow.first()
-        assertEquals(listOf("Warm-up", "Heat 1"), settings.proposedSessionNames)
+        assertEquals(listOf("Warm-up", "Heat 1"), settings.proposedRunNames)
     }
 
     @Test
-    fun removeProposedSessionName_removesExistingNameFromList() = testScope.runTest {
-        repository.addProposedSessionName("Warm-up")
-        repository.addProposedSessionName("Heat 1")
+    fun removeProposedRunName_removesExistingNameFromList() = testScope.runTest {
+        repository.addProposedRunName("Warm-up")
+        repository.addProposedRunName("Heat 1")
 
-        repository.removeProposedSessionName("Warm-up")
+        repository.removeProposedRunName("Warm-up")
         val settings = repository.settingsFlow.first()
-        assertEquals(listOf("Heat 1"), settings.proposedSessionNames)
+        assertEquals(listOf("Heat 1"), settings.proposedRunNames)
+    }
+
+    @Test
+    fun proposedRunNames_savedUnderTheOldKey_areStillRead() {
+        val stored = mutablePreferencesOf(
+            SettingsRepository.APP_SETTINGS_JSON to """{"proposedSessionNames":["Heat 1","Final"]}"""
+        )
+        assertEquals(listOf("Heat 1", "Final"), SettingsRepository.decodeSettings(stored).proposedRunNames)
     }
 }

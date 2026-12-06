@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -59,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.ear.watches.R
@@ -87,7 +85,7 @@ fun StopwatchDetailModal(
     onUpdateRunName: (watchId: String, runIndex: Int, newName: String) -> Unit = { _, _, _ -> },
     /** False during shared watches: run names are not shared between devices yet. */
     canRenameRuns: Boolean = true,
-    onRemoveProposedSessionName: (String) -> Unit = {},
+    onRemoveProposedRunName: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -117,16 +115,14 @@ fun StopwatchDetailModal(
     val hasRunData = watch.runs.any { it.laps.isNotEmpty() || it.accumulatedNanos > 0L || it.isFinished }
     val canDeleteRuns = !watch.isRunning && watch.runs.isNotEmpty()
 
-    // Not the platform's dialog width: that is narrow in landscape, where the lap table needs room.
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // Wide: the lap table needs room, especially in landscape.
+    Dialog(onDismissRequest = onDismiss, properties = WideDialogProperties) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .widthIn(max = MAX_DIALOG_WIDTH)
-                .fillMaxWidth()
+                .wideDialogWidth()
                 .fillMaxHeight(0.85f)
         ) {
             Column(
@@ -212,15 +208,15 @@ fun StopwatchDetailModal(
     }
 
     renamingRun?.let { sessionToRename ->
-        NameSessionDialog(
+        NameRunDialog(
             initialName = sessionToRename.name ?: "",
-            proposedSessionNames = settings.proposedSessionNames,
+            proposedRunNames = settings.proposedRunNames,
             onConfirm = { newName ->
                 onUpdateRunName(watch.id, sessionToRename.runIndex, newName)
                 renamingRun = null
             },
             onDismiss = { renamingRun = null },
-            onRemoveProposedSessionName = onRemoveProposedSessionName
+            onRemoveProposedRunName = onRemoveProposedRunName
         )
     }
 }
@@ -390,7 +386,7 @@ private fun RunCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.cd_edit_session_name),
+                                contentDescription = stringResource(R.string.cd_edit_run_name),
                                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -777,9 +773,6 @@ private fun LiveText(
 ) {
     Text(text = text(), style = style, maxLines = maxLines, overflow = overflow)
 }
-
-/** Wide enough for the detail dialog on tablets and phones in landscape, not wider. */
-private val MAX_DIALOG_WIDTH = 900.dp
 
 /** From this table width on, the station of each lap gets its own column. */
 private val STATION_COLUMN_MIN_WIDTH = 480.dp

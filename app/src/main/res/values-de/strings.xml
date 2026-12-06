@@ -29,11 +29,11 @@
     <string name="dialog_edit_watch_name_label">Name</string>
     <string name="dialog_edit_watch_color_label">Farbe</string>
 
-    <string name="dialog_name_session_title">Session benennen</string>
-    <string name="dialog_name_session_subtitle">Stoppuhr läuft im Hintergrund weiter</string>
-    <string name="dialog_name_session_label">Session-Name</string>
-    <string name="cd_edit_session_name">Session-Name bearbeiten</string>
-    <string name="dialog_name_session_proposed">Gespeicherte Session-Namen</string>
+    <string name="dialog_name_run_title">Session benennen</string>
+    <string name="dialog_name_run_subtitle">Stoppuhr läuft im Hintergrund weiter</string>
+    <string name="dialog_name_run_label">Session-Name</string>
+    <string name="cd_edit_run_name">Session-Name bearbeiten</string>
+    <string name="dialog_name_run_proposed">Gespeicherte Session-Namen</string>
     <string name="cd_remove_proposed_session">Session-Name entfernen</string>
 
     <string name="dialog_batch_add_title">Mehrere Stoppuhren Hinzufügen</string>
@@ -182,8 +182,8 @@
     <string name="help_details_desc">Tippen Sie auf das Info-Symbol einer Stoppuhr, um den Verlauf der Läufe anzuzeigen und Einzelergebnisse zu exportieren. Gestoppte Stoppuhren bieten in der Detailansicht die Schaltfläche \"Läufe löschen\", um den Verlauf zu leeren.</string>
     <string name="help_settings_title">Präzisions- &amp; Anzeige-Einstellungen</string>
     <string name="help_settings_desc">Konfigurieren Sie getrennte Genauigkeit für laufende Zeit und Ergebnisse/Runden, Themes, Textskalierung, automatische Sortierung, Bildschirm anlassen und Spracheinstellungen.</string>
-    <string name="help_session_naming_title">Sessions benennen</string>
-    <string name="help_session_naming_desc">Drücken Sie lange auf Start oder Starten, um eine Session zu benennen. Sie können Sessions auch nachträglich in den Details umbenennen.</string>
+    <string name="help_run_naming_title">Sessions benennen</string>
+    <string name="help_run_naming_desc">Drücken Sie lange auf Start oder Starten, um eine Session zu benennen. Sie können Sessions auch nachträglich in den Details umbenennen.</string>
 
     <!-- Pace Trend & Delta Strings -->
     <string name="cd_pace_faster">Schneller</string>
@@ -212,7 +212,7 @@
     <string name="setting_shared_watches_desc">Eine Session zusammen mit anderen Geräten messen (z. B. an verschiedenen Punkten der Bahn). Zeigt die Session-Steuerung; WLAN oder Geräte in der Nähe werden nur während einer geteilten Session genutzt</string>
     <string name="btn_shared_host_join">Verbindung…</string>
     <string name="a11y_action_full_reset">Vollständig zurücksetzen (Verlauf löschen)</string>
-    <string name="a11y_action_start_and_name_session">Starten und Session benennen</string>
+    <string name="a11y_action_start_and_name_run">Starten und Session benennen</string>
     <plurals name="dialog_batch_add_confirm">
         <item quantity="one">%1$d Stoppuhr hinzufügen</item>
         <item quantity="other">%1$d Stoppuhren hinzufügen</item>

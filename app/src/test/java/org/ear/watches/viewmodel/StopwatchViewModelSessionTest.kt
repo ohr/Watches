@@ -30,9 +30,9 @@ private class FakeSession(override val isHost: Boolean, roster: List<StopwatchIt
     fun begin() = refresh()
     fun end() { _watches.value = _watches.value?.copy(active = false) }
 
-    override fun record(type: SessionEvent.Type, watchIds: List<String>, localTimeNanos: Long, wallClockMillis: Long, sessionName: String?) {
+    override fun record(type: SessionEvent.Type, watchIds: List<String>, localTimeNanos: Long, wallClockMillis: Long, runName: String?) {
         recorded += type to watchIds
-        watchIds.forEach { timeline.recordOwn(type, it, localTimeNanos, localTimeNanos, true, wallClockMillis, "me", sessionName) }
+        watchIds.forEach { timeline.recordOwn(type, it, localTimeNanos, localTimeNanos, true, wallClockMillis, "me", runName) }
         refresh()
     }
 

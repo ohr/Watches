@@ -81,8 +81,6 @@ internal object StopwatchTileDefaults {
     val TileContentColor = Color(0xFF1F1F1F)
     val PaceFasterColor = Color(0xFF0B3D0E)
     val PaceSlowerColor = Color(0xFF7A0A0A)
-    val StatusRunningColor = PaceFasterColor
-    val StatusStoppedColor = Color(0xFF3A3A3A)
     val DeleteIconColor = PaceSlowerColor
     val SmallIconSize = 16.dp
     val TilePaddingValues = PaddingValues(start = 14.dp, top = 10.dp, end = 14.dp, bottom = 12.dp)
@@ -489,7 +487,7 @@ internal fun StopwatchActionControls(
     onLap: (String) -> Unit,
     onReset: (String) -> Unit,
     onFullReset: (String) -> Unit,
-    onNameSession: ((String) -> Unit)?,
+    onNameRun: ((String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -501,7 +499,7 @@ internal fun StopwatchActionControls(
             watch = watch,
             onStart = onStart,
             onPause = onPause,
-            onNameSession = onNameSession,
+            onNameRun = onNameRun,
             modifier = Modifier.weight(1.2f)
         )
 
@@ -576,7 +574,7 @@ private fun TileStartStopButton(
     watch: StopwatchItem,
     onStart: (String) -> Unit,
     onPause: (String) -> Unit,
-    onNameSession: ((String) -> Unit)?,
+    onNameRun: ((String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -585,7 +583,7 @@ private fun TileStartStopButton(
         isRunning = watch.isRunning,
         onStart = { onStart(watch.id) },
         onPause = { onPause(watch.id) },
-        onLongPressNameSession = onNameSession?.let { name -> { name(watch.id) } },
+        onLongPressNameRun = onNameRun?.let { name -> { name(watch.id) } },
         onLongPressHaptic = {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }

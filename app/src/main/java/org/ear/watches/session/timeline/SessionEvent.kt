@@ -1,6 +1,8 @@
 package org.ear.watches.session.timeline
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 /**
  * One timing action in a shared session, recorded on the device where it happened.
@@ -16,8 +18,9 @@ import kotlinx.serialization.Serializable
  *   i.e. [hostTimeNanos] will not change noticeably anymore.
  * @property wallClockMillis Time of day, for run start times in reports.
  * @property station Station (device/role) name at that moment, e.g. "200 m".
- * @property sessionName Run name given when starting (START only).
+ * @property runName Run name given when starting (START only).
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SessionEvent(
     val deviceId: String,
@@ -30,7 +33,9 @@ data class SessionEvent(
     val final: Boolean,
     val wallClockMillis: Long,
     val station: String,
-    val sessionName: String? = null
+    /** Saved as "sessionName" by earlier development builds. */
+    @JsonNames("sessionName")
+    val runName: String? = null
 ) {
     @Serializable
     enum class Type { START, STOP, LAP, RESET, RESET_FULL }

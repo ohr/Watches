@@ -63,7 +63,7 @@ fun StopwatchTile(
     isFocused: Boolean = false,
     runningDisplayPrecision: AppPrecision = timePrecision,
     onFullReset: (String) -> Unit = onReset,
-    onNameSession: ((String) -> Unit)? = {},
+    onNameRun: ((String) -> Unit)? = {},
     autoSortOption: AppAutoSortOption = AppAutoSortOption.NONE,
     /** Shown as the title row only (with the current time); see [onToggleMinimized]. */
     minimized: Boolean = false,
@@ -195,7 +195,7 @@ fun StopwatchTile(
                 onLap = onLap,
                 onReset = onReset,
                 onFullReset = onFullReset,
-                onNameSession = onNameSession
+                onNameRun = onNameRun
             )
         }
     }

@@ -144,7 +144,7 @@ class MinimizedWatchesTest {
         val session = object : SessionTiming {
             override val watches: StateFlow<SessionWatches?> = watches
             override val isHost = true
-            override fun record(type: SessionEvent.Type, watchIds: List<String>, localTimeNanos: Long, wallClockMillis: Long, sessionName: String?) = Unit
+            override fun record(type: SessionEvent.Type, watchIds: List<String>, localTimeNanos: Long, wallClockMillis: Long, runName: String?) = Unit
             override fun editRoster(transform: (List<StopwatchItem>) -> List<StopwatchItem>) {
                 edits += transform(listOf(anna, ben))
             }

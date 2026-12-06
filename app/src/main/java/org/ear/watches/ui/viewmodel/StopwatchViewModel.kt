@@ -138,10 +138,10 @@ class StopwatchViewModel(
         ids: List<String>,
         nowNanos: Long,
         nowMillis: Long = timeProvider.currentTimeMillis(),
-        sessionName: String? = null
+        runName: String? = null
     ): Boolean {
         val active = activeSession ?: return false
-        active.record(type, ids, nowNanos, nowMillis, sessionName)
+        active.record(type, ids, nowNanos, nowMillis, runName)
         return true
     }
 
@@ -394,15 +394,15 @@ class StopwatchViewModel(
         }
     }
 
-    fun startStopwatch(id: String, sessionName: String? = null) {
+    fun startStopwatch(id: String, runName: String? = null) {
         val nowNanos = timeProvider.currentTimeNanos()
         val nowMillis = timeProvider.currentTimeMillis()
-        val trimmedSessionName = sessionName?.trim()
-        if (!recordInSession(SessionEvent.Type.START, listOf(id), nowNanos, nowMillis, trimmedSessionName)) {
-            updateWatch(id) { it.start(nowNanos, nowMillis, trimmedSessionName) }
+        val trimmedRunName = runName?.trim()
+        if (!recordInSession(SessionEvent.Type.START, listOf(id), nowNanos, nowMillis, trimmedRunName)) {
+            updateWatch(id) { it.start(nowNanos, nowMillis, trimmedRunName) }
         }
-        if (!trimmedSessionName.isNullOrBlank()) {
-            addProposedSessionName(trimmedSessionName)
+        if (!trimmedRunName.isNullOrBlank()) {
+            addProposedRunName(trimmedRunName)
         }
         checkTicker()
     }
@@ -412,7 +412,7 @@ class StopwatchViewModel(
         val trimmed = newName.trim()
         updateWatch(id) { it.updateActiveRunName(trimmed) }
         if (trimmed.isNotBlank()) {
-            addProposedSessionName(trimmed)
+            addProposedRunName(trimmed)
         }
     }
 
@@ -421,7 +421,7 @@ class StopwatchViewModel(
         val trimmed = newName.trim()
         updateAllWatches { it.updateActiveRunName(trimmed) }
         if (trimmed.isNotBlank()) {
-            addProposedSessionName(trimmed)
+            addProposedRunName(trimmed)
         }
     }
 
@@ -430,7 +430,7 @@ class StopwatchViewModel(
         val trimmed = newName.trim()
         updateWatch(id) { it.updateRunName(runIndex, trimmed) }
         if (trimmed.isNotBlank()) {
-            addProposedSessionName(trimmed)
+            addProposedRunName(trimmed)
         }
     }
 
@@ -458,16 +458,16 @@ class StopwatchViewModel(
         checkTicker()
     }
 
-    fun startAll(sessionName: String? = null) {
+    fun startAll(runName: String? = null) {
         val nowNanos = timeProvider.currentTimeNanos()
         val nowMillis = timeProvider.currentTimeMillis()
-        val trimmedSessionName = sessionName?.trim()
+        val trimmedRunName = runName?.trim()
         val notRunning = _uiState.value.stopwatches.filterNot { it.isRunning }.map { it.id }
-        if (!recordInSession(SessionEvent.Type.START, notRunning, nowNanos, nowMillis, trimmedSessionName)) {
-            updateAllWatches { it.start(nowNanos, nowMillis, trimmedSessionName) }
+        if (!recordInSession(SessionEvent.Type.START, notRunning, nowNanos, nowMillis, trimmedRunName)) {
+            updateAllWatches { it.start(nowNanos, nowMillis, trimmedRunName) }
         }
-        if (!trimmedSessionName.isNullOrBlank()) {
-            addProposedSessionName(trimmedSessionName)
+        if (!trimmedRunName.isNullOrBlank()) {
+            addProposedRunName(trimmedRunName)
         }
         checkTicker()
     }
@@ -756,35 +756,35 @@ class StopwatchViewModel(
         }
     }
 
-    fun addProposedSessionName(name: String) {
+    fun addProposedRunName(name: String) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) return
         _uiState.update {
-            if (it.settings.proposedSessionNames.contains(trimmed)) {
+            if (it.settings.proposedRunNames.contains(trimmed)) {
                 it
             } else {
                 it.copy(
                     settings = it.settings.copy(
-                        proposedSessionNames = it.settings.proposedSessionNames + trimmed
+                        proposedRunNames = it.settings.proposedRunNames + trimmed
                     )
                 )
             }
         }
         viewModelScope.launch(dispatcher) {
-            settingsRepository?.addProposedSessionName(trimmed)
+            settingsRepository?.addProposedRunName(trimmed)
         }
     }
 
-    fun removeProposedSessionName(name: String) {
+    fun removeProposedRunName(name: String) {
         _uiState.update {
             it.copy(
                 settings = it.settings.copy(
-                    proposedSessionNames = it.settings.proposedSessionNames - name
+                    proposedRunNames = it.settings.proposedRunNames - name
                 )
             )
         }
         viewModelScope.launch(dispatcher) {
-            settingsRepository?.removeProposedSessionName(name)
+            settingsRepository?.removeProposedRunName(name)
         }
     }
 

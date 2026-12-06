@@ -596,7 +596,7 @@ class SharedSessionController(
         watchIds: List<String>,
         localTimeNanos: Long,
         wallClockMillis: Long,
-        sessionName: String?
+        runName: String?
     ) {
         if (watchIds.isEmpty()) return
         val model = (_state.value as? State.Client)?.clockModel
@@ -615,7 +615,7 @@ class SharedSessionController(
                     final = hosting,
                     wallClockMillis = wallClockMillis,
                     station = station,
-                    sessionName = sessionName
+                    runName = runName
                 )
             }
             events to hosting

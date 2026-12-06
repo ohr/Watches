@@ -51,13 +51,13 @@ import org.ear.watches.ui.theme.WatchesTheme
 fun HelpDialog(
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = WideDialogProperties) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             modifier = Modifier
-                .fillMaxWidth()
+                .wideDialogWidth()
                 .padding(vertical = 16.dp),
         ) {
             Column(
@@ -109,8 +109,8 @@ fun HelpDialog(
                     // Card 2: Custom Session Naming
                     HelpSectionCard(
                         icon = Icons.Default.Edit,
-                        title = stringResource(R.string.help_session_naming_title),
-                        description = stringResource(R.string.help_session_naming_desc),
+                        title = stringResource(R.string.help_run_naming_title),
+                        description = stringResource(R.string.help_run_naming_desc),
                     )
 
                     // Card 2: Reset Button Controls

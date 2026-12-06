@@ -1,13 +1,16 @@
 package org.ear.watches.data.model
 
 import androidx.compose.runtime.Stable
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 /**
  * User-configurable settings for the application.
  * Controls preferences like haptics, volume key behavior, display precision, language, and theme.
  * Designed to be serialized and persisted using DataStore.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Stable
 @Serializable
 data class AppSettings(
@@ -31,5 +34,7 @@ data class AppSettings(
     /** Name of this device's station in shared watches (e.g. "200 m"); blank = device name. */
     val stationName: String = "",
     val proposedAthleteNames: List<String> = emptyList(),
-    val proposedSessionNames: List<String> = emptyList()
+    /** Saved as "proposedSessionNames" by older versions (a run used to be called a session). */
+    @JsonNames("proposedSessionNames")
+    val proposedRunNames: List<String> = emptyList()
 )

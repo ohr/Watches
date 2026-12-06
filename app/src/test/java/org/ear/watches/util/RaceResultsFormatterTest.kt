@@ -229,7 +229,7 @@ class RaceResultsFormatterTest {
     }
 
     @Test
-    fun formatRaceResults_and_csv_withCustomSessionNames() {
+    fun formatRaceResults_and_csv_withCustomRunNames() {
         val item = StopwatchItem(
             name = "Athlete Alpha",
             pastelColorHex = 0xFFEF9A9AL,

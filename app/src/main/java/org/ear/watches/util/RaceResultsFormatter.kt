@@ -170,7 +170,7 @@ object RaceResultsFormatter {
         stopwatches.forEach { watch ->
             val escapedName = watch.name.replace("\"", "\"\"")
             watch.runs.forEach { run ->
-                val sessionName = run.getDisplayName("Run ${run.runIndex}").replace("\"", "\"\"")
+                val runName = run.getDisplayName("Run ${run.runIndex}").replace("\"", "\"\"")
                 run.laps.forEach { lap ->
                     val formattedLapTime = TimeFormatter.formatTime(lap.lapTimeMillis, precision)
                     val formattedTotalTime = TimeFormatter.formatTime(lap.totalTimeMillis, precision)
@@ -180,7 +180,7 @@ object RaceResultsFormatter {
                     } else {
                         ""
                     }
-                    sb.appendLine("\"$escapedName\",\"$sessionName\",\"${lap.lapNumber}\",\"$formattedLapTime\",\"$formattedTotalTime\"$stationColumns")
+                    sb.appendLine("\"$escapedName\",\"$runName\",\"${lap.lapNumber}\",\"$formattedLapTime\",\"$formattedTotalTime\"$stationColumns")
                 }
             }
         }
