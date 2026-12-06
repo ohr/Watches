@@ -14,6 +14,7 @@ import org.ear.watches.data.model.StopwatchUiState
  *   started, so a notification chronometer counts up the target's elapsed time on its own.
  * @property lastLapNumber Number of the target's last lap in the current run, if any.
  * @property lastLapMillis Duration of that last lap, if any.
+ * @property prominent Shown with normal instead of low importance (setting).
  */
 data class RunningNotificationModel(
     val targetWatchId: String,
@@ -22,7 +23,8 @@ data class RunningNotificationModel(
     val totalCount: Int,
     val chronometerBaseMillis: Long,
     val lastLapNumber: Int?,
-    val lastLapMillis: Long?
+    val lastLapMillis: Long?,
+    val prominent: Boolean = false
 ) {
     companion object {
         /**
@@ -47,7 +49,8 @@ data class RunningNotificationModel(
                 totalCount = visible.size,
                 chronometerBaseMillis = nowMillis - target.getElapsedMillis(nowNanos),
                 lastLapNumber = lastLap?.lapNumber,
-                lastLapMillis = lastLap?.lapTimeMillis
+                lastLapMillis = lastLap?.lapTimeMillis,
+                prominent = state.settings.prominentRunningNotification
             )
         }
     }

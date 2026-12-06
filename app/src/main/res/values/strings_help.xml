@@ -9,7 +9,7 @@
     <string name="help_focus_title">Focus &amp; volume buttons</string>
     <string name="help_focus_desc">The watch with the focus (blue frame) is the one whose next lap is expected first; tap a watch to focus it.\nVolume+ = start all / lap for the focused watch\nVolume− = stop the focused watch; hold to reset all when none is running</string>
     <string name="help_notification_title">Notification</string>
-    <string name="help_notification_desc">While a watch is running, a silent notification shows its time with Lap and Stop, also when the screen is locked. It can be turned off in the settings.</string>
+    <string name="help_notification_desc">While a watch is running, a silent notification shows its time with Lap and Stop, also when the screen is locked. In the settings it can be turned off or shown with an icon in the status bar.</string>
     <string name="help_pace_title">Pace trend</string>
     <string name="help_pace_desc">Green ▼: the lap was faster than the previous one. Red ▲: slower.</string>
     <string name="help_section_watches">Managing watches</string>

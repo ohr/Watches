@@ -9,7 +9,7 @@
     <string name="help_focus_title">Focus &amp; boutons de volume</string>
     <string name="help_focus_desc">Le chrono avec le focus (cadre bleu) est celui dont le prochain tour est attendu en premier ; touchez un chrono pour lui donner le focus.\nVolume+ = tout démarrer / tour du chrono avec le focus\nVolume− = arrêter le chrono avec le focus ; maintenir pour tout réinitialiser si aucun ne tourne</string>
     <string name="help_notification_title">Notification</string>
-    <string name="help_notification_desc">Tant qu\'un chrono tourne, une notification silencieuse affiche son temps avec Tour et Arrêt, même écran verrouillé. Elle peut être désactivée dans les paramètres.</string>
+    <string name="help_notification_desc">Tant qu\'un chrono tourne, une notification silencieuse affiche son temps avec Tour et Arrêt, même écran verrouillé. Dans les paramètres, elle peut être désactivée ou affichée avec une icône dans la barre d\'état.</string>
     <string name="help_pace_title">Tendance d\'allure</string>
     <string name="help_pace_desc">Vert ▼ : le tour était plus rapide que le précédent. Rouge ▲ : plus lent.</string>
     <string name="help_section_watches">Gérer les chronos</string>

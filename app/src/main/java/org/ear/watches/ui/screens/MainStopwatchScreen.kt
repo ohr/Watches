@@ -522,6 +522,7 @@ fun MainStopwatchScreen(
             onSetAutoSortOption = { viewModel.setAutoSortOption(it) },
             onToggleKeepScreenOn = { viewModel.toggleKeepScreenOn() },
             onToggleRunningNotification = { viewModel.toggleRunningNotification() },
+            onToggleProminentNotification = { viewModel.toggleProminentRunningNotification() },
             onToggleSharedWatches = { viewModel.toggleSharedWatches() },
             onOpenSharedWatches = {
                 showSettingsDialog = false

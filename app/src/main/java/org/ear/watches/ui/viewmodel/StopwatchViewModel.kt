@@ -645,6 +645,14 @@ class StopwatchViewModel(
         }
     }
 
+    fun toggleProminentRunningNotification() {
+        val enabled = !_uiState.value.settings.prominentRunningNotification
+        _uiState.update { it.copy(settings = it.settings.copy(prominentRunningNotification = enabled)) }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository?.setProminentRunningNotification(enabled)
+        }
+    }
+
     fun setStationName(name: String) {
         val trimmed = name.trim()
         _uiState.update { it.copy(settings = it.settings.copy(stationName = trimmed)) }

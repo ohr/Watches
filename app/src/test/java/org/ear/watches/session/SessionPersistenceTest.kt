@@ -165,6 +165,30 @@ class SessionPersistenceTest {
     }
 
     @Test
+    fun hostAfterReboot_announcesTheEnd_soItsClientsLeaveInsteadOfSearchingForever() = runTest {
+        val network = FakeNetwork(backgroundScope, { testScheduler.currentTime })
+        val store = MemoryStore()
+        val process = processScope()
+        val host = controller(network, hostClock(), "Start", store, boot = 1, scope = process)
+        val client = controller(network, clientClock(), "200 m", MemoryStore())
+        assertTrue(host.host())
+        client.join((host.state.value as State.Hosting).sessionId)
+        client.awaitConnected()
+        advanceTimeBy(1.seconds)
+        process.cancel()
+        network.killHosts()
+
+        val afterReboot = controller(network, hostClock(), "Start", store, boot = 2)
+        assertFalse(afterReboot.restore())
+        assertEquals(State.Idle, afterReboot.state.value)
+
+        withTimeout(10.minutes) { client.endedByHost.first { it != null } }
+        assertEquals("Start", client.endedByHost.value)
+        assertEquals(State.Idle, client.state.value)
+        client.watches.value?.let { assertFalse(it.active) }
+    }
+
+    @Test
     fun clientAfterReboot_continues_earlierTimesKept_andNewLapsStillArrive() = runTest {
         val network = FakeNetwork(backgroundScope, { testScheduler.currentTime })
         val host = controller(network, hostClock(), "Start", MemoryStore())

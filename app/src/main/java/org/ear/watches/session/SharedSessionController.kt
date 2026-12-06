@@ -345,7 +345,9 @@ class SharedSessionController(
     /**
      * Continues the session saved before the app was closed or killed, if any. A host whose
      * device rebooted cannot continue (its clock was the reference): the saved session is
-     * dropped; the watches stay as local watches. @return true if a session was continued.
+     * dropped, the watches stay as local watches, and the code is answered as ended for
+     * [Config.endedAnswerTime], so its clients stop searching and leave too.
+     * @return true if a session was continued.
      */
     suspend fun restore(): Boolean = lifecycle.withLock {
         if (_state.value != State.Idle) return false
@@ -355,6 +357,7 @@ class SharedSessionController(
         if (snapshot.isHost) {
             if (!sameBoot) {
                 store.clear()
+                answerAsEnded(snapshot.sessionId, snapshot.self)
                 return false
             }
             startHostLocked(
@@ -452,6 +455,41 @@ class SharedSessionController(
             }
         }
         stopLocked()
+    }
+
+    /**
+     * Offers [sessionId] once more, only to tell returning clients that it has ended (for
+     * [Config.endedAnswerTime]); hosting is retried meanwhile, e.g. until Wi-Fi is back.
+     */
+    private fun answerAsEnded(sessionId: String, self: DeviceInfo) {
+        val endedScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+        synchronized(endedSessions) { endedSessions += endedScope }
+        endedScope.launch {
+            withTimeoutOrNull(config.endedAnswerTime) {
+                val hostedSession = retryUntilHosted { transport.startHosting(sessionId) }
+                try {
+                    val host = SessionHost(sessionId, self, clock, this)
+                    host.end(Duration.ZERO) // no clients yet: only switches to "ended" mode
+                    host.serve(hostedSession).join()
+                } finally {
+                    hostedSession.close()
+                }
+            }
+            synchronized(endedSessions) { endedSessions -= endedScope }
+            endedScope.cancel()
+        }
+    }
+
+    /** Calls [start] until it succeeds, waiting [Config.reconnectDelay] after each failure. */
+    private suspend fun retryUntilHosted(start: suspend () -> HostedSession): HostedSession {
+        while (true) {
+            try {
+                return start()
+            } catch (_: IOException) {
+            } catch (_: SecurityException) {
+            }
+            delay(config.reconnectDelay)
+        }
     }
 
     /** Runs a sync burst as soon as possible (no-op when not connected as a client). */

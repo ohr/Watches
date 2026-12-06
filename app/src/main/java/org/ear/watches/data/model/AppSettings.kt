@@ -27,6 +27,11 @@ data class AppSettings(
     val useDynamicColor: Boolean = true,
     val showRunningNotification: Boolean = true,
     /**
+     * Shows the running notification with normal importance (status bar icon, top of the
+     * list, still silent) instead of low importance (only in the collapsed "silent" section).
+     */
+    val prominentRunningNotification: Boolean = false,
+    /**
      * Enables sharing a timing session with other devices (proposal #19). Off by default: when
      * off, no session controls are shown and no network or nearby-device features are used.
      */

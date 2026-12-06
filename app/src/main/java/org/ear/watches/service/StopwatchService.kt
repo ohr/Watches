@@ -66,7 +66,7 @@ class StopwatchService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createChannel(this)
+        createChannels(this)
         scope.launch {
             viewModel.uiState
                 .map { RunningNotificationModel.from(it, timeProvider.currentTimeNanos(), timeProvider.currentTimeMillis()) }
@@ -133,14 +133,14 @@ class StopwatchService : Service() {
         stopSelf()
     }
 
-    private fun baseBuilder(): NotificationCompat.Builder {
+    private fun baseBuilder(prominent: Boolean = false): NotificationCompat.Builder {
         val contentIntent = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, if (prominent) PROMINENT_CHANNEL_ID else CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_stopwatch)
             .setContentIntent(contentIntent)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
@@ -171,7 +171,7 @@ class StopwatchService : Service() {
             running
         }
 
-        return baseBuilder()
+        return baseBuilder(model.prominent)
             .setContentTitle(model.targetName)
             .setContentText(text)
             .setWhen(model.chronometerBaseMillis)
@@ -202,6 +202,8 @@ class StopwatchService : Service() {
     companion object {
         private const val TAG = "StopwatchService"
         private const val CHANNEL_ID = "running_stopwatches"
+        /** Same notification with normal importance (setting); a channel's importance is fixed. */
+        private const val PROMINENT_CHANNEL_ID = "running_stopwatches_prominent"
         private const val NOTIFICATION_ID = 1
 
         const val ACTION_LAP = "org.ear.watches.action.LAP"
@@ -220,8 +222,8 @@ class StopwatchService : Service() {
             }
         }
 
-        private fun createChannel(context: Context) {
-            val channel = NotificationChannel(
+        private fun createChannels(context: Context) {
+            val quiet = NotificationChannel(
                 CHANNEL_ID,
                 context.getString(R.string.notification_channel_running),
                 NotificationManager.IMPORTANCE_LOW
@@ -229,7 +231,19 @@ class StopwatchService : Service() {
                 description = context.getString(R.string.notification_channel_running_desc)
                 setShowBadge(false)
             }
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            // Normal importance shows the status bar icon; still without sound or vibration.
+            val prominent = NotificationChannel(
+                PROMINENT_CHANNEL_ID,
+                context.getString(R.string.notification_channel_running_prominent),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = context.getString(R.string.notification_channel_running_desc)
+                setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+            }
+            context.getSystemService(NotificationManager::class.java)
+                .createNotificationChannels(listOf(quiet, prominent))
         }
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -64,6 +65,7 @@ fun SettingsDialog(
     onSetAutoSortOption: (AppAutoSortOption) -> Unit = {},
     onToggleKeepScreenOn: () -> Unit = {},
     onToggleRunningNotification: () -> Unit = {},
+    onToggleProminentNotification: () -> Unit = {},
     onToggleSharedWatches: () -> Unit = {},
     onOpenSharedWatches: () -> Unit = {},
     onToggleDynamicColor: () -> Unit = {},
@@ -217,6 +219,15 @@ fun SettingsDialog(
                             checked = settings.showRunningNotification,
                             onToggle = onToggleRunningNotification
                         )
+                        if (settings.showRunningNotification) {
+                            SettingSwitchRow(
+                                title = stringResource(R.string.setting_prominent_notification),
+                                description = stringResource(R.string.setting_prominent_notification_desc),
+                                checked = settings.prominentRunningNotification,
+                                onToggle = onToggleProminentNotification,
+                                modifier = Modifier.padding(start = 16.dp)
+                            )
+                        }
 
                         HorizontalDivider()
 

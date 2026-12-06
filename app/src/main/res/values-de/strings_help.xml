@@ -9,7 +9,7 @@
     <string name="help_focus_title">Fokus &amp; Lautstärketasten</string>
     <string name="help_focus_desc">Die Uhr mit Fokus (blauer Rahmen) ist die, deren nächste Runde als Nächstes erwartet wird; Antippen setzt den Fokus.\nLauter = alle starten / Runde für die Uhr im Fokus\nLeiser = Uhr im Fokus stoppen; halten setzt alle zurück, wenn keine läuft</string>
     <string name="help_notification_title">Benachrichtigung</string>
-    <string name="help_notification_desc">Solange eine Uhr läuft, zeigt eine lautlose Benachrichtigung ihre Zeit mit „Runde“ und „Stopp“, auch bei gesperrtem Bildschirm. Abschaltbar in den Einstellungen.</string>
+    <string name="help_notification_desc">Solange eine Uhr läuft, zeigt eine lautlose Benachrichtigung ihre Zeit mit „Runde“ und „Stopp“, auch bei gesperrtem Bildschirm. In den Einstellungen lässt sie sich abschalten oder mit Symbol in der Statusleiste anzeigen.</string>
     <string name="help_pace_title">Tempo-Trend</string>
     <string name="help_pace_desc">Grün ▼: Die Runde war schneller als die vorige. Rot ▲: langsamer.</string>
     <string name="help_section_watches">Uhren verwalten</string>

@@ -45,6 +45,16 @@ class RunningNotificationModelTest {
     }
 
     @Test
+    fun prominent_followsTheSetting() {
+        val running = StopwatchItem(name = "A", pastelColorHex = 1L).start(5_000_000_000L, 1L)
+        val quiet = StopwatchUiState(stopwatches = listOf(running))
+        val prominent = quiet.copy(settings = quiet.settings.copy(prominentRunningNotification = true))
+
+        assertEquals(false, RunningNotificationModel.from(quiet, nowNanos, nowMillis)!!.prominent)
+        assertEquals(true, RunningNotificationModel.from(prominent, nowNanos, nowMillis)!!.prominent)
+    }
+
+    @Test
     fun focusedWatchNotRunning_fallsBackToRunningWatch() {
         val stopped = StopwatchItem(name = "Stopped", pastelColorHex = 1L)
         val running = StopwatchItem(name = "Running", pastelColorHex = 2L).start(5_000_000_000L, 1L)

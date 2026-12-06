@@ -188,12 +188,15 @@
     <string name="hint_hold_volume_down_to_reset">Maintenez Volume− pour tout réinitialiser</string>
     <string name="notification_channel_running">Chronos en cours</string>
     <string name="notification_channel_running_desc">Affiche les chronos en cours avec les commandes Tour et Arrêt</string>
+    <string name="notification_channel_running_prominent">Chronos en cours (barre d\'état)</string>
     <string name="notification_last_lap">Tour %1$d : %2$s</string>
     <string name="notification_action_lap">Tour</string>
     <string name="notification_action_stop">Arrêt</string>
     <string name="notification_action_stop_all">Tout arrêter</string>
     <string name="setting_running_notification">Notification en cours</string>
     <string name="setting_running_notification_desc">Afficher les chronos en cours avec les commandes Tour/Arrêt dans une notification et maintenir le chronométrage en arrière-plan</string>
+    <string name="setting_prominent_notification">Afficher dans la barre d\'état</string>
+    <string name="setting_prominent_notification_desc">Notification avec une icône dans la barre d\'état et en haut de la liste, toujours sans son</string>
     <string name="setting_shared_watches">Chronos partagés</string>
     <string name="setting_shared_watches_desc">Chronométrer avec d\'autres appareils (par exemple à différents points de la piste). Affiche les commandes pour héberger et rejoindre ; le Wi-Fi ou les appareils à proximité ne sont utilisés que lorsque les chronos sont partagés</string>
     <string name="btn_shared_host_join">Héberger ou rejoindre…</string>

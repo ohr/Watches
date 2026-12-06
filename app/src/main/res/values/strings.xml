@@ -188,12 +188,15 @@
     <string name="hint_hold_volume_down_to_reset">Hold Volume− to reset all watches</string>
     <string name="notification_channel_running">Running stopwatches</string>
     <string name="notification_channel_running_desc">Shows running stopwatches with Lap and Stop controls</string>
+    <string name="notification_channel_running_prominent">Running stopwatches (status bar)</string>
     <string name="notification_last_lap">Lap %1$d: %2$s</string>
     <string name="notification_action_lap">Lap</string>
     <string name="notification_action_stop">Stop</string>
     <string name="notification_action_stop_all">Stop all</string>
     <string name="setting_running_notification">Running Notification</string>
     <string name="setting_running_notification_desc">Show running stopwatches with Lap/Stop controls in a notification and keep timing alive in the background</string>
+    <string name="setting_prominent_notification">Show in status bar</string>
+    <string name="setting_prominent_notification_desc">Notification with an icon in the status bar and at the top of the list, still silent</string>
     <string name="setting_shared_watches">Shared Watches</string>
     <string name="setting_shared_watches_desc">Time together with other devices (for example at different points on the track). Shows the controls for hosting and joining; Wi-Fi or nearby devices are only used while watches are shared</string>
     <string name="btn_shared_host_join">Host or Join…</string>

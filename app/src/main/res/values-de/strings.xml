@@ -188,12 +188,15 @@
     <string name="hint_hold_volume_down_to_reset">Leiser-Taste gedrückt halten, um alle zurückzusetzen</string>
     <string name="notification_channel_running">Laufende Stoppuhren</string>
     <string name="notification_channel_running_desc">Zeigt laufende Stoppuhren mit Runden- und Stopp-Steuerung</string>
+    <string name="notification_channel_running_prominent">Laufende Stoppuhren (Statusleiste)</string>
     <string name="notification_last_lap">Runde %1$d: %2$s</string>
     <string name="notification_action_lap">Runde</string>
     <string name="notification_action_stop">Stopp</string>
     <string name="notification_action_stop_all">Alle stoppen</string>
     <string name="setting_running_notification">Benachrichtigung bei laufender Zeit</string>
     <string name="setting_running_notification_desc">Laufende Stoppuhren mit Runden-/Stopp-Steuerung in einer Benachrichtigung anzeigen und die Zeitmessung im Hintergrund aktiv halten</string>
+    <string name="setting_prominent_notification">In der Statusleiste anzeigen</string>
+    <string name="setting_prominent_notification_desc">Benachrichtigung mit Symbol in der Statusleiste und oben in der Liste, weiterhin ohne Ton</string>
     <string name="setting_shared_watches">Gemeinsame Stoppuhren</string>
     <string name="setting_shared_watches_desc">Mit anderen Geräten gemeinsam messen (z. B. an verschiedenen Punkten der Bahn). Zeigt die Bedienung zum Hosten und Beitreten; WLAN oder Geräte in der Nähe werden nur genutzt, solange Stoppuhren geteilt werden</string>
     <string name="btn_shared_host_join">Verbindung…</string>
