@@ -8,11 +8,11 @@ import org.junit.jupiter.api.Timeout
 import java.util.concurrent.TimeUnit
 
 @Timeout(value = 10, unit = TimeUnit.SECONDS)
-class RunSessionTest {
+class RunTest {
 
     @Test
     fun domainHelpers_defaultUnstartedSession() {
-        val run = RunSession(runIndex = 1)
+        val run = Run(runIndex = 1)
 
         assertTrue(run.isUnstarted)
         assertFalse(run.isStarted)
@@ -23,7 +23,7 @@ class RunSessionTest {
 
     @Test
     fun domainHelpers_activeRunningSession() {
-        val run = RunSession(
+        val run = Run(
             runIndex = 1,
             startTimeNanos = 1_000_000_000L,
             startTimeMillis = 1_000L,
@@ -37,7 +37,7 @@ class RunSessionTest {
 
     @Test
     fun domainHelpers_finishedSession() {
-        val run = RunSession(
+        val run = Run(
             runIndex = 1,
             startTimeNanos = 1_000_000_000L,
             endTimeNanos = 6_000_000_000L,
@@ -54,13 +54,13 @@ class RunSessionTest {
 
     @Test
     fun getDisplayName_returnsCustomNameOrFallback() {
-        val unnamedRun = RunSession(runIndex = 1)
+        val unnamedRun = Run(runIndex = 1)
         assertEquals("Run 1", unnamedRun.getDisplayName("Run 1"))
 
-        val blankNamedRun = RunSession(runIndex = 1, name = "   ")
+        val blankNamedRun = Run(runIndex = 1, name = "   ")
         assertEquals("Run 1", blankNamedRun.getDisplayName("Run 1"))
 
-        val customNamedRun = RunSession(runIndex = 1, name = "Warm-up")
+        val customNamedRun = Run(runIndex = 1, name = "Warm-up")
         assertEquals("Warm-up", customNamedRun.getDisplayName("Run 1"))
     }
 }

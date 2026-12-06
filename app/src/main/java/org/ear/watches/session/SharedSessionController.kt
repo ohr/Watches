@@ -1,0 +1,449 @@
+package org.ear.watches.session
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import org.ear.watches.data.model.StopwatchItem
+import org.ear.watches.session.protocol.SessionMessage
+import org.ear.watches.session.sync.ClockModel
+import org.ear.watches.session.timeline.SessionEvent
+import org.ear.watches.session.timeline.SessionTimeline
+import org.ear.watches.session.sync.SyncSample
+import org.ear.watches.session.transport.HostEndpoint
+import org.ear.watches.session.transport.HostedSession
+import org.ear.watches.session.transport.SessionTransport
+import java.io.IOException
+import java.security.SecureRandom
+
+/**
+ * Entry point for shared sessions: hosts a session, or joins one and keeps its clock in sync.
+ *
+ * A client keeps trying to (re)connect for as long as it is in the session: losing the
+ * connection during a race is normal. Sync samples are kept across reconnects, because a sample
+ * taken after the race improves the conversion of times recorded before it.
+ *
+ * Timing data lives in a [SessionTimeline]: every device records its own actions as events, the
+ * host relays them to everyone, and each device rebuilds the watches from all events
+ * ([watches]). A client converts its events to the host's clock with its sync samples and sends
+ * them again whenever that conversion improves.
+ *
+ * Nothing here runs until [host] or [join] is called.
+ *
+ * @param rosterProvider The watches the host starts the session with (its current watches).
+ */
+class SharedSessionController(
+    private val transportFactory: () -> SessionTransport,
+    private val deviceInfo: suspend () -> DeviceInfo,
+    private val clock: () -> Long,
+    private val scope: CoroutineScope,
+    private val config: Config = Config(),
+    private val rosterProvider: () -> List<StopwatchItem> = { emptyList() },
+    /** Keeps the network in low-latency mode while in a session (Wi-Fi power saving adds ms). */
+    private val latencyLock: LatencyLock = LatencyLock.None
+) : SessionTiming {
+    /** Held while hosting or joined; released on [leave]. */
+    interface LatencyLock {
+        fun acquire()
+        fun release()
+
+        object None : LatencyLock {
+            override fun acquire() = Unit
+            override fun release() = Unit
+        }
+    }
+
+    data class Config(
+        val syncIntervalMillis: Long = 20_000,
+        val reconnectDelayMillis: Long = 3_000,
+        val discoveryTimeoutMillis: Long = 10_000
+    )
+
+    sealed interface State {
+        data object Idle : State
+
+        data class Hosting(
+            val sessionId: String,
+            val endpoint: HostEndpoint,
+            val clients: List<SessionHost.ConnectedClient>
+        ) : State
+
+        data class Client(
+            val sessionId: String,
+            val connection: Connection,
+            val samples: List<SyncSample>,
+            val syncing: Boolean,
+            /** Successful connections so far (more than 1 = it reconnected). */
+            val connections: Int = 0,
+            /** Sync bursts that got too few answers to produce a sample. */
+            val failedSyncs: Int = 0
+        ) : State {
+            val clockModel: ClockModel by lazy { ClockModel(samples) }
+        }
+    }
+
+    sealed interface Connection {
+        data object Searching : Connection
+        data object Connecting : Connection
+        data class Connected(val host: DeviceInfo, val remoteDescription: String) : Connection
+        /** Out of range or host gone; retrying. [reason] is for diagnostics. */
+        data class Disconnected(val reason: String) : Connection
+        /** Host refused (wrong session, incompatible version); not retrying. */
+        data class Rejected(val reason: String) : Connection
+    }
+
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    /** Last error from starting a host or a join, for the UI. Cleared by the next attempt. */
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    /** Event counts for diagnostics. */
+    data class TimelineStats(val events: Int = 0, val ownEvents: Int = 0, val ownProvisional: Int = 0)
+
+    private val _watches = MutableStateFlow<List<StopwatchItem>?>(null)
+    override val watches: StateFlow<List<StopwatchItem>?> = _watches.asStateFlow()
+
+    private val _stats = MutableStateFlow(TimelineStats())
+    val stats: StateFlow<TimelineStats> = _stats.asStateFlow()
+
+    override val isHost: Boolean get() = hosting
+
+    /** Guards [timeline] and the fields below; never held across suspension. */
+    private val timelineLock = Any()
+    private var timeline: SessionTimeline? = null
+    private var hosting = false
+    private var self: DeviceInfo? = null
+    @Volatile private var activeHost: SessionHost? = null
+    @Volatile private var activeClient: SyncClient? = null
+
+    private val lifecycle = Mutex()
+    private var transport: SessionTransport? = null
+    private var job: Job? = null
+    private var hosted: HostedSession? = null
+    private val syncTrigger = Channel<Unit>(Channel.CONFLATED)
+
+    /** Starts hosting a new session. The session ID goes into the QR code. */
+    suspend fun host(): Boolean = lifecycle.withLock {
+        stopLocked()
+        _lastError.value = null
+        val sessionId = newSessionId()
+        val self = deviceInfo()
+        val transport = transport()
+        val hosted = try {
+            transport.startHosting(sessionId)
+        } catch (e: IOException) {
+            _lastError.value = e.message ?: e.toString()
+            return false
+        } catch (e: SecurityException) {
+            _lastError.value = e.message ?: e.toString()
+            return false
+        }
+        this.hosted = hosted
+        val timeline = SessionTimeline(self.deviceId).apply { editRoster { rosterProvider() } }
+        synchronized(timelineLock) {
+            this.timeline = timeline
+            this.self = self
+            hosting = true
+        }
+        _state.value = State.Hosting(sessionId, hosted.endpoint, emptyList())
+        latencyLock.acquire()
+        refreshProjection()
+        // The host and its per-client coroutines live in this job, so stopping cancels them all.
+        job = scope.launch {
+            val host = SessionHost(
+                sessionId, self, clock, this,
+                snapshot = {
+                    synchronized(timelineLock) {
+                        listOf<SessionMessage>(SessionMessage.Roster(timeline.rosterVersion, timeline.roster)) +
+                            timeline.allEvents.chunked(SessionMessage.EVENTS_PER_MESSAGE).map { SessionMessage.Events(it) }
+                    }
+                },
+                onClientEvents = { events ->
+                    val changed = synchronized(timelineLock) { timeline.merge(events) }
+                    if (changed.isNotEmpty()) refreshProjection()
+                    changed
+                }
+            )
+            activeHost = host
+            launch {
+                host.clients.collect { clients ->
+                    _state.update { (it as? State.Hosting)?.copy(clients = clients) ?: it }
+                }
+            }
+            host.serve(hosted)
+        }
+        true
+    }
+
+    /**
+     * Joins [sessionId]. If [endpoint] is known (from the QR code) it is tried first; otherwise,
+     * and whenever it fails, the host is looked up again.
+     */
+    suspend fun join(sessionId: String, endpoint: HostEndpoint? = null) = lifecycle.withLock {
+        stopLocked()
+        _lastError.value = null
+        val self = deviceInfo()
+        val transport = transport()
+        synchronized(timelineLock) {
+            // The device's own watches are replaced by the session's (they arrive with the roster).
+            timeline = SessionTimeline(self.deviceId)
+            this.self = self
+            hosting = false
+        }
+        _state.value = State.Client(sessionId, Connection.Searching, emptyList(), syncing = false)
+        latencyLock.acquire()
+        refreshProjection()
+        job = scope.launch { clientLoop(transport, self, sessionId, endpoint) }
+    }
+
+    /**
+     * Leaves or stops the session. Sync samples and events are discarded; the watches as last
+     * shown stay on the device as normal local watches (the view model keeps them).
+     */
+    suspend fun leave() = lifecycle.withLock {
+        stopLocked()
+    }
+
+    /** Runs a sync burst as soon as possible (no-op when not connected as a client). */
+    fun syncNow() {
+        syncTrigger.trySend(Unit)
+    }
+
+    /** Runs a sync burst [delayMillis] from now, e.g. shortly after a lap was taken. */
+    fun syncSoon(delayMillis: Long = 1_500) {
+        if (_state.value !is State.Client) return
+        scope.launch {
+            delay(delayMillis)
+            syncTrigger.trySend(Unit)
+        }
+    }
+
+    private fun stopLocked() {
+        if (_state.value != State.Idle) latencyLock.release()
+        job?.cancel()
+        job = null
+        hosted?.close()
+        hosted = null
+        while (syncTrigger.tryReceive().isSuccess) Unit
+        synchronized(timelineLock) {
+            timeline = null
+            hosting = false
+            self = null
+        }
+        activeHost = null
+        activeClient = null
+        _state.value = State.Idle
+        _watches.value = null
+        _stats.value = TimelineStats()
+    }
+
+    private fun transport(): SessionTransport = transport ?: transportFactory().also { transport = it }
+
+    private suspend fun clientLoop(
+        transport: SessionTransport,
+        self: DeviceInfo,
+        sessionId: String,
+        initialEndpoint: HostEndpoint?
+    ) {
+        var endpoint = initialEndpoint
+        while (currentCoroutineContext().isActive) {
+            setConnection(Connection.Searching)
+            val target = endpoint ?: transport.discover(sessionId, config.discoveryTimeoutMillis)
+            if (target == null) {
+                setConnection(Connection.Disconnected("Session not found"))
+                delay(config.reconnectDelayMillis)
+                continue
+            }
+            setConnection(Connection.Connecting)
+            try {
+                val link = transport.connect(target)
+                endpoint = target
+                coroutineScope {
+                    val client = SyncClient(link, self, sessionId, clock, this, ::onHostMessage)
+                    try {
+                        val welcome = client.handshake()
+                        _state.update {
+                            (it as? State.Client)?.copy(
+                                connection = Connection.Connected(
+                                    DeviceInfo(welcome.hostDeviceId, welcome.hostDeviceName), link.remoteDescription
+                                ),
+                                connections = it.connections + 1
+                            ) ?: it
+                        }
+                        activeClient = client
+                        // Sync first, so events recorded while disconnected get their master time,
+                        // then hand the host everything this device recorded (it ignores duplicates).
+                        runBurst(client)
+                        sendToHost(synchronized(timelineLock) { timeline?.ownEvents.orEmpty() })
+                        while (link.isOpen) {
+                            // Wait for the next interval, an explicit request, or the link closing.
+                            withTimeoutOrNull(config.syncIntervalMillis) {
+                                select {
+                                    syncTrigger.onReceive { }
+                                    client.closed.onJoin { }
+                                }
+                            }
+                            if (link.isOpen) runBurst(client)
+                        }
+                    } finally {
+                        activeClient = null
+                        client.close()
+                    }
+                }
+                setConnection(Connection.Disconnected("Connection lost"))
+            } catch (e: SessionRejectedException) {
+                setConnection(Connection.Rejected(e.message ?: "Rejected"))
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                // Unreachable host: maybe a new address, so look it up again next time.
+                endpoint = null
+                setConnection(Connection.Disconnected(e.message ?: e.toString()))
+            } catch (e: SecurityException) {
+                setConnection(Connection.Disconnected(e.message ?: e.toString()))
+            }
+            delay(config.reconnectDelayMillis)
+        }
+    }
+
+    private suspend fun runBurst(client: SyncClient) {
+        _state.update { (it as? State.Client)?.copy(syncing = true) ?: it }
+        try {
+            val sample = client.burst()
+            _state.update { current ->
+                (current as? State.Client)?.let {
+                    if (sample != null) it.copy(samples = it.samples + sample) else it.copy(failedSyncs = it.failedSyncs + 1)
+                } ?: current
+            }
+            if (sample != null) onSamplesChanged()
+        } finally {
+            _state.update { (it as? State.Client)?.copy(syncing = false) ?: it }
+        }
+    }
+
+    // ---- Timing data ------------------------------------------------------------------------
+
+    override fun record(
+        type: SessionEvent.Type,
+        watchIds: List<String>,
+        localTimeNanos: Long,
+        wallClockMillis: Long,
+        sessionName: String?
+    ) {
+        if (watchIds.isEmpty()) return
+        val model = (_state.value as? State.Client)?.clockModel
+        val (recorded, isHostNow) = synchronized(timelineLock) {
+            val timeline = timeline ?: return
+            val station = self?.deviceName ?: ""
+            val events = watchIds.map { watchId ->
+                if (hosting) {
+                    timeline.recordOwn(type, watchId, localTimeNanos, localTimeNanos, true, wallClockMillis, station, sessionName)
+                } else {
+                    timeline.recordOwn(
+                        type, watchId, localTimeNanos, model?.toHostTime(localTimeNanos), false,
+                        wallClockMillis, station, sessionName
+                    )
+                }
+            }
+            events to hosting
+        }
+        refreshProjection()
+        if (isHostNow) {
+            recorded.chunked(SessionMessage.EVENTS_PER_MESSAGE).forEach { activeHost?.broadcast(SessionMessage.Events(it)) }
+        } else {
+            sendToHost(recorded)
+            // A sample shortly after the event makes its master time final.
+            syncSoon()
+        }
+    }
+
+    override fun editRoster(transform: (List<StopwatchItem>) -> List<StopwatchItem>) {
+        val message = synchronized(timelineLock) {
+            val timeline = timeline?.takeIf { hosting } ?: return
+            timeline.editRoster(transform)
+            SessionMessage.Roster(timeline.rosterVersion, timeline.roster)
+        }
+        refreshProjection()
+        activeHost?.broadcast(message)
+    }
+
+    private fun onHostMessage(message: SessionMessage) {
+        val changed = synchronized(timelineLock) {
+            val timeline = timeline ?: return
+            when (message) {
+                is SessionMessage.Roster -> timeline.applyRoster(message.version, message.watches)
+                is SessionMessage.Events -> timeline.merge(message.events).isNotEmpty()
+                else -> false
+            }
+        }
+        if (changed) refreshProjection()
+    }
+
+    /** Client: a new sync sample improves the master time of this device's events. */
+    private fun onSamplesChanged() {
+        val model = (_state.value as? State.Client)?.clockModel ?: return
+        val changed = synchronized(timelineLock) { timeline?.refreshOwnHostTimes(model).orEmpty() }
+        refreshProjection()
+        sendToHost(changed)
+    }
+
+    private fun sendToHost(events: List<SessionEvent>) {
+        if (events.isEmpty()) return
+        val client = activeClient ?: return // sent after the next (re)connect
+        scope.launch {
+            try {
+                events.chunked(SessionMessage.EVENTS_PER_MESSAGE).forEach { client.send(SessionMessage.Events(it)) }
+            } catch (_: IOException) {
+                // Link broke: everything is sent again after reconnecting.
+            }
+        }
+    }
+
+    /** Rebuilds [watches] from the timeline. */
+    private fun refreshProjection() {
+        val clientState = _state.value as? State.Client
+        val result = synchronized(timelineLock) {
+            val timeline = timeline ?: return
+            val projected = if (hosting) {
+                timeline.project(hostToLocalOffset = 0L) { it.localTimeNanos }
+            } else {
+                val model = clientState?.clockModel
+                val offset = model?.offsetAt(clock())
+                timeline.project(offset) { event -> model?.toHostTime(event.localTimeNanos) }
+            }
+            val own = timeline.ownEvents
+            projected to TimelineStats(timeline.allEvents.size, own.size, own.count { !it.final })
+        }
+        _watches.value = result.first
+        _stats.value = result.second
+    }
+
+    private fun setConnection(connection: Connection) {
+        _state.update { (it as? State.Client)?.copy(connection = connection) ?: it }
+    }
+
+    companion object {
+        /** No 0/O, 1/I/L: the ID may be read out or typed. */
+        private const val ID_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+        private val random = SecureRandom()
+
+        fun newSessionId(length: Int = 6): String =
+            String(CharArray(length) { ID_ALPHABET[random.nextInt(ID_ALPHABET.length)] })
+    }
+}

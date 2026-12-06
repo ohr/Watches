@@ -1,12 +1,17 @@
 package org.ear.watches
 
 import android.app.Application
+import android.os.Build
+import android.os.SystemClock
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -14,6 +19,12 @@ import kotlinx.coroutines.launch
 import org.ear.watches.data.repository.SettingsRepository
 import org.ear.watches.data.repository.StopwatchStateRepository
 import org.ear.watches.service.StopwatchService
+import org.ear.watches.session.DeviceInfo
+import org.ear.watches.session.SharedSessionController
+import org.ear.watches.session.transport.NsdSessionDiscovery
+import org.ear.watches.session.transport.WifiLanMonitor
+import org.ear.watches.session.transport.WifiLatencyLock
+import org.ear.watches.session.transport.WifiSessionTransport
 import org.ear.watches.ui.viewmodel.StopwatchViewModel
 import org.ear.watches.util.AppCompatLocaleController
 import org.ear.watches.util.FeedbackManager
@@ -49,6 +60,29 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
      */
     val feedbackManager: FeedbackManager by lazy { FeedbackManager(this) }
 
+    /** Process-wide scope for shared sessions (they outlive activities, like the view model). */
+    private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val sharedSessionLazy = lazy {
+        val viewModel = stopwatchViewModel
+        SharedSessionController(
+            transportFactory = {
+                WifiSessionTransport(WifiLanMonitor(this), NsdSessionDiscovery(this), sessionScope, SystemClock::elapsedRealtimeNanos)
+            },
+            deviceInfo = { DeviceInfo(SettingsRepository(this).deviceId(), Build.MODEL) },
+            clock = SystemClock::elapsedRealtimeNanos,
+            scope = sessionScope,
+            latencyLock = WifiLatencyLock(this),
+            rosterProvider = { viewModel.uiState.value.stopwatches }
+        ).also(viewModel::attachSession)
+    }
+
+    /**
+     * Shared multi-device sessions. Created on first use only, i.e. never while the
+     * "Shared watches" setting is off.
+     */
+    val sharedSession: SharedSessionController by sharedSessionLazy
+
     override fun onCreate() {
         super.onCreate()
         val viewModel = stopwatchViewModel
@@ -60,6 +94,14 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
                 .distinctUntilChanged()
                 .filter { shouldRun -> shouldRun }
                 .collect { StopwatchService.start(this@WatchesApplication) }
+        }
+        // Switching "Shared watches" off ends any session.
+        viewModel.viewModelScope.launch {
+            viewModel.uiState
+                .map { it.settings.sharedWatchesEnabled }
+                .distinctUntilChanged()
+                .filter { enabled -> !enabled }
+                .collect { if (sharedSessionLazy.isInitialized()) sharedSession.leave() }
         }
     }
 }

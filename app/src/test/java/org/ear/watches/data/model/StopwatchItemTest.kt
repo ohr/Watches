@@ -18,7 +18,7 @@ class StopwatchItemTest {
     )
 
     @Test
-    fun start_newWatch_setsIsRunningAndCreatesInitialRunSession() {
+    fun start_newWatch_setsIsRunningAndCreatesInitialRun() {
         val started = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L)
 
         assertTrue(started.isRunning)
@@ -81,7 +81,7 @@ class StopwatchItemTest {
     }
 
     @Test
-    fun start_watchAfterShortReset_activatesPreparedRunSession() {
+    fun start_watchAfterShortReset_activatesPreparedRun() {
         val started = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L)
         val resetWatch = started.reset(nowNanos = 5_000_000_000L)
 
@@ -149,7 +149,7 @@ class StopwatchItemTest {
     }
 
     @Test
-    fun reset_runningWatch_finalizesActiveRunAndPreparesNewRunSession() {
+    fun reset_runningWatch_finalizesActiveRunAndPreparesNewRun() {
         val started = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L)
         val resetWatch = started.reset(nowNanos = 5_000_000_000L)
 
@@ -206,20 +206,20 @@ class StopwatchItemTest {
     }
 
     @Test
-    fun updateActiveRunSessionName_updatesNameOfActiveSession() {
+    fun updateActiveRunName_updatesNameOfActiveSession() {
         val started = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L)
-        val updated = started.updateActiveRunSessionName("Heat 1")
+        val updated = started.updateActiveRunName("Heat 1")
 
         assertEquals("Heat 1", updated.activeRun?.name)
     }
 
     @Test
-    fun updateRunSessionName_updatesSpecificSessionByIndex() {
+    fun updateRunName_updatesSpecificSessionByIndex() {
         val started1 = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 1_000L, sessionName = "Run 1 Name")
         val paused1 = started1.pause(nowNanos = 5_000_000_000L).reset(nowNanos = 5_000_000_000L)
         val started2 = paused1.start(nowNanos = 6_000_000_000L, nowMillis = 6_000L, sessionName = "Run 2 Name")
 
-        val updated = started2.updateRunSessionName(runIndex = 1, newName = "Warm-up Final")
+        val updated = started2.updateRunName(runIndex = 1, newName = "Warm-up Final")
 
         assertEquals("Warm-up Final", updated.runs[0].name)
         assertEquals("Run 2 Name", updated.runs[1].name)

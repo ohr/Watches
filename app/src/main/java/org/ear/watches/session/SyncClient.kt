@@ -1,0 +1,124 @@
+package org.ear.watches.session
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import org.ear.watches.session.protocol.SessionMessage
+import org.ear.watches.session.sync.SyncBurst
+import org.ear.watches.session.sync.SyncExchange
+import org.ear.watches.session.sync.SyncSample
+import org.ear.watches.session.transport.PeerLink
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+
+/** The host refused the connection (wrong session, incompatible version). Retrying will not help. */
+class SessionRejectedException(reason: String) : IOException(reason)
+
+/**
+ * Client side of one link to the host: handshake, clock-sync bursts on request, and session data
+ * (roster, events) in both directions.
+ * One instance per connection; when the link breaks, [closed] completes and a new instance is
+ * created for the next connection.
+ *
+ * @param onSessionMessage Roster and event messages from the host.
+ */
+class SyncClient(
+    private val link: PeerLink,
+    private val self: DeviceInfo,
+    private val sessionId: String,
+    private val clock: () -> Long,
+    scope: CoroutineScope,
+    private val onSessionMessage: (SessionMessage) -> Unit = {}
+) {
+    private val welcome = CompletableDeferred<SessionMessage.Welcome>()
+    private val pending = ConcurrentHashMap<Long, CompletableDeferred<SyncExchange>>()
+    private var nextSeq = 0L
+
+    /** Completes when the link is closed or broken. */
+    val closed: Job
+
+    init {
+        closed = scope.launch {
+            try {
+                link.incoming.collect { incoming ->
+                    when (val message = SessionMessage.decode(incoming.payload)) {
+                        is SessionMessage.Welcome -> welcome.complete(message)
+                        is SessionMessage.Reject -> {
+                            welcome.completeExceptionally(SessionRejectedException(message.reason))
+                            link.close()
+                        }
+                        is SessionMessage.SyncResponse -> pending.remove(message.seq)?.complete(
+                            SyncExchange(message.t1, message.t2, message.t3, incoming.receivedAtNanos)
+                        )
+                        is SessionMessage.Roster, is SessionMessage.Events -> onSessionMessage(message)
+                        else -> Unit
+                    }
+                }
+            } finally {
+                val gone = IOException("Link closed")
+                welcome.completeExceptionally(gone)
+                pending.values.forEach { it.completeExceptionally(gone) }
+                pending.clear()
+            }
+        }
+    }
+
+    /** Sends Hello and waits for Welcome. @throws SessionRejectedException, IOException */
+    suspend fun handshake(timeoutMillis: Long = HANDSHAKE_TIMEOUT_MILLIS): SessionMessage.Welcome {
+        link.send(
+            SessionMessage.encode(
+                SessionMessage.Hello(SessionMessage.PROTOCOL_VERSION, sessionId, self.deviceId, self.deviceName)
+            )
+        )
+        return try {
+            withTimeout(timeoutMillis) { welcome.await() }
+        } catch (e: TimeoutCancellationException) {
+            link.close()
+            throw IOException("No answer from host", e)
+        }
+    }
+
+    /**
+     * Runs one burst of [count] sequential pings and returns the resulting sample, or null if too
+     * few answers came back. @throws IOException if the link breaks.
+     */
+    suspend fun burst(
+        count: Int = BURST_SIZE,
+        spacingMillis: Long = BURST_SPACING_MILLIS,
+        timeoutMillis: Long = PING_TIMEOUT_MILLIS
+    ): SyncSample? {
+        val exchanges = ArrayList<SyncExchange>(count)
+        repeat(count) { index ->
+            if (!link.isOpen) throw IOException("Link closed")
+            val seq = nextSeq++
+            val answer = CompletableDeferred<SyncExchange>()
+            pending[seq] = answer
+            val t1 = clock()
+            link.send(SessionMessage.encode(SessionMessage.SyncRequest(seq, t1)))
+            val exchange = withTimeoutOrNull(timeoutMillis) { answer.await() }
+            pending.remove(seq)
+            if (exchange != null) exchanges += exchange
+            if (index < count - 1) delay(spacingMillis)
+        }
+        return SyncBurst.evaluate(exchanges)
+    }
+
+    /** Sends a session message to the host. @throws IOException if the link is closed or broken. */
+    suspend fun send(message: SessionMessage) = link.send(SessionMessage.encode(message))
+
+    val isOpen: Boolean get() = link.isOpen
+
+    fun close() = link.close()
+
+    companion object {
+        const val HANDSHAKE_TIMEOUT_MILLIS = 5_000L
+        const val BURST_SIZE = 16
+        const val BURST_SPACING_MILLIS = 20L
+        const val PING_TIMEOUT_MILLIS = 1_000L
+    }
+}

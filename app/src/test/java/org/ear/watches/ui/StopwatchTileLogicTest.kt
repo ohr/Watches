@@ -2,7 +2,7 @@ package org.ear.watches.ui
 
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.LapRecord
-import org.ear.watches.data.model.RunSession
+import org.ear.watches.data.model.Run
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.util.TimeFormatter
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -21,7 +21,7 @@ class StopwatchTileLogicTest {
             pastelColorHex = 0xFF90CAF9L,
             isRunning = false,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 0L,
                     endTimeNanos = 5_000_000_000L,
@@ -51,7 +51,7 @@ class StopwatchTileLogicTest {
             pastelColorHex = 0xFF90CAF9L,
             isRunning = false,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 0L,
                     endTimeNanos = 14_000_000_000L,
@@ -130,7 +130,7 @@ class StopwatchTileLogicTest {
             pastelColorHex = 0xFF90CAF9L,
             isRunning = true,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 0L,
                     laps = laps
@@ -160,7 +160,7 @@ class StopwatchTileLogicTest {
             pastelColorHex = 0xFF90CAF9L,
             isRunning = true,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 1_000_000_000L,
                     startTimeMillis = 1000L,
@@ -176,7 +176,7 @@ class StopwatchTileLogicTest {
             pastelColorHex = 0xFF90CAF9L,
             isRunning = false,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 1_000_000_000L,
                     endTimeNanos = 16_432_000_000L,

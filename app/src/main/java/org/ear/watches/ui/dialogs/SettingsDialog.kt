@@ -63,6 +63,8 @@ fun SettingsDialog(
     onSetAutoSortOption: (AppAutoSortOption) -> Unit = {},
     onToggleKeepScreenOn: () -> Unit = {},
     onToggleRunningNotification: () -> Unit = {},
+    onToggleSharedWatches: () -> Unit = {},
+    onOpenSessionDiagnostics: () -> Unit = {},
     onToggleDynamicColor: () -> Unit = {},
     onSetPrecision: (AppPrecision) -> Unit,
     onSetRunningDisplayPrecision: (AppPrecision) -> Unit = {},
@@ -208,6 +210,25 @@ fun SettingsDialog(
                     checked = settings.showRunningNotification,
                     onToggle = onToggleRunningNotification
                 )
+
+                HorizontalDivider()
+
+                // Shared watches (multi-device sessions); hides all session controls when off
+                SettingSwitchRow(
+                    title = stringResource(R.string.setting_shared_watches),
+                    description = stringResource(R.string.setting_shared_watches_desc),
+                    checked = settings.sharedWatchesEnabled,
+                    onToggle = onToggleSharedWatches
+                )
+                if (settings.sharedWatchesEnabled) {
+                    OutlinedButton(
+                        onClick = onOpenSessionDiagnostics,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(stringResource(R.string.btn_session_diagnostics))
+                    }
+                }
 
                 HorizontalDivider()
 

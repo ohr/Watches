@@ -58,6 +58,7 @@ import org.ear.watches.data.model.AppAutoSortOption
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.ui.components.GlobalControlBar
 import org.ear.watches.ui.components.StopwatchTile
+import org.ear.watches.WatchesApplication
 import org.ear.watches.ui.dialogs.AboutDialog
 import org.ear.watches.ui.dialogs.BatchAddDialog
 import org.ear.watches.ui.dialogs.ClearAllStopwatchesDialog
@@ -65,6 +66,7 @@ import org.ear.watches.ui.dialogs.EditWatchDialog
 import org.ear.watches.ui.dialogs.HelpDialog
 import org.ear.watches.ui.dialogs.ImportConfirmDialog
 import org.ear.watches.ui.dialogs.NameSessionDialog
+import org.ear.watches.ui.dialogs.SessionDiagnosticsDialog
 import org.ear.watches.ui.dialogs.SettingsDialog
 import org.ear.watches.ui.dialogs.ShareFormatDialog
 import org.ear.watches.ui.dialogs.StopwatchDetailModal
@@ -101,6 +103,7 @@ fun MainStopwatchScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showShareFormatDialog by remember { mutableStateOf(false) }
     var showClearAllDialog by remember { mutableStateOf(false) }
+    var showSessionDiagnostics by remember { mutableStateOf(false) }
     var namingSingleWatchId by remember { mutableStateOf<String?>(null) }
     var showNameAllDialog by remember { mutableStateOf(false) }
 
@@ -437,8 +440,8 @@ fun MainStopwatchScreen(
             settings = uiState.settings,
             tickerFlow = viewModel.tickerFlow,
             onDeleteRuns = { watchId -> viewModel.resetStopwatchFull(watchId) },
-            onUpdateRunSessionName = { watchId, runIndex, newName ->
-                viewModel.updateRunSessionName(watchId, runIndex, newName)
+            onUpdateRunName = { watchId, runIndex, newName ->
+                viewModel.updateRunName(watchId, runIndex, newName)
             },
             onRemoveProposedSessionName = { viewModel.removeProposedSessionName(it) },
             onDismiss = { detailWatchItem = null }
@@ -494,6 +497,11 @@ fun MainStopwatchScreen(
             onSetAutoSortOption = { viewModel.setAutoSortOption(it) },
             onToggleKeepScreenOn = { viewModel.toggleKeepScreenOn() },
             onToggleRunningNotification = { viewModel.toggleRunningNotification() },
+            onToggleSharedWatches = { viewModel.toggleSharedWatches() },
+            onOpenSessionDiagnostics = {
+                showSettingsDialog = false
+                showSessionDiagnostics = true
+            },
             onToggleDynamicColor = { viewModel.toggleDynamicColor() },
             onSetPrecision = { viewModel.setPrecision(it) },
             onSetRunningDisplayPrecision = { viewModel.setRunningDisplayPrecision(it) },
@@ -502,6 +510,15 @@ fun MainStopwatchScreen(
             onSetFontSizeScale = { viewModel.setFontSizeScale(it) },
             onResetSettingsToDefault = { viewModel.resetSettingsToDefault() },
             onDismiss = { showSettingsDialog = false }
+        )
+    }
+
+    if (showSessionDiagnostics && uiState.settings.sharedWatchesEnabled) {
+        val application = LocalContext.current.applicationContext as WatchesApplication
+        SessionDiagnosticsDialog(
+            controller = application.sharedSession,
+            localWatchCount = if (viewModel.isInSession) 0 else uiState.stopwatches.size,
+            onDismiss = { showSessionDiagnostics = false }
         )
     }
 
@@ -586,7 +603,7 @@ fun MainStopwatchScreen(
             initialName = initialName,
             proposedSessionNames = uiState.settings.proposedSessionNames,
             onConfirm = { newName ->
-                viewModel.updateActiveRunSessionName(watchId, newName)
+                viewModel.updateActiveRunName(watchId, newName)
                 namingSingleWatchId = null
             },
             onDismiss = { namingSingleWatchId = null },
@@ -599,7 +616,7 @@ fun MainStopwatchScreen(
             initialName = "",
             proposedSessionNames = uiState.settings.proposedSessionNames,
             onConfirm = { newName ->
-                viewModel.updateAllActiveRunSessionNames(newName)
+                viewModel.updateAllActiveRunNames(newName)
                 showNameAllDialog = false
             },
             onDismiss = { showNameAllDialog = false },

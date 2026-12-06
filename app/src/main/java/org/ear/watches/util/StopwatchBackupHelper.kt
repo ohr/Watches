@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.Uri
 import kotlinx.serialization.json.Json
 import org.ear.watches.data.model.LapRecord
-import org.ear.watches.data.model.RunSession
+import org.ear.watches.data.model.Run
 import org.ear.watches.data.model.StopwatchBackupPayload
 import org.ear.watches.data.model.StopwatchItem
 import java.io.InputStream
@@ -136,7 +136,7 @@ object StopwatchBackupHelper {
                         )
                     }
 
-                    RunSession(
+                    Run(
                         runIndex = run.runIndex.coerceAtLeast(runIdx + 1),
                         startTimeNanos = 0L,
                         endTimeNanos = safeAccumulated.coerceAtLeast(1L),

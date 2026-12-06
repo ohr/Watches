@@ -1,7 +1,7 @@
 package org.ear.watches.util
 
 import org.ear.watches.data.model.LapRecord
-import org.ear.watches.data.model.RunSession
+import org.ear.watches.data.model.Run
 import org.ear.watches.data.model.StopwatchBackupPayload
 import org.ear.watches.data.model.StopwatchItem
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -21,7 +21,7 @@ class StopwatchBackupHelperTest {
             pastelColorHex = 0xFFEF9A9AL,
             isRunning = true,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 1_000_000_000L,
                     endTimeNanos = 0L,
@@ -118,7 +118,7 @@ class StopwatchBackupHelperTest {
             name = "Athlete 1",
             pastelColorHex = 0xFFEF9A9AL,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     accumulatedNanos = 10_000_000_000L,
                     startTimeMillis = 1700000000000L,
@@ -168,7 +168,7 @@ class StopwatchBackupHelperTest {
                     name = longName,
                     pastelColorHex = 0x00123456L, // Missing alpha channel
                     runs = listOf(
-                        RunSession(
+                        Run(
                             runIndex = -5,
                             accumulatedNanos = -100L,
                             startTimeMillis = -50L,

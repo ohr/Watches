@@ -63,7 +63,7 @@ import org.ear.watches.R
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.AppSettings
 import org.ear.watches.data.model.LapRecord
-import org.ear.watches.data.model.RunSession
+import org.ear.watches.data.model.Run
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.util.TimeFormatter
 import org.ear.watches.ui.theme.WatchesTheme
@@ -81,7 +81,7 @@ fun StopwatchDetailModal(
     settings: AppSettings,
     tickerFlow: StateFlow<Long>,
     onDeleteRuns: (String) -> Unit = {},
-    onUpdateRunSessionName: (watchId: String, runIndex: Int, newName: String) -> Unit = { _, _, _ -> },
+    onUpdateRunName: (watchId: String, runIndex: Int, newName: String) -> Unit = { _, _, _ -> },
     onRemoveProposedSessionName: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -106,7 +106,7 @@ fun StopwatchDetailModal(
     }
 
     var showShareFormatDialog by remember { mutableStateOf(false) }
-    var renamingRunSession by remember { mutableStateOf<RunSession?>(null) }
+    var renamingRun by remember { mutableStateOf<Run?>(null) }
 
     val effectiveRuns = watch.runs.filter { it.isStarted || it.isFinished || it.accumulatedNanos > 0L || it.laps.isNotEmpty() }
     val hasRunData = watch.runs.any { it.laps.isNotEmpty() || it.accumulatedNanos > 0L || it.isFinished }
@@ -159,7 +159,7 @@ fun StopwatchDetailModal(
                         }
                     } else {
                         items(effectiveRuns) { run ->
-                            RunSessionCard(
+                            RunCard(
                                 run = run,
                                 watch = watch,
                                 settings = settings,
@@ -167,7 +167,7 @@ fun StopwatchDetailModal(
                                 effectiveRunsCount = effectiveRuns.size,
                                 timeFormatter = timeFormatter,
                                 subsecondSeparator = subsecondSeparator,
-                                onRenameRunSession = { renamingRunSession = run }
+                                onRenameRun = { renamingRun = run }
                             )
                         }
                     }
@@ -203,15 +203,15 @@ fun StopwatchDetailModal(
         )
     }
 
-    renamingRunSession?.let { sessionToRename ->
+    renamingRun?.let { sessionToRename ->
         NameSessionDialog(
             initialName = sessionToRename.name ?: "",
             proposedSessionNames = settings.proposedSessionNames,
             onConfirm = { newName ->
-                onUpdateRunSessionName(watch.id, sessionToRename.runIndex, newName)
-                renamingRunSession = null
+                onUpdateRunName(watch.id, sessionToRename.runIndex, newName)
+                renamingRun = null
             },
-            onDismiss = { renamingRunSession = null },
+            onDismiss = { renamingRun = null },
             onRemoveProposedSessionName = onRemoveProposedSessionName
         )
     }
@@ -303,15 +303,15 @@ private fun TotalCumulativeCard(
 }
 
 @Composable
-private fun RunSessionCard(
-    run: RunSession,
+private fun RunCard(
+    run: Run,
     watch: StopwatchItem,
     settings: AppSettings,
     tick: State<Long>,
     effectiveRunsCount: Int,
     timeFormatter: SimpleDateFormat,
     subsecondSeparator: String,
-    onRenameRunSession: () -> Unit,
+    onRenameRun: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val runStartString = if (run.startTimeMillis > 0L) {
@@ -376,7 +376,7 @@ private fun RunSessionCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     IconButton(
-                        onClick = onRenameRunSession,
+                        onClick = onRenameRun,
                         modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
@@ -662,7 +662,7 @@ fun StopwatchDetailModalPreview() {
                 name = "Runner Alpha",
                 pastelColorHex = 0xFF90CAF9L,
                 runs = listOf(
-                    RunSession(
+                    Run(
                         runIndex = 1,
                         startTimeNanos = 1_000_000_000L,
                         endTimeNanos = 16_000_000_000L,
@@ -670,7 +670,7 @@ fun StopwatchDetailModalPreview() {
                         startTimeMillis = 1700000000000L,
                         laps = listOf(LapRecord(1, 15_000_000_000L, 15_000_000_000L))
                     ),
-                    RunSession(
+                    Run(
                         runIndex = 2,
                         startTimeNanos = 16_000_000_000L,
                         endTimeNanos = 46_200_000_000L,

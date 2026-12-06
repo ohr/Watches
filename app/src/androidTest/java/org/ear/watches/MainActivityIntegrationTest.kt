@@ -65,6 +65,11 @@ class MainActivityIntegrationTest {
 
     @Before
     fun setUp() {
+        // A slow (headless) emulator may show "System UI isn't responding", which takes the key
+        // focus and swallows the volume-key events. Close such dialogs first (shell may do this).
+        instrumentation.uiAutomation
+            .executeShellCommand("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
+            .close()
         waitUntil { viewModel.isRestored.value }
         clearWatches()
     }

@@ -540,7 +540,7 @@ class StopwatchViewModelTest {
     }
 
     @Test
-    fun multiRunCreation_startsNewRunSessionAfterReset() {
+    fun multiRunCreation_startsNewRunAfterReset() {
         viewModel.addStopwatch("Athlete", "Multi-Run Runner")
         val watchId = viewModel.uiState.value.stopwatches.first().id
 
@@ -579,7 +579,7 @@ class StopwatchViewModelTest {
     }
 
     @Test
-    fun shortClickReset_pausesActiveRunAndPreservesRunSessions() {
+    fun shortClickReset_pausesActiveRunAndPreservesRuns() {
         viewModel.addStopwatch("Athlete", "Runner")
         val watchId = viewModel.uiState.value.stopwatches.first().id
 
@@ -606,7 +606,7 @@ class StopwatchViewModelTest {
         assertEquals(0L, watch.getElapsedMillis(timeProvider.currentTimeNanos()))
         assertEquals(10000L, watch.getTotalCumulativeMillis(timeProvider.currentTimeNanos()))
 
-        // Next startStopwatch call uses the prepared RunSession (Run 3)
+        // Next startStopwatch call uses the prepared Run (Run 3)
         timeProvider.advanceTimeBy(1_000_000_000L)
         viewModel.startStopwatch(watchId)
 
@@ -885,7 +885,7 @@ class StopwatchViewModelTest {
     }
 
     @Test
-    fun startStopwatch_withSessionName_and_updateActiveRunSessionName() {
+    fun startStopwatch_withSessionName_and_updateActiveRunName() {
         viewModel.addStopwatch("Athlete")
         val id = viewModel.uiState.value.stopwatches.first().id
 
@@ -894,14 +894,14 @@ class StopwatchViewModelTest {
         val watch1 = viewModel.uiState.value.stopwatches.first()
         assertEquals("Warm-up", watch1.activeRun?.name)
 
-        viewModel.updateActiveRunSessionName(id, "Heat 1")
+        viewModel.updateActiveRunName(id, "Heat 1")
 
         val watch2 = viewModel.uiState.value.stopwatches.first()
         assertEquals("Heat 1", watch2.activeRun?.name)
     }
 
     @Test
-    fun startAll_withSessionName_and_updateAllActiveRunSessionNames() {
+    fun startAll_withSessionName_and_updateAllActiveRunNames() {
         viewModel.batchAddStopwatches(2, "Runner")
 
         viewModel.startAll(sessionName = "Heat 1")
@@ -910,7 +910,7 @@ class StopwatchViewModelTest {
         assertEquals("Heat 1", watches1[0].activeRun?.name)
         assertEquals("Heat 1", watches1[1].activeRun?.name)
 
-        viewModel.updateAllActiveRunSessionNames("Finals")
+        viewModel.updateAllActiveRunNames("Finals")
 
         val watches2 = viewModel.uiState.value.stopwatches
         assertEquals("Finals", watches2[0].activeRun?.name)
@@ -918,7 +918,7 @@ class StopwatchViewModelTest {
     }
 
     @Test
-    fun updateRunSessionName_retroactiveByRunIndex() {
+    fun updateRunName_retroactiveByRunIndex() {
         viewModel.addStopwatch("Athlete")
         val id = viewModel.uiState.value.stopwatches.first().id
 
@@ -939,7 +939,7 @@ class StopwatchViewModelTest {
         assertEquals("Run 2 Name", watch.runs[1].name)
 
         // Retroactive rename of Run 1
-        viewModel.updateRunSessionName(id, runIndex = 1, newName = "Warm-up Final")
+        viewModel.updateRunName(id, runIndex = 1, newName = "Warm-up Final")
 
         watch = viewModel.uiState.value.stopwatches.first()
         assertEquals("Warm-up Final", watch.runs[0].name)
@@ -998,20 +998,20 @@ class StopwatchViewModelTest {
         assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Warm-up"))
         assertTrue(settingsRepository.settingsFlow.first().proposedSessionNames.contains("Warm-up"))
 
-        // 2. updateActiveRunSessionName
-        vm.updateActiveRunSessionName(id, "Heat 1")
+        // 2. updateActiveRunName
+        vm.updateActiveRunName(id, "Heat 1")
         assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Heat 1"))
 
         // 3. startAll with name
         vm.startAll(sessionName = "Heat 2")
         assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Heat 2"))
 
-        // 4. updateAllActiveRunSessionNames
-        vm.updateAllActiveRunSessionNames("Finals")
+        // 4. updateAllActiveRunNames
+        vm.updateAllActiveRunNames("Finals")
         assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Finals"))
 
-        // 5. updateRunSessionName
-        vm.updateRunSessionName(id, runIndex = 1, newName = "Interval 1")
+        // 5. updateRunName
+        vm.updateRunName(id, runIndex = 1, newName = "Interval 1")
         assertTrue(vm.uiState.value.settings.proposedSessionNames.contains("Interval 1"))
     }
 

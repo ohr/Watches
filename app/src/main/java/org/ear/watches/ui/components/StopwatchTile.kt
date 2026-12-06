@@ -36,7 +36,7 @@ import org.ear.watches.R
 import org.ear.watches.data.model.AppAutoSortOption
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.LapRecord
-import org.ear.watches.data.model.RunSession
+import org.ear.watches.data.model.Run
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.util.TimeFormatter
 import org.ear.watches.ui.theme.WatchesTheme
@@ -202,7 +202,7 @@ fun StopwatchTilePreview() {
                     pastelColorHex = 0xFF90CAF9L,
                     isRunning = true,
                     runs = listOf(
-                        RunSession(
+                        Run(
                             runIndex = 1,
                             startTimeNanos = 0L,
                             startTimeMillis = 0L,

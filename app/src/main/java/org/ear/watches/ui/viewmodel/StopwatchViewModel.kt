@@ -34,6 +34,8 @@ import org.ear.watches.data.repository.SettingsRepository
 import org.ear.watches.data.repository.StopwatchStateStore
 import org.ear.watches.data.util.SystemTimeProvider
 import org.ear.watches.data.util.TimeProvider
+import org.ear.watches.session.SessionTiming
+import org.ear.watches.session.timeline.SessionEvent
 import org.ear.watches.util.LocaleController
 import org.ear.watches.util.StopwatchBackupHelper
 import java.util.UUID
@@ -98,6 +100,56 @@ class StopwatchViewModel(
 
     /** `true` once persisted stopwatches have been restored (immediately if persistence is disabled). */
     val isRestored: StateFlow<Boolean> = _isRestored.asStateFlow()
+
+    /** Shared session, once one has been set up (see [attachSession]). */
+    private var session: SessionTiming? = null
+
+    /** The session, while this device is hosting or has joined one. */
+    private val activeSession: SessionTiming?
+        get() = session?.takeIf { it.watches.value != null }
+
+    /** True while in a shared session (the watches then come from the session). */
+    val isInSession: Boolean get() = activeSession != null
+
+    /**
+     * Connects a shared session. While it is active, its watches replace the local ones, timing
+     * actions are recorded as session events, and only the host may change the athlete list.
+     * When the session ends, the watches as last shown stay as normal local watches.
+     */
+    fun attachSession(timing: SessionTiming) {
+        session = timing
+        viewModelScope.launch(dispatcher) {
+            timing.watches.collect { watches ->
+                if (watches != null) {
+                    updateWatchesState { watches }
+                    checkTicker()
+                }
+            }
+        }
+    }
+
+    /** In a session: records [type] for [ids] and returns true; otherwise returns false. */
+    private fun recordInSession(
+        type: SessionEvent.Type,
+        ids: List<String>,
+        nowNanos: Long,
+        nowMillis: Long = timeProvider.currentTimeMillis(),
+        sessionName: String? = null
+    ): Boolean {
+        val active = activeSession ?: return false
+        active.record(type, ids, nowNanos, nowMillis, sessionName)
+        return true
+    }
+
+    /**
+     * In a session: applies [transform] to the athlete list if this device is the host (clients
+     * may not change it) and returns true; otherwise returns false.
+     */
+    private fun editInSession(transform: (List<StopwatchItem>) -> List<StopwatchItem>): Boolean {
+        val active = activeSession ?: return false
+        if (active.isHost) active.editRoster(transform)
+        return true
+    }
 
     init {
         syncFocusState()
@@ -197,6 +249,14 @@ class StopwatchViewModel(
     }
 
     fun addStopwatch(defaultNamePrefix: String, name: String? = null, colorHex: Long? = null) {
+        if (editInSession { roster ->
+                val count = roster.size
+                roster + StopwatchItem(
+                    name = name?.takeIf { it.isNotBlank() } ?: "$defaultNamePrefix ${count + 1}",
+                    pastelColorHex = colorHex ?: StopwatchItem.DEFAULT_PASTEL_COLORS[count % StopwatchItem.DEFAULT_PASTEL_COLORS.size]
+                )
+            }
+        ) return
         _uiState.update { state ->
             val count = state.stopwatches.size
             val defaultName = name?.takeIf { it.isNotBlank() } ?: "$defaultNamePrefix ${count + 1}"
@@ -216,6 +276,16 @@ class StopwatchViewModel(
 
     fun batchAddStopwatches(count: Int, namePrefix: String) {
         if (count <= 0) return
+        if (editInSession { roster ->
+                roster + (1..count).map { index ->
+                    val totalNumber = roster.size + index
+                    StopwatchItem(
+                        name = "$namePrefix $totalNumber",
+                        pastelColorHex = StopwatchItem.DEFAULT_PASTEL_COLORS[(totalNumber - 1) % StopwatchItem.DEFAULT_PASTEL_COLORS.size]
+                    )
+                }
+            }
+        ) return
         _uiState.update { state ->
             val existingCount = state.stopwatches.size
             val newItems = (1..count).map { index ->
@@ -237,6 +307,15 @@ class StopwatchViewModel(
 
     fun batchAddStopwatchesWithNames(names: List<String>) {
         if (names.isEmpty()) return
+        if (editInSession { roster ->
+                roster + names.mapIndexed { index, name ->
+                    StopwatchItem(
+                        name = name,
+                        pastelColorHex = StopwatchItem.DEFAULT_PASTEL_COLORS[(roster.size + index) % StopwatchItem.DEFAULT_PASTEL_COLORS.size]
+                    )
+                }
+            }
+        ) return
         _uiState.update { state ->
             val existingCount = state.stopwatches.size
             val newItems = names.mapIndexed { index, name ->
@@ -256,6 +335,7 @@ class StopwatchViewModel(
     }
 
     fun deleteStopwatch(id: String) {
+        if (editInSession { roster -> roster.filterNot { it.id == id } }) return
         _uiState.update { state ->
             val newList = state.stopwatches.filterNot { it.id == id }
             val focusCandidate = if (state.activeFocusedWatchId == id) null else state.activeFocusedWatchId
@@ -268,6 +348,7 @@ class StopwatchViewModel(
     }
 
     fun deleteAllStopwatches() {
+        if (editInSession { emptyList() }) return
         _uiState.update { state ->
             state.copy(
                 stopwatches = emptyList(),
@@ -279,8 +360,10 @@ class StopwatchViewModel(
 
     fun updateStopwatch(id: String, newName: String, newColorHex: Long) {
         val trimmedName = newName.trim()
-        updateWatch(id) {
-            it.copy(name = trimmedName, pastelColorHex = newColorHex)
+        if (!editInSession { roster -> roster.map { if (it.id == id) it.copy(name = trimmedName, pastelColorHex = newColorHex) else it } }) {
+            updateWatch(id) {
+                it.copy(name = trimmedName, pastelColorHex = newColorHex)
+            }
         }
         if (trimmedName.isNotBlank()) {
             addProposedAthleteName(trimmedName)
@@ -291,32 +374,37 @@ class StopwatchViewModel(
         val nowNanos = timeProvider.currentTimeNanos()
         val nowMillis = timeProvider.currentTimeMillis()
         val trimmedSessionName = sessionName?.trim()
-        updateWatch(id) { it.start(nowNanos, nowMillis, trimmedSessionName) }
+        if (!recordInSession(SessionEvent.Type.START, listOf(id), nowNanos, nowMillis, trimmedSessionName)) {
+            updateWatch(id) { it.start(nowNanos, nowMillis, trimmedSessionName) }
+        }
         if (!trimmedSessionName.isNullOrBlank()) {
             addProposedSessionName(trimmedSessionName)
         }
         checkTicker()
     }
 
-    fun updateActiveRunSessionName(id: String, newName: String) {
+    fun updateActiveRunName(id: String, newName: String) {
+        if (isInSession) return // Not shared yet: run names can only be given when starting.
         val trimmed = newName.trim()
-        updateWatch(id) { it.updateActiveRunSessionName(trimmed) }
+        updateWatch(id) { it.updateActiveRunName(trimmed) }
         if (trimmed.isNotBlank()) {
             addProposedSessionName(trimmed)
         }
     }
 
-    fun updateAllActiveRunSessionNames(newName: String) {
+    fun updateAllActiveRunNames(newName: String) {
+        if (isInSession) return
         val trimmed = newName.trim()
-        updateAllWatches { it.updateActiveRunSessionName(trimmed) }
+        updateAllWatches { it.updateActiveRunName(trimmed) }
         if (trimmed.isNotBlank()) {
             addProposedSessionName(trimmed)
         }
     }
 
-    fun updateRunSessionName(id: String, runIndex: Int, newName: String) {
+    fun updateRunName(id: String, runIndex: Int, newName: String) {
+        if (isInSession) return
         val trimmed = newName.trim()
-        updateWatch(id) { it.updateRunSessionName(runIndex, trimmed) }
+        updateWatch(id) { it.updateRunName(runIndex, trimmed) }
         if (trimmed.isNotBlank()) {
             addProposedSessionName(trimmed)
         }
@@ -324,23 +412,25 @@ class StopwatchViewModel(
 
     fun pauseStopwatch(id: String) {
         val nowNanos = timeProvider.currentTimeNanos()
-        updateWatch(id) { it.pause(nowNanos) }
+        if (!recordInSession(SessionEvent.Type.STOP, listOf(id), nowNanos)) updateWatch(id) { it.pause(nowNanos) }
         checkTicker()
     }
 
     fun lapStopwatch(id: String) {
         val nowNanos = timeProvider.currentTimeNanos()
-        updateWatch(id) { it.lap(nowNanos) }
+        if (!recordInSession(SessionEvent.Type.LAP, listOf(id), nowNanos)) updateWatch(id) { it.lap(nowNanos) }
     }
 
     fun resetStopwatch(id: String) {
         val nowNanos = timeProvider.currentTimeNanos()
-        updateWatch(id) { it.reset(nowNanos) }
+        if (!recordInSession(SessionEvent.Type.RESET, listOf(id), nowNanos)) updateWatch(id) { it.reset(nowNanos) }
         checkTicker()
     }
 
     fun resetStopwatchFull(id: String) {
-        updateWatch(id) { it.resetFull() }
+        if (!recordInSession(SessionEvent.Type.RESET_FULL, listOf(id), timeProvider.currentTimeNanos())) {
+            updateWatch(id) { it.resetFull() }
+        }
         checkTicker()
     }
 
@@ -348,7 +438,10 @@ class StopwatchViewModel(
         val nowNanos = timeProvider.currentTimeNanos()
         val nowMillis = timeProvider.currentTimeMillis()
         val trimmedSessionName = sessionName?.trim()
-        updateAllWatches { it.start(nowNanos, nowMillis, trimmedSessionName) }
+        val notRunning = _uiState.value.stopwatches.filterNot { it.isRunning }.map { it.id }
+        if (!recordInSession(SessionEvent.Type.START, notRunning, nowNanos, nowMillis, trimmedSessionName)) {
+            updateAllWatches { it.start(nowNanos, nowMillis, trimmedSessionName) }
+        }
         if (!trimmedSessionName.isNullOrBlank()) {
             addProposedSessionName(trimmedSessionName)
         }
@@ -357,18 +450,23 @@ class StopwatchViewModel(
 
     fun pauseAll() {
         val nowNanos = timeProvider.currentTimeNanos()
-        updateAllWatches { it.pause(nowNanos) }
+        val running = _uiState.value.stopwatches.filter { it.isRunning }.map { it.id }
+        if (!recordInSession(SessionEvent.Type.STOP, running, nowNanos)) updateAllWatches { it.pause(nowNanos) }
         checkTicker()
     }
 
     fun resetAll() {
         val nowNanos = timeProvider.currentTimeNanos()
-        updateAllWatches { it.reset(nowNanos) }
+        val all = _uiState.value.stopwatches.map { it.id }
+        if (!recordInSession(SessionEvent.Type.RESET, all, nowNanos)) updateAllWatches { it.reset(nowNanos) }
         checkTicker()
     }
 
     fun resetAllFull() {
-        updateAllWatches { it.resetFull() }
+        val all = _uiState.value.stopwatches.map { it.id }
+        if (!recordInSession(SessionEvent.Type.RESET_FULL, all, timeProvider.currentTimeNanos())) {
+            updateAllWatches { it.resetFull() }
+        }
         checkTicker()
     }
 
@@ -481,6 +579,10 @@ class StopwatchViewModel(
         if (fromIndex !in currentStopwatches.indices || toIndex !in currentStopwatches.indices) return
         if (fromIndex == toIndex) return
 
+        val reorderedIds = currentStopwatches.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+            .mapIndexed { index, watch -> watch.id to index }.toMap()
+        if (editInSession { roster -> roster.sortedBy { reorderedIds[it.id] ?: Int.MAX_VALUE } }) return
+
         _uiState.update { state ->
             if (state.settings.autoSortOption != AppAutoSortOption.NONE) return@update state
             val stopwatches = state.stopwatches
@@ -513,6 +615,14 @@ class StopwatchViewModel(
         _uiState.update { it.copy(settings = it.settings.copy(showRunningNotification = enabled)) }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setShowRunningNotification(enabled)
+        }
+    }
+
+    fun toggleSharedWatches() {
+        val enabled = !_uiState.value.settings.sharedWatchesEnabled
+        _uiState.update { it.copy(settings = it.settings.copy(sharedWatchesEnabled = enabled)) }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository?.setSharedWatchesEnabled(enabled)
         }
     }
 
@@ -682,6 +792,7 @@ class StopwatchViewModel(
     }
 
     fun confirmImportReplace() {
+        if (isInSession) return dismissPendingImport() // The session defines the watches.
         val payload = _uiState.value.pendingImportPayload ?: return
         val importedWatches = payload.stopwatches.map { watch ->
             watch.copy(
@@ -701,6 +812,7 @@ class StopwatchViewModel(
     }
 
     fun confirmImportAppend() {
+        if (isInSession) return dismissPendingImport()
         val payload = _uiState.value.pendingImportPayload ?: return
         if (payload.stopwatches.isEmpty()) {
             dismissPendingImport()

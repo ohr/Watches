@@ -6,7 +6,7 @@ import java.util.UUID
 
 /**
  * Represents a single stopwatch instance containing its core configuration, current state,
- * and a history of all [RunSession]s. Provides utility properties and methods for calculating
+ * and a history of all [Run]s. Provides utility properties and methods for calculating
  * elapsed time and laps across runs.
  */
 @Stable
@@ -16,28 +16,28 @@ data class StopwatchItem(
     val name: String,
     val pastelColorHex: Long,
     val isRunning: Boolean = false,
-    val runs: List<RunSession> = emptyList()
+    val runs: List<Run> = emptyList()
 ) {
     /**
-     * Retrieves the current or latest active [RunSession], or `null` if no runs exist.
+     * Retrieves the current or latest active [Run], or `null` if no runs exist.
      */
-    val activeRun: RunSession?
+    val activeRun: Run?
         get() = runs.lastOrNull()
 
     /**
-     * Returns the list of [LapRecord]s recorded in the active run session.
+     * Returns the list of [LapRecord]s recorded in the active run.
      */
     val currentRunLaps: List<LapRecord>
         get() = activeRun?.laps ?: emptyList()
 
     /**
-     * Returns all [LapRecord]s recorded across all run sessions in chronological order.
+     * Returns all [LapRecord]s recorded across all runs in chronological order.
      */
     val allLaps: List<LapRecord>
         get() = runs.flatMap { it.laps }
 
     /**
-     * Returns the wall-clock start timestamp in milliseconds of the first run session, or 0 if no runs exist.
+     * Returns the wall-clock start timestamp in milliseconds of the first run, or 0 if no runs exist.
      */
     val initialStartTimeMillis: Long
         get() = runs.firstOrNull()?.startTimeMillis ?: 0L
@@ -49,10 +49,10 @@ data class StopwatchItem(
         get() = getTotalCumulativeMillis(0L)
 
     /**
-     * Calculates the total cumulative duration in nanoseconds across all completed runs and the currently active run session.
+     * Calculates the total cumulative duration in nanoseconds across all completed runs and the currently active run.
      *
      * @param nowNanos The current System.nanoTime() baseline used to compute active run elapsed duration.
-     * @return Total duration in nanoseconds across all run sessions.
+     * @return Total duration in nanoseconds across all runs.
      */
     fun getTotalCumulativeNanos(nowNanos: Long = 0L): Long {
         val completedSum = runs.asSequence().filter { it.isFinished }.sumOf { it.accumulatedNanos }
@@ -66,16 +66,16 @@ data class StopwatchItem(
     }
 
     /**
-     * Calculates the total cumulative duration in milliseconds across all completed runs and the currently active run session.
+     * Calculates the total cumulative duration in milliseconds across all completed runs and the currently active run.
      *
      * @param nowNanos The current System.nanoTime() baseline used to compute active run elapsed duration.
-     * @return Total duration in milliseconds across all run sessions.
+     * @return Total duration in milliseconds across all runs.
      */
     fun getTotalCumulativeMillis(nowNanos: Long = 0L): Long =
         getTotalCumulativeNanos(nowNanos) / 1_000_000L
 
     /**
-     * Calculates the elapsed duration in nanoseconds for the active run session.
+     * Calculates the elapsed duration in nanoseconds for the active run.
      *
      * @param nowNanos The current System.nanoTime() baseline used if the active run is currently running.
      * @return Elapsed duration in nanoseconds for the active run.
@@ -98,7 +98,7 @@ data class StopwatchItem(
     }
 
     /**
-     * Calculates the elapsed duration in milliseconds for the active run session.
+     * Calculates the elapsed duration in milliseconds for the active run.
      *
      * @param nowNanos The current System.nanoTime() baseline used if the active run is currently running.
      * @return Elapsed duration in milliseconds for the active run.
@@ -122,7 +122,7 @@ data class StopwatchItem(
     }
 
     /**
-     * Predicts the absolute monotonic timestamp (in nanoseconds, same clock as [RunSession.startTimeNanos])
+     * Predicts the absolute monotonic timestamp (in nanoseconds, same clock as [Run.startTimeNanos])
      * at which the next lap of the active run is expected to complete.
      *
      * Unlike [calculateExpectedNextLapTime], which is relative to the start of each watch's own run, this
@@ -140,9 +140,9 @@ data class StopwatchItem(
      * Performs an immutable state transition when starting or resuming timing.
      *
      * - No run yet: creates run 1.
-     * - Last run stopped ([RunSession.isFinished]): resumes it, so time and laps continue where they
+     * - Last run stopped ([Run.isFinished]): resumes it, so time and laps continue where they
      *   stopped. Its start is shifted forward by the paused interval, which keeps elapsed and lap totals
-     *   (both measured from [RunSession.startTimeNanos]) free of the pause. A new run only begins after
+     *   (both measured from [Run.startTimeNanos]) free of the pause. A new run only begins after
      *   [reset].
      * - Last run prepared by [reset] (unstarted): starts it.
      *
@@ -150,28 +150,31 @@ data class StopwatchItem(
      *
      * @param nowNanos Current system monotonic timestamp in nanoseconds (System.nanoTime()).
      * @param nowMillis Current wall-clock timestamp in milliseconds (System.currentTimeMillis()).
-     * @param sessionName Optional title to assign to the newly created or activated [RunSession].
-     * @return A new [StopwatchItem] instance with updated running state and run sessions.
+     * @param sessionName Optional title to assign to the newly created or activated [Run].
+     * @param station Shared sessions: station that started the run (see [Run.startedBy]).
+     * @return A new [StopwatchItem] instance with updated running state and runs.
      */
-    fun start(nowNanos: Long, nowMillis: Long, sessionName: String? = null): StopwatchItem {
+    fun start(nowNanos: Long, nowMillis: Long, sessionName: String? = null, station: String? = null): StopwatchItem {
         if (isRunning) return this
         val newRuns = if (runs.isEmpty()) {
             listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = nowNanos,
                     startTimeMillis = nowMillis,
-                    name = sessionName
+                    name = sessionName,
+                    startedBy = station
                 )
             )
         } else {
             val lastRun = runs.last()
             if (lastRun.isFinished) {
                 val resumedRun = lastRun.copy(
-                    // Must stay > 0: a start time of 0 marks an unstarted run.
-                    startTimeNanos = (nowNanos - lastRun.accumulatedNanos).coerceAtLeast(1L),
+                    // Must not be 0: a start time of 0 marks an unstarted run.
+                    startTimeNanos = (nowNanos - lastRun.accumulatedNanos).let { if (it == 0L) 1L else it },
                     endTimeNanos = 0L,
-                    name = sessionName ?: lastRun.name
+                    name = sessionName ?: lastRun.name,
+                    stoppedBy = null
                 )
                 runs.dropLast(1) + resumedRun
             } else {
@@ -179,7 +182,8 @@ data class StopwatchItem(
                     startTimeNanos = nowNanos,
                     startTimeMillis = if (lastRun.startTimeMillis == 0L)
                         nowMillis else lastRun.startTimeMillis,
-                    name = sessionName ?: lastRun.name
+                    name = sessionName ?: lastRun.name,
+                    startedBy = station
                 )
                 runs.dropLast(1) + updatedLastRun
             }
@@ -191,12 +195,12 @@ data class StopwatchItem(
     }
 
     /**
-     * Updates the custom session name of the currently active [RunSession] (if one exists).
+     * Updates the custom session name of the currently active [Run] (if one exists).
      *
      * @param newName The new session name to assign.
      * @return A new [StopwatchItem] instance with the updated active session name.
      */
-    fun updateActiveRunSessionName(newName: String): StopwatchItem {
+    fun updateActiveRunName(newName: String): StopwatchItem {
         val active = activeRun ?: return this
         val updatedRun = active.copy(name = newName)
         val newRuns = runs.dropLast(1) + updatedRun
@@ -204,13 +208,13 @@ data class StopwatchItem(
     }
 
     /**
-     * Updates the custom session name of a specific [RunSession] identified by its [runIndex].
+     * Updates the custom session name of a specific [Run] identified by its [runIndex].
      *
-     * @param runIndex The 1-based index of the run session to update.
+     * @param runIndex The 1-based index of the run to update.
      * @param newName The new session name to assign.
      * @return A new [StopwatchItem] instance with the updated session name.
      */
-    fun updateRunSessionName(runIndex: Int, newName: String): StopwatchItem {
+    fun updateRunName(runIndex: Int, newName: String): StopwatchItem {
         val newRuns = runs.map { session ->
             if (session.runIndex == runIndex) {
                 session.copy(name = newName)
@@ -224,20 +228,23 @@ data class StopwatchItem(
     /**
      * Performs an immutable state transition when pausing or stopping timing.
      *
-     * Finalizes the current active run session by calculating its accumulated duration and setting its end time.
+     * Finalizes the current active run by calculating its accumulated duration and setting its end time.
      * Sets [isRunning] to `false`.
      *
      * @param nowNanos Current system monotonic timestamp in nanoseconds (System.nanoTime()).
-     * @return A new [StopwatchItem] instance with paused state and completed run session.
+     * @param station Shared sessions: station that stopped the run (see [Run.stoppedBy]).
+     * @return A new [StopwatchItem] instance with paused state and completed run.
      */
-    fun pause(nowNanos: Long): StopwatchItem {
+    fun pause(nowNanos: Long, station: String? = null): StopwatchItem {
         if (!isRunning) return this
         val newRuns = if (runs.isNotEmpty()) {
             val activeRun = runs.last()
             val runDuration = (nowNanos - activeRun.startTimeNanos).coerceAtLeast(0L)
             val completedRun = activeRun.copy(
-                endTimeNanos = nowNanos,
-                accumulatedNanos = runDuration
+                // Must not be 0: an end time of 0 marks a run that is not finished.
+                endTimeNanos = if (nowNanos == 0L) 1L else nowNanos,
+                accumulatedNanos = runDuration,
+                stoppedBy = station
             )
             runs.dropLast(1) + completedRun
         } else {
@@ -256,9 +263,11 @@ data class StopwatchItem(
      * adding the resulting [LapRecord] to the current active run.
      *
      * @param nowNanos Current system monotonic timestamp in nanoseconds (System.nanoTime()).
+     * @param sourceDeviceId Shared sessions: device that took the lap (see [LapRecord.sourceDeviceId]).
+     * @param sourceStation Shared sessions: its station name (see [LapRecord.sourceStation]).
      * @return A new [StopwatchItem] instance containing the newly recorded lap.
      */
-    fun lap(nowNanos: Long): StopwatchItem {
+    fun lap(nowNanos: Long, sourceDeviceId: String? = null, sourceStation: String? = null): StopwatchItem {
         // A running watch always has an active run (created by start()).
         val currentRun = activeRun?.takeIf { isRunning } ?: return this
         val currentRunTime = (nowNanos - currentRun.startTimeNanos).coerceAtLeast(0L)
@@ -270,7 +279,9 @@ data class StopwatchItem(
             lapNumber = currentRun.laps.size + 1,
             lapTimeNanos = lapTime,
             totalTimeNanos = currentRunTime,
-            lapDeltaNanos = lapDeltaNanos
+            lapDeltaNanos = lapDeltaNanos,
+            sourceDeviceId = sourceDeviceId,
+            sourceStation = sourceStation
         )
         val updatedLaps = currentRun.laps + newLap
         val updatedRun = currentRun.copy(laps = updatedLaps)
@@ -278,10 +289,10 @@ data class StopwatchItem(
     }
 
     /**
-     * Performs short reset behavior by resetting current active time to 0 and preparing a new run session while preserving history.
+     * Performs short reset behavior by resetting current active time to 0 and preparing a new run while preserving history.
      *
      * Finalizes any currently running session, resets current active timing to zero, and prepares a new
-     * unstarted [RunSession] while preserving historical run sessions and laps. Sets [isRunning] to `false`.
+     * unstarted [Run] while preserving historical runs and laps. Sets [isRunning] to `false`.
      *
      * @param nowNanos Current system monotonic timestamp in nanoseconds (System.nanoTime()).
      * @return A new [StopwatchItem] instance with current active time reset and history preserved.
@@ -308,7 +319,7 @@ data class StopwatchItem(
         ) {
             finalizedRuns
         } else {
-            finalizedRuns + RunSession(
+            finalizedRuns + Run(
                 runIndex = finalizedRuns.size + 1,
                 startTimeNanos = 0L,
                 endTimeNanos = 0L,
@@ -324,8 +335,12 @@ data class StopwatchItem(
         )
     }
 
+    /** This watch with all absolute run times moved by [deltaNanos] (see [Run.shiftedBy]). */
+    fun shiftedBy(deltaNanos: Long): StopwatchItem =
+        if (deltaNanos == 0L) this else copy(runs = runs.map { it.shiftedBy(deltaNanos) })
+
     /**
-     * Performs full reset behavior by clearing all run sessions and laps completely.
+     * Performs full reset behavior by clearing all runs and laps completely.
      *
      * @return A new [StopwatchItem] instance with all history and state cleared.
      */

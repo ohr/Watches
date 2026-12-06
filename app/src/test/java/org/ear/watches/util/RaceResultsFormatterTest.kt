@@ -2,7 +2,7 @@ package org.ear.watches.util
 
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.LapRecord
-import org.ear.watches.data.model.RunSession
+import org.ear.watches.data.model.Run
 import org.ear.watches.data.model.StopwatchItem
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -26,7 +26,7 @@ class RaceResultsFormatterTest {
             pastelColorHex = 0xFFEF9A9AL,
             isRunning = false,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 0L,
                     endTimeNanos = 50_000_000_000L,
@@ -71,7 +71,7 @@ class RaceResultsFormatterTest {
             pastelColorHex = 0xFFEF9A9AL,
             isRunning = false,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 0L,
                     endTimeNanos = 50_000_000_000L,
@@ -100,8 +100,8 @@ class RaceResultsFormatterTest {
     }
 
     @Test
-    fun formatRaceResults_withMultiRunSessions() {
-        val run1 = RunSession(
+    fun formatRaceResults_withMultiRuns() {
+        val run1 = Run(
             runIndex = 1,
             startTimeNanos = 1_000_000_000L,
             endTimeNanos = 20_000_000_000L,
@@ -111,7 +111,7 @@ class RaceResultsFormatterTest {
                 LapRecord(lapNumber = 1, lapTimeNanos = 19_000_000_000L, totalTimeNanos = 19_000_000_000L)
             )
         )
-        val run2 = RunSession(
+        val run2 = Run(
             runIndex = 2,
             startTimeNanos = 25_000_000_000L,
             endTimeNanos = 55_000_000_000L,
@@ -156,7 +156,7 @@ class RaceResultsFormatterTest {
             pastelColorHex = 0xFFEF9A9AL,
             isRunning = false,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 1_000_000_000L,
                     endTimeNanos = 51_000_000_000L,
@@ -186,7 +186,7 @@ class RaceResultsFormatterTest {
             name = "Athlete Alpha",
             pastelColorHex = 0xFFEF9A9AL,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 0L,
                     endTimeNanos = 15_000_000_000L,
@@ -203,7 +203,7 @@ class RaceResultsFormatterTest {
             name = "Athlete Beta",
             pastelColorHex = 0xFF90CAF9L,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 0L,
                     endTimeNanos = 26_000_000_000L,
@@ -235,7 +235,7 @@ class RaceResultsFormatterTest {
             pastelColorHex = 0xFFEF9A9AL,
             isRunning = false,
             runs = listOf(
-                RunSession(
+                Run(
                     runIndex = 1,
                     startTimeNanos = 0L,
                     endTimeNanos = 20_000_000_000L,

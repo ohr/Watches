@@ -23,6 +23,11 @@ data class AppSettings(
     val keepScreenOnWhileRunning: Boolean = true,
     val useDynamicColor: Boolean = true,
     val showRunningNotification: Boolean = true,
+    /**
+     * Enables sharing a timing session with other devices (proposal #19). Off by default: when
+     * off, no session controls are shown and no network or nearby-device features are used.
+     */
+    val sharedWatchesEnabled: Boolean = false,
     val proposedAthleteNames: List<String> = emptyList(),
     val proposedSessionNames: List<String> = emptyList()
 )

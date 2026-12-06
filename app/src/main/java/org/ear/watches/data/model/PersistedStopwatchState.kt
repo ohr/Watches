@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
  * Snapshot of the timing state (all stopwatches plus the focused watch) persisted across
  * process death and app restarts.
  *
- * Run timestamps ([RunSession.startTimeNanos]) come from `SystemClock.elapsedRealtimeNanos()`,
+ * Run timestamps ([Run.startTimeNanos]) come from `SystemClock.elapsedRealtimeNanos()`,
  * which restarts at zero after a reboot. [bootCount] records which boot those timestamps belong
  * to so that [reconcile] can detect a reboot and fall back to wall-clock time.
  *
@@ -29,7 +29,7 @@ data class PersistedStopwatchState(
      *
      * If the device has rebooted since the save, monotonic timestamps of running watches are no
      * longer meaningful. Those watches are stopped, and the duration of their active run is
-     * estimated from wall-clock time ([RunSession.startTimeMillis]), never shorter than the last
+     * estimated from wall-clock time ([Run.startTimeMillis]), never shorter than the last
      * recorded lap.
      *
      * @param currentBootCount The current `Settings.Global.BOOT_COUNT`, or `null` if unknown.

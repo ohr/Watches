@@ -6,6 +6,15 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Shared watches (multi-device sessions, off by default): local-network links between
+         devices on the same Wi-Fi. No data is sent to any server. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Low-latency Wi-Fi lock while a shared session is active (more precise clock sync). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Android 17+: runtime permission for mDNS discovery and LAN connections. Requested only
+         when the user hosts or joins a shared session. Unknown to (and ignored by) older versions. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application
         android:name=".WatchesApplication"

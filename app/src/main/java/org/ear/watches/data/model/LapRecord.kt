@@ -4,9 +4,12 @@ import androidx.compose.runtime.Stable
 import kotlinx.serialization.Serializable
 
 /**
- * Represents a recorded lap within a specific [RunSession].
+ * Represents a recorded lap within a specific [Run].
  * Contains information about the lap number, its duration in nanoseconds, the total cumulative time
  * at the point of recording, and any delta compared to previous laps.
+ *
+ * In a shared session, [sourceDeviceId] and [sourceStation] tell which device (and its station
+ * name, e.g. "200 m") took the lap; both are `null` for laps taken locally.
  */
 @Stable
 @Serializable
@@ -14,7 +17,9 @@ data class LapRecord(
     val lapNumber: Int,
     val lapTimeNanos: Long,
     val totalTimeNanos: Long,
-    val lapDeltaNanos: Long? = null
+    val lapDeltaNanos: Long? = null,
+    val sourceDeviceId: String? = null,
+    val sourceStation: String? = null
 ) {
     val lapTimeMillis: Long get() = lapTimeNanos / 1_000_000L
     val totalTimeMillis: Long get() = totalTimeNanos / 1_000_000L

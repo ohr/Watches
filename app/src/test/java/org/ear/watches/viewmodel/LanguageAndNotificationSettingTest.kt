@@ -131,4 +131,23 @@ class LanguageAndNotificationSettingTest {
 
         assertFalse(repository.settingsFlow.first().showRunningNotification)
     }
+
+    @Test
+    fun sharedWatches_offByDefault_andPersistedWhenToggled() = runTest {
+        val repository = SettingsRepository(
+            PreferenceDataStoreFactory.create(scope = backgroundScope, produceFile = { File(tempDir, "shared.preferences_pb") })
+        )
+        assertFalse(repository.settingsFlow.first().sharedWatchesEnabled)
+        val vm = viewModel(FakeLocaleController(), repository)
+
+        vm.toggleSharedWatches()
+
+        assertTrue(vm.uiState.value.settings.sharedWatchesEnabled)
+        assertTrue(repository.settingsFlow.first { it.sharedWatchesEnabled }.sharedWatchesEnabled)
+
+        vm.toggleSharedWatches()
+
+        assertFalse(vm.uiState.value.settings.sharedWatchesEnabled)
+        assertFalse(repository.settingsFlow.first { !it.sharedWatchesEnabled }.sharedWatchesEnabled)
+    }
 }

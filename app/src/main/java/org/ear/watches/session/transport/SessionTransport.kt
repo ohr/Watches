@@ -1,0 +1,80 @@
+package org.ear.watches.session.transport
+
+import kotlinx.coroutines.flow.Flow
+import java.io.IOException
+
+/**
+ * Transport layer for shared multi-device sessions (proposal #19).
+ *
+ * A transport only moves opaque messages between the session host (master) and its clients.
+ * Clock sync and event replication sit on top and do not know which transport is in use, so a
+ * device may use Wi-Fi for one connection and Nearby for the next one.
+ *
+ * Messages are delivered reliably and in order per link. Lost connections are expected (devices
+ * walk out of range during a race): callers reconnect and resynchronise, nothing here retries.
+ */
+interface SessionTransport {
+    val kind: TransportKind
+
+    /** True if this transport can be used right now (for example: Wi-Fi is connected). */
+    suspend fun isAvailable(): Boolean
+
+    /**
+     * Starts accepting clients for [sessionId] and makes the session discoverable.
+     * @throws IOException if the transport is not available or the server cannot be started.
+     */
+    suspend fun startHosting(sessionId: String): HostedSession
+
+    /** Looks for the host of [sessionId]; returns null if none was found within [timeoutMillis]. */
+    suspend fun discover(sessionId: String, timeoutMillis: Long): HostEndpoint?
+
+    /** Opens a link to a host. @throws IOException if the host cannot be reached. */
+    suspend fun connect(endpoint: HostEndpoint): PeerLink
+}
+
+enum class TransportKind { WIFI, NEARBY }
+
+/** How a client reaches a session host: found by discovery or read from the QR code. */
+sealed interface HostEndpoint {
+    val kind: TransportKind
+
+    /** Host on the same Wi-Fi network. [host] is a numeric IP address. */
+    data class Wifi(val host: String, val port: Int) : HostEndpoint {
+        override val kind get() = TransportKind.WIFI
+    }
+}
+
+/** A running host: hands out one [PeerLink] per connected client. */
+interface HostedSession : AutoCloseable {
+    /** Where clients can reach this host (goes into the QR code). */
+    val endpoint: HostEndpoint
+
+    /** Newly connected clients. Completes when the session is closed. */
+    val peers: Flow<PeerLink>
+
+    /** Stops accepting clients and stops advertising. Existing links stay open. */
+    override fun close()
+}
+
+/**
+ * A received message. [receivedAtNanos] is taken by the transport as soon as the message arrives
+ * (same clock as `SystemClock.elapsedRealtimeNanos()` in the app), before any queueing, so clock
+ * sync is not skewed by how quickly the receiver gets to process it.
+ */
+class IncomingMessage(val payload: ByteArray, val receivedAtNanos: Long)
+
+/** One bidirectional, ordered, reliable message link between host and client. */
+interface PeerLink : AutoCloseable {
+    /** Human-readable description of the other side, for logs and debug screens. */
+    val remoteDescription: String
+
+    val isOpen: Boolean
+
+    /** Received messages. Completes when the link closes (by either side or because it broke). */
+    val incoming: Flow<IncomingMessage>
+
+    /** Sends one message. @throws IOException if the link is closed or broken. */
+    suspend fun send(message: ByteArray)
+
+    override fun close()
+}

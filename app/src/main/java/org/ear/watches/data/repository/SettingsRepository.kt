@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,6 +25,7 @@ import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.AppSettings
 import org.ear.watches.data.model.AppThemeMode
 import java.io.IOException
+import java.util.UUID
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "app_settings",
@@ -78,9 +80,25 @@ class SettingsRepository(
     suspend fun setShowRunningNotification(enabled: Boolean) =
         updateSettings { it.copy(showRunningNotification = enabled) }
 
+    suspend fun setSharedWatchesEnabled(enabled: Boolean) =
+        updateSettings { it.copy(sharedWatchesEnabled = enabled) }
+
     suspend fun setUseDynamicColor(enabled: Boolean) = updateSettings { it.copy(useDynamicColor = enabled) }
 
     suspend fun resetSettingsToDefault() = saveSettings(AppSettings())
+
+    /**
+     * Stable random ID of this installation, used to identify the device in shared sessions.
+     * Stored outside [AppSettings], so resetting the settings keeps it.
+     */
+    suspend fun deviceId(): String {
+        dataStore.data.first()[DEVICE_ID]?.let { return it }
+        var id = ""
+        dataStore.edit { preferences ->
+            id = preferences[DEVICE_ID] ?: UUID.randomUUID().toString().also { preferences[DEVICE_ID] = it }
+        }
+        return id
+    }
 
     suspend fun setAppLanguage(language: AppLanguage) = updateSettings { it.copy(language = language) }
 
@@ -116,6 +134,7 @@ class SettingsRepository(
 
     companion object {
         val APP_SETTINGS_JSON = stringPreferencesKey("app_settings_json")
+        val DEVICE_ID = stringPreferencesKey("device_id")
 
         internal val json = Json {
             ignoreUnknownKeys = true
