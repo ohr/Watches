@@ -93,7 +93,9 @@ class SharedSessionController(
         /** How long an ended session still answers returning clients with "ended". */
         val endedAnswerTime: Duration = 15.minutes,
         /** Changes are saved together, this long after the first one. */
-        val saveDelay: Duration = 500.milliseconds
+        val saveDelay: Duration = 500.milliseconds,
+        /** Connected via Nearby, a client looks this often whether the host is on Wi-Fi now. */
+        val betterRouteInterval: Duration = 30.seconds
     )
 
     sealed interface State {
@@ -272,6 +274,10 @@ class SharedSessionController(
                 }
             )
             activeHost = host
+            launch {
+                // E.g. Wi-Fi added after starting on Nearby only.
+                hosted.endpoints.collect { endpoint -> updateHosting(sessionId) { copy(endpoint = endpoint) } }
+            }
             launch {
                 host.clients.collect { connected ->
                     updateHosting(sessionId) { copy(clients = connected) }
@@ -556,6 +562,8 @@ class SharedSessionController(
                 continue
             }
             setConnection(Connection.Connecting)
+            // Set when a better route to the host was found (e.g. Wi-Fi while on Nearby).
+            var better: HostEndpoint? = null
             try {
                 val link = transport.connect(target)
                 endpoint = target
@@ -575,6 +583,13 @@ class SharedSessionController(
                         // then hand the host everything this device recorded (it ignores duplicates).
                         runBurst(client)
                         sendToHost(synchronized(timelineLock) { timeline?.ownEvents.orEmpty() })
+                        val lookForBetter = launch {
+                            while (better == null) {
+                                delay(config.betterRouteInterval)
+                                better = findBetterRoute(sessionId, target)
+                            }
+                            link.close() // ends the loop below; reconnects via the better route
+                        }
                         while (link.isOpen) {
                             // Wait for the next interval, an explicit request, or the link closing.
                             withTimeoutOrNull(config.syncInterval) {
@@ -585,12 +600,13 @@ class SharedSessionController(
                             }
                             if (link.isOpen) runBurst(client)
                         }
+                        lookForBetter.cancel()
                     } finally {
                         activeClient = null
                         client.close()
                     }
                 }
-                setConnection(Connection.Disconnected("Connection lost"))
+                if (better == null) setConnection(Connection.Disconnected("Connection lost"))
             } catch (e: SessionRejectedException) {
                 setConnection(Connection.Rejected(e.message ?: "Rejected"))
                 return
@@ -607,9 +623,26 @@ class SharedSessionController(
             } catch (e: SecurityException) {
                 setConnection(Connection.Disconnected(e.message ?: e.toString()))
             }
+            val next = better
+            if (next != null) {
+                // Moving to the better route: reconnect at once (also if closing the old link
+                // interrupted a sync with an error).
+                endpoint = next
+                continue
+            }
             delay(config.reconnectDelay)
         }
     }
+
+    /** A better route to the host than [current], or null; lookup failures count as none. */
+    private suspend fun findBetterRoute(sessionId: String, current: HostEndpoint): HostEndpoint? =
+        try {
+            transport.findBetter(sessionId, current)
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
 
     private suspend fun runBurst(client: SyncClient) {
         updateClient { copy(syncing = true) }

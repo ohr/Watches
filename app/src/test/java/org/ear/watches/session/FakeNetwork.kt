@@ -80,6 +80,7 @@ class FakeNetwork(
             return object : HostedSession {
                 override val endpoint = endpointFor(sessionId, port)
                 override val peers: Flow<PeerLink> = peers.receiveAsFlow()
+                override suspend fun isUsable() = reachable
                 override fun close() {
                     hosts.remove(port)
                     peers.close()

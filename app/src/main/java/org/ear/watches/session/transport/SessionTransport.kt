@@ -1,6 +1,8 @@
 package org.ear.watches.session.transport
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.IOException
@@ -33,6 +35,12 @@ interface SessionTransport {
 
     /** Opens a link to a host. @throws IOException if the host cannot be reached. */
     suspend fun connect(endpoint: HostEndpoint): PeerLink
+
+    /**
+     * A better way to reach the host of [sessionId] than [current], if there is one right now
+     * (e.g. Wi-Fi instead of Nearby); null if [current] is already the best.
+     */
+    suspend fun findBetter(sessionId: String, current: HostEndpoint): HostEndpoint? = null
 }
 
 enum class TransportKind { WIFI, NEARBY }
@@ -64,6 +72,12 @@ sealed interface HostEndpoint {
 interface HostedSession : AutoCloseable {
     /** Where clients can reach this host (goes into the QR code). */
     val endpoint: HostEndpoint
+
+    /** [endpoint], following changes (e.g. Wi-Fi offered later); fixed unless overridden. */
+    val endpoints: StateFlow<HostEndpoint> get() = MutableStateFlow(endpoint)
+
+    /** False once clients can no longer reach it, e.g. the Wi-Fi it was offered on is gone. */
+    suspend fun isUsable(): Boolean = true
 
     /** Newly connected clients. Completes when the session is closed. */
     val peers: Flow<PeerLink>

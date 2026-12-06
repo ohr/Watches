@@ -44,6 +44,8 @@ class WifiSessionTransport(
         return object : HostedSession {
             override val endpoint = HostEndpoint.Wifi(host, server.port)
             override val peers: Flow<PeerLink> = server.peers
+            // Gone or a different network (new address): clients cannot reach it anymore.
+            override suspend fun isUsable() = lanMonitor.current()?.address?.hostAddress == host
             override fun close() {
                 advertisement.close()
                 server.close()

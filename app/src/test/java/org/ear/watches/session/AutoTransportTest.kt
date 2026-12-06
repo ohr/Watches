@@ -88,6 +88,51 @@ class AutoTransportTest {
     }
 
     @Test
+    fun hostStartedWithoutWifi_offersWifiOnceAvailable_andItsNearbyClientMovesThere() = runTest {
+        val n = networks()
+        n.wifi.reachable = false
+        val host = controller(n, "Start", 0)
+        assertTrue(host.host())
+        val code = (host.state.value as State.Hosting).sessionId
+        val client = controller(n, "Ziel", 77 * S)
+        client.join(code)
+        assertEquals(TransportKind.NEARBY, client.connectedVia())
+
+        n.wifi.reachable = true
+
+        withTimeout(10.minutes) { host.state.first { (it as State.Hosting).endpoint is HostEndpoint.Wifi } }
+        withTimeout(10.minutes) {
+            client.state.first { ((it as State.Client).connection as? Connection.Connected)?.via == TransportKind.WIFI }
+        }
+        val late = controller(n, "200 m", 55 * S)
+        late.join(code)
+        assertEquals(TransportKind.WIFI, late.connectedVia())
+    }
+
+    @Test
+    fun hostLosesWifi_clientsFallBackToNearby_andReturnToWifiWhenItIsBack() = runTest {
+        val n = networks()
+        val host = controller(n, "Start", 0)
+        assertTrue(host.host())
+        val client = controller(n, "Ziel", 77 * S)
+        client.join((host.state.value as State.Hosting).sessionId)
+        assertEquals(TransportKind.WIFI, client.connectedVia())
+
+        n.wifi.reachable = false
+        n.wifi.breakAllLinks()
+        withTimeout(10.minutes) { host.state.first { (it as State.Hosting).endpoint is HostEndpoint.Nearby } }
+        withTimeout(10.minutes) {
+            client.state.first { ((it as State.Client).connection as? Connection.Connected)?.via == TransportKind.NEARBY }
+        }
+
+        n.wifi.reachable = true
+        withTimeout(10.minutes) {
+            client.state.first { ((it as State.Client).connection as? Connection.Connected)?.via == TransportKind.WIFI }
+        }
+        assertTrue((host.state.value as State.Hosting).endpoint is HostEndpoint.Wifi)
+    }
+
+    @Test
     fun neitherAvailable_hostingFailsWithAReason() = runTest {
         val n = networks()
         n.wifi.reachable = false
