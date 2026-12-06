@@ -104,6 +104,9 @@
     <string name="report_best_lap_format">Best Lap: %1$s (Lap %2$d)</string>
     <string name="report_best_lap_na">Best Lap: N/A</string>
     <string name="report_lap_entry_format">- Lap %1$d: %2$s | Cumulative: %3$s</string>
+    <string name="label_provisional">provisional</string>
+    <string name="detail_started_by">Started: %1$s</string>
+    <string name="detail_stopped_by">Stopped: %1$s</string>
     <string name="report_laps_none">Laps: None recorded</string>
     <string name="report_no_data">Coach Stopwatch Report\nNo stopwatch data available.</string>
 
@@ -184,6 +187,7 @@
     <string name="cd_pace_faster">Faster</string>
     <string name="cd_pace_slower">Slower</string>
     <string name="header_pace_delta">Delta</string>
+    <string name="header_station">Station</string>
 
     <!-- About Dialog -->
     <string name="action_about">About</string>

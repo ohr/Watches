@@ -9,7 +9,8 @@ import kotlinx.serialization.Serializable
  * at the point of recording, and any delta compared to previous laps.
  *
  * In a shared session, [sourceDeviceId] and [sourceStation] tell which device (and its station
- * name, e.g. "200 m") took the lap; both are `null` for laps taken locally.
+ * name, e.g. "200 m") took the lap; both are `null` for laps taken locally. [provisional] laps
+ * were taken on another device whose clock sync has not confirmed the time yet.
  */
 @Stable
 @Serializable
@@ -19,7 +20,8 @@ data class LapRecord(
     val totalTimeNanos: Long,
     val lapDeltaNanos: Long? = null,
     val sourceDeviceId: String? = null,
-    val sourceStation: String? = null
+    val sourceStation: String? = null,
+    val provisional: Boolean = false
 ) {
     val lapTimeMillis: Long get() = lapTimeNanos / 1_000_000L
     val totalTimeMillis: Long get() = totalTimeNanos / 1_000_000L

@@ -200,12 +200,15 @@ class SharedSessionController(
     @Volatile private var hosted: HostedSession? = null
     private val syncTrigger = Channel<Unit>(Channel.CONFLATED)
 
-    /** Starts hosting a new session. The session ID goes into the QR code. */
-    suspend fun host(): Boolean = lifecycle.withLock {
+    /**
+     * Starts hosting a new session; others join with its code. [stationName] (e.g. "Start")
+     * is shown with every time taken here; blank = the device name.
+     */
+    suspend fun host(stationName: String? = null): Boolean = lifecycle.withLock {
         stopLocked()
         _lastError.value = null
         val sessionId = newSessionId()
-        val self = deviceInfo()
+        val self = self(stationName)
         val hosted = try {
             transport.startHosting(sessionId)
         } catch (e: IOException) {
@@ -215,7 +218,9 @@ class SharedSessionController(
             _lastError.value = e.message ?: e.toString()
             return false
         }
-        startHostLocked(sessionId, self, SessionTimeline(self.deviceId).apply { editRoster { rosterProvider() } }, hosted)
+        val timeline = SessionTimeline(self.deviceId)
+        timeline.editRoster { rosterProvider() }
+        startHostLocked(sessionId, self, timeline, hosted)
         true
     }
 
@@ -224,7 +229,12 @@ class SharedSessionController(
      * is started in the background and retried until it works, e.g. once Wi-Fi is back; timing
      * on this device goes on meanwhile.
      */
-    private fun startHostLocked(sessionId: String, self: DeviceInfo, timeline: SessionTimeline, hostedNow: HostedSession?) {
+    private fun startHostLocked(
+        sessionId: String,
+        self: DeviceInfo,
+        timeline: SessionTimeline,
+        hostedNow: HostedSession?
+    ) {
         synchronized(timelineLock) {
             this.timeline = timeline
             this.self = self
@@ -243,7 +253,7 @@ class SharedSessionController(
                 snapshot = {
                     synchronized(timelineLock) {
                         SessionMessage.rosterMessages(timeline.rosterVersion, timeline.roster) +
-                            timeline.allEvents.chunked(SessionMessage.EVENTS_PER_MESSAGE).map { SessionMessage.Events(it) }
+                            eventMessages(timeline.allEvents)
                     }
                 },
                 onClientEvents = { events ->
@@ -257,12 +267,8 @@ class SharedSessionController(
             )
             activeHost = host
             launch {
-                host.clients.collect { clients ->
-                    // Only this session's state: after ending, this host keeps running for a while
-                    // (answering "ended") while a new session may already be hosted.
-                    _state.update { current ->
-                        (current as? State.Hosting)?.takeIf { it.sessionId == sessionId }?.copy(clients = clients) ?: current
-                    }
+                host.clients.collect { connected ->
+                    updateHosting(sessionId) { copy(clients = connected) }
                 }
             }
             host.serve(hosted)
@@ -275,9 +281,7 @@ class SharedSessionController(
                 val started = transport.startHosting(sessionId)
                 hosted = started
                 _lastError.value = null
-                _state.update { current ->
-                    (current as? State.Hosting)?.takeIf { it.sessionId == sessionId }?.copy(endpoint = started.endpoint) ?: current
-                }
+                updateHosting(sessionId) { copy(endpoint = started.endpoint) }
                 return started
             } catch (e: IOException) {
                 _lastError.value = e.message ?: e.toString()
@@ -292,12 +296,23 @@ class SharedSessionController(
      * Joins [sessionId]. If [endpoint] is known (from the QR code) it is tried first; otherwise,
      * and whenever it fails, the host is looked up again.
      */
-    suspend fun join(sessionId: String, endpoint: HostEndpoint? = null) = lifecycle.withLock {
+    suspend fun join(
+        sessionId: String,
+        endpoint: HostEndpoint? = null,
+        stationName: String? = null
+    ) = lifecycle.withLock {
         stopLocked()
         _lastError.value = null
-        val self = deviceInfo()
+        val self = self(stationName)
         // The device's own watches are replaced by the session's (they arrive with the roster).
         startClientLocked(sessionId, self, SessionTimeline(self.deviceId), emptyList(), endpoint)
+    }
+
+    /** This device, named after its station if one is given. */
+    private suspend fun self(stationName: String?): DeviceInfo {
+        val device = deviceInfo()
+        val station = stationName?.trim().orEmpty()
+        return if (station.isEmpty()) device else device.copy(deviceName = station)
     }
 
     private fun startClientLocked(
@@ -341,9 +356,11 @@ class SharedSessionController(
                 hostedNow = null
             )
         } else {
+            val timeline = SessionTimeline.restore(
+                snapshot.self.deviceId, snapshot.timeline, ownLocalTimesValid = sameBoot
+            )
             startClientLocked(
-                snapshot.sessionId, snapshot.self,
-                SessionTimeline.restore(snapshot.self.deviceId, snapshot.timeline, ownLocalTimesValid = sameBoot),
+                snapshot.sessionId, snapshot.self, timeline,
                 samples = if (sameBoot) snapshot.samples else emptyList(),
                 endpoint = snapshot.endpoint
             )
@@ -505,14 +522,9 @@ class SharedSessionController(
                     val client = SyncClient(link, self, sessionId, clock, this, ::onHostMessage)
                     try {
                         val welcome = client.handshake()
-                        _state.update {
-                            (it as? State.Client)?.copy(
-                                connection = Connection.Connected(
-                                    DeviceInfo(welcome.hostDeviceId, welcome.hostDeviceName), link.remoteDescription
-                                ),
-                                connections = it.connections + 1
-                            ) ?: it
-                        }
+                        val host = DeviceInfo(welcome.hostDeviceId, welcome.hostDeviceName)
+                        val connected = Connection.Connected(host, link.remoteDescription)
+                        updateClient { copy(connection = connected, connections = connections + 1) }
                         activeClient = client
                         // Sync first, so events recorded while disconnected get their master time,
                         // then hand the host everything this device recorded (it ignores duplicates).
@@ -555,20 +567,18 @@ class SharedSessionController(
     }
 
     private suspend fun runBurst(client: SyncClient) {
-        _state.update { (it as? State.Client)?.copy(syncing = true) ?: it }
+        updateClient { copy(syncing = true) }
         try {
             val (sample, answers) = client.burst()
-            _state.update { current ->
-                (current as? State.Client)?.let {
-                    if (sample != null) it.copy(samples = it.samples + sample) else it.copy(failedSyncs = it.failedSyncs + 1)
-                } ?: current
+            updateClient {
+                if (sample != null) copy(samples = samples + sample) else copy(failedSyncs = failedSyncs + 1)
             }
             if (sample != null) onSamplesChanged()
             // Not a single answer: the connection is dead although it looks open. Ending it here
             // leads to looking up the host again (it may have a new address).
             if (answers == 0) throw IOException("No answer from host")
         } finally {
-            _state.update { (it as? State.Client)?.copy(syncing = false) ?: it }
+            updateClient { copy(syncing = false) }
         }
     }
 
@@ -586,22 +596,27 @@ class SharedSessionController(
         val (recorded, isHostNow) = synchronized(timelineLock) {
             val timeline = timeline ?: return
             val station = self?.deviceName ?: ""
+            // On the host its own clock is the master clock: final at once. A client converts
+            // with its clock model as far as it can; the time becomes final after a later sync.
+            val hostTime = if (hosting) localTimeNanos else model?.toHostTime(localTimeNanos)
             val events = watchIds.map { watchId ->
-                if (hosting) {
-                    timeline.recordOwn(type, watchId, localTimeNanos, localTimeNanos, true, wallClockMillis, station, sessionName)
-                } else {
-                    timeline.recordOwn(
-                        type, watchId, localTimeNanos, model?.toHostTime(localTimeNanos), false,
-                        wallClockMillis, station, sessionName
-                    )
-                }
+                timeline.recordOwn(
+                    type = type,
+                    watchId = watchId,
+                    localTimeNanos = localTimeNanos,
+                    hostTimeNanos = hostTime,
+                    final = hosting,
+                    wallClockMillis = wallClockMillis,
+                    station = station,
+                    sessionName = sessionName
+                )
             }
             events to hosting
         }
         refreshProjection()
         requestSave()
         if (isHostNow) {
-            recorded.chunked(SessionMessage.EVENTS_PER_MESSAGE).forEach { activeHost?.broadcast(SessionMessage.Events(it)) }
+            eventMessages(recorded).forEach { activeHost?.broadcast(it) }
         } else {
             sendToHost(recorded)
             // A sample shortly after the event makes its master time final.
@@ -628,7 +643,8 @@ class SharedSessionController(
         val changed = synchronized(timelineLock) {
             val timeline = timeline ?: return
             when (message) {
-                is SessionMessage.Roster -> timeline.applyRosterPart(message.version, message.part, message.parts, message.watches)
+                is SessionMessage.Roster ->
+                    timeline.applyRosterPart(message.version, message.part, message.parts, message.watches)
                 is SessionMessage.Events -> timeline.merge(message.events).isNotEmpty()
                 else -> false
             }
@@ -649,7 +665,7 @@ class SharedSessionController(
         scope.launch {
             if (client != null) {
                 try {
-                    own.chunked(SessionMessage.EVENTS_PER_MESSAGE).forEach { client.send(SessionMessage.Events(it)) }
+                    eventMessages(own).forEach { client.send(it) }
                     client.send(SessionMessage.Bye)
                 } catch (_: IOException) {
                     // The host stops waiting after a timeout anyway.
@@ -674,7 +690,7 @@ class SharedSessionController(
         val client = activeClient ?: return // sent after the next (re)connect
         scope.launch {
             try {
-                events.chunked(SessionMessage.EVENTS_PER_MESSAGE).forEach { client.send(SessionMessage.Events(it)) }
+                eventMessages(events).forEach { client.send(it) }
             } catch (_: IOException) {
                 // Link broke: everything is sent again after reconnecting.
             }
@@ -700,9 +716,26 @@ class SharedSessionController(
         _stats.value = result.second
     }
 
-    private fun setConnection(connection: Connection) {
-        _state.update { (it as? State.Client)?.copy(connection = connection) ?: it }
+    private fun setConnection(connection: Connection) = updateClient { copy(connection = connection) }
+
+    /** Changes the state if this device is a client; otherwise leaves it as it is. */
+    private inline fun updateClient(crossinline change: State.Client.() -> State.Client) {
+        _state.update { current -> if (current is State.Client) current.change() else current }
     }
+
+    /**
+     * Changes the state if this device is hosting [sessionId]. An ended session keeps running for
+     * a while (answering "ended") and must not touch the state of a newer one.
+     */
+    private inline fun updateHosting(sessionId: String, crossinline change: State.Hosting.() -> State.Hosting) {
+        _state.update { current ->
+            if (current is State.Hosting && current.sessionId == sessionId) current.change() else current
+        }
+    }
+
+    /** Events split into messages of at most [SessionMessage.EVENTS_PER_MESSAGE]. */
+    private fun eventMessages(events: List<SessionEvent>): List<SessionMessage.Events> =
+        events.chunked(SessionMessage.EVENTS_PER_MESSAGE).map { SessionMessage.Events(it) }
 
     companion object {
         /** No 0/O, 1/I/L: the ID may be read out or typed. */

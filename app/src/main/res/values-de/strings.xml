@@ -104,6 +104,9 @@
     <string name="report_best_lap_format">Beste Runde: %1$s (Runde %2$d)</string>
     <string name="report_best_lap_na">Beste Runde: N/A</string>
     <string name="report_lap_entry_format">- Runde %1$d: %2$s | Kumuliert: %3$s</string>
+    <string name="label_provisional">vorläufig</string>
+    <string name="detail_started_by">Gestartet: %1$s</string>
+    <string name="detail_stopped_by">Gestoppt: %1$s</string>
     <string name="report_laps_none">Runden: Keine aufgezeichnet</string>
     <string name="report_no_data">Coach Stoppuhr Bericht\nKeine Stoppuhr-Daten verfügbar.</string>
 
@@ -184,6 +187,7 @@
     <string name="cd_pace_faster">Schneller</string>
     <string name="cd_pace_slower">Langsamer</string>
     <string name="header_pace_delta">Delta</string>
+    <string name="header_station">Station</string>
 
     <!-- About Dialog -->
     <string name="action_about">Über</string>

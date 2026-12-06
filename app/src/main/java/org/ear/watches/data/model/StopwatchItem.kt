@@ -265,9 +265,15 @@ data class StopwatchItem(
      * @param nowNanos Current system monotonic timestamp in nanoseconds (System.nanoTime()).
      * @param sourceDeviceId Shared sessions: device that took the lap (see [LapRecord.sourceDeviceId]).
      * @param sourceStation Shared sessions: its station name (see [LapRecord.sourceStation]).
+     * @param provisional Shared sessions: the time is not confirmed by clock sync yet.
      * @return A new [StopwatchItem] instance containing the newly recorded lap.
      */
-    fun lap(nowNanos: Long, sourceDeviceId: String? = null, sourceStation: String? = null): StopwatchItem {
+    fun lap(
+        nowNanos: Long,
+        sourceDeviceId: String? = null,
+        sourceStation: String? = null,
+        provisional: Boolean = false
+    ): StopwatchItem {
         // A running watch always has an active run (created by start()).
         val currentRun = activeRun?.takeIf { isRunning } ?: return this
         val currentRunTime = (nowNanos - currentRun.startTimeNanos).coerceAtLeast(0L)
@@ -281,7 +287,8 @@ data class StopwatchItem(
             totalTimeNanos = currentRunTime,
             lapDeltaNanos = lapDeltaNanos,
             sourceDeviceId = sourceDeviceId,
-            sourceStation = sourceStation
+            sourceStation = sourceStation,
+            provisional = provisional
         )
         val updatedLaps = currentRun.laps + newLap
         val updatedRun = currentRun.copy(laps = updatedLaps)

@@ -193,7 +193,7 @@ class SessionTimeline(
     private fun StopwatchItem.apply(event: SessionEvent, localNanos: Long): StopwatchItem = when (event.type) {
         START -> start(localNanos, event.wallClockMillis, event.sessionName, event.station)
         STOP -> pause(localNanos, event.station)
-        LAP -> lap(localNanos, event.deviceId, event.station)
+        LAP -> lap(localNanos, event.deviceId, event.station, provisional = !event.final)
         RESET -> reset(localNanos)
         RESET_FULL -> resetFull()
     }

@@ -274,6 +274,36 @@ class SharedSessionTimingTest {
     }
 
     @Test
+    fun stationNames_givenWhenHostingAndJoining_markRunsLapsAndDevices() = runTest {
+        val network = FakeNetwork(backgroundScope, { testScheduler.currentTime }, { 3 })
+        val hostClock = hostClock()
+        val clientClock = clientClock()
+        val host = SharedSessionController(
+            { network.transport(hostClock) }, { DeviceInfo("host-id", "Pixel 8 Pro") }, hostClock, backgroundScope,
+            rosterProvider = { listOf(anna) }
+        )
+        val client = SharedSessionController(
+            { network.transport(clientClock) }, { DeviceInfo("client-id", "SM-X700") }, clientClock, backgroundScope
+        )
+        assertTrue(host.host(stationName = "  Start "))
+        client.join((host.state.value as State.Hosting).sessionId, stationName = "Ziel")
+        withTimeout(1.minutes) {
+            client.state.first { it is State.Client && it.connection is Connection.Connected && it.samples.isNotEmpty() }
+        }
+        val connected = (client.state.value as State.Client).connection as Connection.Connected
+        assertEquals("Start", connected.host.deviceName)
+        assertEquals("Ziel", (host.state.first { it is State.Hosting && it.clients.isNotEmpty() } as State.Hosting).clients.single().device.deviceName)
+
+        host.record(Type.START, listOf("anna"), hostClock(), 0)
+        client.awaitWatch("anna") { it.isRunning }
+        advanceTimeBy(10.seconds)
+        client.record(Type.LAP, listOf("anna"), clientClock(), 0)
+        val watch = host.awaitWatch("anna") { it.currentRunLaps.isNotEmpty() }
+        assertEquals("Start", watch.activeRun!!.startedBy)
+        assertEquals("Ziel", watch.currentRunLaps.single().sourceStation)
+    }
+
+    @Test
     fun joining_replacesWatches_andLeavingEndsTheSessionView() = runTest {
         val s = connected()
         assertEquals(2, s.client.watches.value!!.watches.size)

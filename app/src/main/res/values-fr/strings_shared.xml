@@ -4,6 +4,8 @@
 <resources>
     <string name="shared_title">Chronos partagés</string>
     <string name="shared_intro">Chronométrez avec d\'autres appareils sur le même Wi-Fi : un appareil héberge, les autres rejoignent avec son code.</string>
+    <string name="shared_station_name">Nom du poste</string>
+    <string name="shared_station_hint">Affiché avec chaque temps pris sur cet appareil, p. ex. « 200 m » ou « Arrivée ».</string>
     <string name="shared_host">Démarrer comme hôte</string>
     <string name="shared_code">Code</string>
     <string name="shared_join">Rejoindre</string>

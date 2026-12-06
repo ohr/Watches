@@ -3,6 +3,7 @@ package org.ear.watches.ui.dialogs
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.ear.watches.R
@@ -114,12 +117,15 @@ fun StopwatchDetailModal(
     val hasRunData = watch.runs.any { it.laps.isNotEmpty() || it.accumulatedNanos > 0L || it.isFinished }
     val canDeleteRuns = !watch.isRunning && watch.runs.isNotEmpty()
 
-    Dialog(onDismissRequest = onDismiss) {
+    // Not the platform's dialog width: that is narrow in landscape, where the lap table needs room.
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .widthIn(max = MAX_DIALOG_WIDTH)
                 .fillMaxWidth()
                 .fillMaxHeight(0.85f)
         ) {
@@ -423,6 +429,21 @@ private fun RunCard(
                 )
             }
 
+            // Shared watches: which stations started and stopped this run.
+            val stations = listOfNotNull(
+                run.startedBy?.let { stringResource(R.string.detail_started_by, it) },
+                run.stoppedBy?.let { stringResource(R.string.detail_stopped_by, it) }
+            )
+            if (stations.isNotEmpty()) {
+                Text(
+                    text = stations.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 4.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
@@ -438,20 +459,27 @@ private fun RunCard(
                     overflow = TextOverflow.Ellipsis
                 )
             } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    LapTableHeaderRow()
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    // Shared watches: with enough room the station gets its own column, otherwise
+                    // a second line under the lap.
+                    val hasStations = run.laps.any { it.sourceStation != null || it.provisional }
+                    val stationColumn = hasStations && maxWidth >= STATION_COLUMN_MIN_WIDTH
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        LapTableHeaderRow(stationColumn = stationColumn)
 
-                    run.laps.forEachIndexed { index, lap ->
-                        val deltaMillis = lap.lapDeltaMillis ?: if (index > 0) lap.lapTimeMillis - run.laps[index - 1].lapTimeMillis else null
-                        LapRowItem(
-                            lap = lap,
-                            deltaMillis = deltaMillis,
-                            precision = settings.timePrecision,
-                            subsecondSeparator = subsecondSeparator
-                        )
+                        run.laps.forEachIndexed { index, lap ->
+                            val deltaMillis = lap.lapDeltaMillis ?: if (index > 0) lap.lapTimeMillis - run.laps[index - 1].lapTimeMillis else null
+                            LapRowItem(
+                                lap = lap,
+                                deltaMillis = deltaMillis,
+                                precision = settings.timePrecision,
+                                subsecondSeparator = subsecondSeparator,
+                                stationColumn = stationColumn
+                            )
+                        }
                     }
                 }
             }
@@ -460,7 +488,7 @@ private fun RunCard(
 }
 
 @Composable
-private fun LapTableHeaderRow(modifier: Modifier = Modifier) {
+private fun LapTableHeaderRow(stationColumn: Boolean, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -508,6 +536,20 @@ private fun LapTableHeaderRow(modifier: Modifier = Modifier) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        if (stationColumn) {
+            Text(
+                text = stringResource(R.string.header_station),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                modifier = Modifier
+                    .weight(STATION_WEIGHT)
+                    .padding(start = 12.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -517,8 +559,12 @@ private fun LapRowItem(
     deltaMillis: Long?,
     precision: AppPrecision,
     subsecondSeparator: String,
+    stationColumn: Boolean,
     modifier: Modifier = Modifier
 ) {
+    // Shared watches: the station that took the lap, and whether its time is still provisional.
+    val source = listOfNotNull(lap.sourceStation, if (lap.provisional) stringResource(R.string.label_provisional) else null)
+        .joinToString(" · ")
     val deltaText = if (deltaMillis != null) {
         TimeFormatter.formatDeltaTime(deltaMillis, precision, subsecondSeparator)
     } else {
@@ -530,52 +576,76 @@ private fun LapRowItem(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = lap.lapNumber.toString(),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.Monospace
-            ),
-            modifier = Modifier.weight(0.15f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = TimeFormatter.formatTime(lap.lapTimeMillis, precision, subsecondSeparator),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace
-            ),
-            modifier = Modifier.weight(0.30f),
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = TimeFormatter.formatTime(lap.totalTimeMillis, precision, subsecondSeparator),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace
-            ),
-            modifier = Modifier.weight(0.30f),
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = deltaText,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = if (deltaMillis != null && deltaMillis != 0L) FontWeight.Bold else FontWeight.Normal,
-                color = deltaColor
-            ),
-            modifier = Modifier.weight(0.25f),
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = lap.lapNumber.toString(),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = FontFamily.Monospace
+                ),
+                modifier = Modifier.weight(0.15f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = TimeFormatter.formatTime(lap.lapTimeMillis, precision, subsecondSeparator),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Monospace
+                ),
+                modifier = Modifier.weight(0.30f),
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = TimeFormatter.formatTime(lap.totalTimeMillis, precision, subsecondSeparator),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Monospace
+                ),
+                modifier = Modifier.weight(0.30f),
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = deltaText,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = if (deltaMillis != null && deltaMillis != 0L) FontWeight.Bold else FontWeight.Normal,
+                    color = deltaColor
+                ),
+                modifier = Modifier.weight(0.25f),
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (stationColumn) {
+                Text(
+                    text = source,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .weight(STATION_WEIGHT)
+                        .padding(start = 12.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (source.isNotEmpty() && !stationColumn) {
+            Text(
+                text = source,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -707,3 +777,10 @@ private fun LiveText(
 ) {
     Text(text = text(), style = style, maxLines = maxLines, overflow = overflow)
 }
+
+/** Wide enough for the detail dialog on tablets and phones in landscape, not wider. */
+private val MAX_DIALOG_WIDTH = 900.dp
+
+/** From this table width on, the station of each lap gets its own column. */
+private val STATION_COLUMN_MIN_WIDTH = 480.dp
+private const val STATION_WEIGHT = 0.35f

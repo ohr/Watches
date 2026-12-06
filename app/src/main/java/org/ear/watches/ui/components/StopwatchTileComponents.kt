@@ -363,26 +363,18 @@ internal fun StopwatchStatusAndPaceRow(
     }
 }
 
+/** Running/stopped as a colored dot only (saves width); the text is read out by screen readers. */
 @Composable
 private fun StopwatchStatusBadge(isRunning: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(
-                    if (isRunning) StopwatchTileDefaults.StartButtonColor else Color.Gray
-                )
-        )
-        Spacer(modifier = Modifier.width(StopwatchTileDefaults.ElementSpacing))
-        Text(
-            text = if (isRunning) stringResource(R.string.status_running) else stringResource(R.string.status_stopped),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.Bold,
-                color = if (isRunning) StopwatchTileDefaults.StatusRunningColor else StopwatchTileDefaults.StatusStoppedColor
-            )
-        )
-    }
+    val statusText = stringResource(if (isRunning) R.string.status_running else R.string.status_stopped)
+    Box(
+        modifier = Modifier
+            .padding(end = StopwatchTileDefaults.ElementSpacing)
+            .size(10.dp)
+            .clip(CircleShape)
+            .background(if (isRunning) StopwatchTileDefaults.StartButtonColor else Color.Gray)
+            .semantics { contentDescription = statusText }
+    )
 }
 
 @Composable
@@ -400,7 +392,10 @@ private fun StopwatchLastLapAndPace(
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = darkContentColor.copy(alpha = 0.8f),
                 fontWeight = FontWeight.Medium
-            )
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
         )
 
         lastLap?.lapDeltaMillis?.let { delta ->

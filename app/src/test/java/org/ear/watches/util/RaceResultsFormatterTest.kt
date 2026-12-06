@@ -259,4 +259,24 @@ class RaceResultsFormatterTest {
         val csv = RaceResultsFormatter.formatSingleAsCsv(item, precision = AppPrecision.HUNDREDTHS)
         assertTrue(csv.contains("\"Athlete Alpha\",\"Heat 1\",\"1\",\"00:20.00\",\"00:20.00\""))
     }
+
+    private fun sharedWatch() = StopwatchItem(id = "s", name = "Anna", pastelColorHex = 1)
+        .start(1_000_000_000L, 0, station = "Start")
+        .lap(31_000_000_000L, "dev-200", "200 m")
+        .lap(61_000_000_000L, "dev-finish", "Finish", provisional = true)
+
+    @Test
+    fun formatAsCsv_sharedWatches_addsStationAndProvisionalColumns() {
+        val lines = RaceResultsFormatter.formatAsCsv(listOf(sharedWatch()), AppPrecision.SECONDS).lines()
+        assertEquals("\"Athlete\",\"Run Session\",\"Lap Number\",\"Lap Time\",\"Total Time\",\"Station\",\"Provisional\"", lines[0])
+        assertTrue(lines[1].endsWith(",\"200 m\",\"\""), lines[1])
+        assertTrue(lines[2].endsWith(",\"Finish\",\"yes\""), lines[2])
+    }
+
+    @Test
+    fun formatRaceResults_sharedWatches_namesTheStationOfEachLap() {
+        val report = RaceResultsFormatter.formatRaceResults(listOf(sharedWatch()), AppPrecision.SECONDS)
+        assertTrue(report.contains(" [200 m]"), report)
+        assertTrue(report.contains(" [Finish] (provisional)"), report)
+    }
 }

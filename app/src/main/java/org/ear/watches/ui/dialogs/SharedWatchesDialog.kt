@@ -61,11 +61,14 @@ import kotlin.time.Duration.Companion.seconds
  * round trip, drift, error bound) are folded into "Sync details".
  *
  * @param localWatchCount Watches on this device that joining would replace (asks first if > 0).
+ * @param stationName Name of this device's station, prefilled (last used, else device name).
  */
 @Composable
 fun SharedWatchesDialog(
     controller: SharedSessionController,
     localWatchCount: Int,
+    stationName: String,
+    onStationNameChange: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -73,6 +76,7 @@ fun SharedWatchesDialog(
     val state by controller.state.collectAsState()
     val lastError by controller.lastError.collectAsState()
     var codeInput by rememberSaveable { mutableStateOf("") }
+    var stationInput by rememberSaveable { mutableStateOf(stationName) }
     var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
     var confirmJoinCode by remember { mutableStateOf<String?>(null) }
@@ -97,7 +101,10 @@ fun SharedWatchesDialog(
         }
     }
 
-    fun join(code: String) = withPermissions { scope.launch { controller.join(code) } }
+    fun join(code: String) = withPermissions {
+        onStationNameChange(stationInput)
+        scope.launch { controller.join(code, stationName = stationInput) }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -118,9 +125,16 @@ fun SharedWatchesDialog(
             ) {
                 when (val current = state) {
                     State.Idle -> IdleSection(
+                        station = stationInput,
+                        onStationChange = { stationInput = it.take(MAX_STATION_LENGTH) },
                         code = codeInput,
                         onCodeChange = { codeInput = it.uppercase(Locale.ROOT).filter(Char::isLetterOrDigit).take(12) },
-                        onHost = { withPermissions { scope.launch { controller.host() } } },
+                        onHost = {
+                            withPermissions {
+                                onStationNameChange(stationInput)
+                                scope.launch { controller.host(stationName = stationInput) }
+                            }
+                        },
                         onJoin = { if (localWatchCount > 0) confirmJoinCode = codeInput else join(codeInput) }
                     )
 
@@ -166,13 +180,26 @@ fun SharedWatchesDialog(
 
 @Composable
 private fun IdleSection(
+    station: String,
+    onStationChange: (String) -> Unit,
     code: String,
     onCodeChange: (String) -> Unit,
     onHost: () -> Unit,
     onJoin: () -> Unit
 ) {
     Text(stringResource(R.string.shared_intro), style = MaterialTheme.typography.bodyMedium)
-    Button(onClick = onHost, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.shared_host)) }
+    OutlinedTextField(
+        value = station,
+        onValueChange = onStationChange,
+        label = { Text(stringResource(R.string.shared_station_name)) },
+        supportingText = { Text(stringResource(R.string.shared_station_hint)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Button(onClick = onHost, enabled = station.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.shared_host))
+    }
     HorizontalDivider()
     OutlinedTextField(
         value = code,
@@ -182,7 +209,7 @@ private fun IdleSection(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         modifier = Modifier.fillMaxWidth()
     )
-    OutlinedButton(onClick = onJoin, enabled = code.length >= 4, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = onJoin, enabled = code.length >= 4 && station.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.shared_join))
     }
 }
@@ -320,3 +347,4 @@ private fun format(value: Double, decimals: Int): String = String.format(Locale.
 
 private val MAX_CONTENT_HEIGHT = 420.dp
 private const val RECENT_SAMPLES = 5
+private const val MAX_STATION_LENGTH = 30

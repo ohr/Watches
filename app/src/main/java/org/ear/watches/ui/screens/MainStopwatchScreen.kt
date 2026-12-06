@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -550,6 +551,8 @@ fun MainStopwatchScreen(
         SharedWatchesDialog(
             controller = application.sharedSession,
             localWatchCount = if (uiState.session != null) 0 else uiState.stopwatches.size,
+            stationName = uiState.settings.stationName.ifBlank { Build.MODEL },
+            onStationNameChange = viewModel::setStationName,
             onDismiss = { showSharedWatches = false }
         )
     }

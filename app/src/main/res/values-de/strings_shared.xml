@@ -4,6 +4,8 @@
 <resources>
     <string name="shared_title">Gemeinsame Stoppuhren</string>
     <string name="shared_intro">Mit anderen Geräten im selben WLAN gemeinsam messen: Ein Gerät ist Host, die anderen treten mit dessen Code bei.</string>
+    <string name="shared_station_name">Stationsname</string>
+    <string name="shared_station_hint">Wird bei jeder Zeit dieses Geräts angezeigt, z. B. „200 m“ oder „Ziel“.</string>
     <string name="shared_host">Als Host starten</string>
     <string name="shared_code">Code</string>
     <string name="shared_join">Beitreten</string>

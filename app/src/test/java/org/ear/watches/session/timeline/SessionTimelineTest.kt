@@ -50,6 +50,17 @@ class SessionTimelineTest {
     }
 
     @Test
+    fun lapsAreProvisionalUntilTheirTimeIsFinal() {
+        val timeline = host()
+        timeline.hostRecord(Type.START, "anna", 100 * S)
+        timeline.merge(listOf(remote("c", 0, Type.LAP, "anna", 130 * S, "200 m").copy(final = false)))
+        assertTrue(timeline.onHost().first { it.id == "anna" }.currentRunLaps.single().provisional)
+
+        timeline.merge(listOf(remote("c", 0, Type.LAP, "anna", 130 * S, "200 m", rev = 1)))
+        assertFalse(timeline.onHost().first { it.id == "anna" }.currentRunLaps.single().provisional)
+    }
+
+    @Test
     fun earliestStartAndEarliestStopWin() {
         val timeline = host()
         timeline.merge(listOf(remote("b", 0, Type.START, "anna", 10 * S + 5 * MS, "B")))

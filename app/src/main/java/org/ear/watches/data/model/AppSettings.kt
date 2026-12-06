@@ -28,6 +28,8 @@ data class AppSettings(
      * off, no session controls are shown and no network or nearby-device features are used.
      */
     val sharedWatchesEnabled: Boolean = false,
+    /** Name of this device's station in shared watches (e.g. "200 m"); blank = device name. */
+    val stationName: String = "",
     val proposedAthleteNames: List<String> = emptyList(),
     val proposedSessionNames: List<String> = emptyList()
 )

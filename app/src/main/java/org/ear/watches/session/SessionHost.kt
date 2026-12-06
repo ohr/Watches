@@ -19,7 +19,10 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 
-/** Identifies a device in a session. [deviceId] is stable per installation. */
+/**
+ * Identifies a device in a session. [deviceId] is stable per installation; [deviceName] is the
+ * name shown to others: the station name if one was given (e.g. "200 m"), else the device model.
+ */
 @Serializable
 data class DeviceInfo(val deviceId: String, val deviceName: String)
 

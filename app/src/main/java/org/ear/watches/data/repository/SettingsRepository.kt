@@ -80,6 +80,8 @@ class SettingsRepository(
     suspend fun setShowRunningNotification(enabled: Boolean) =
         updateSettings { it.copy(showRunningNotification = enabled) }
 
+    suspend fun setStationName(name: String) = updateSettings { it.copy(stationName = name.trim()) }
+
     suspend fun setSharedWatchesEnabled(enabled: Boolean) =
         updateSettings { it.copy(sharedWatchesEnabled = enabled) }
 

@@ -4,6 +4,8 @@
 <resources>
     <string name="shared_title">Shared Watches</string>
     <string name="shared_intro">Time together with other devices on the same Wi-Fi: one device hosts, the others join with its code.</string>
+    <string name="shared_station_name">Station name</string>
+    <string name="shared_station_hint">Shown with every time taken on this device, e.g. \"200 m\" or \"Finish\".</string>
     <string name="shared_host">Start as host</string>
     <string name="shared_code">Code</string>
     <string name="shared_join">Join</string>

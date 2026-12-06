@@ -3,6 +3,7 @@ package org.ear.watches.util
 import android.content.Context
 import org.ear.watches.R
 import org.ear.watches.data.model.AppPrecision
+import org.ear.watches.data.model.LapRecord
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.util.TimeFormatter
 import java.text.SimpleDateFormat
@@ -106,7 +107,7 @@ object RaceResultsFormatter {
                             val formattedCumTime = TimeFormatter.formatTime(lap.totalTimeMillis, precision, effectiveSeparator)
                             val lapEntryText = getString(context, R.string.report_lap_entry_format, lap.lapNumber, formattedLapTime, formattedCumTime)
                                 ?: "- Lap ${lap.lapNumber}: $formattedLapTime | Cumulative: $formattedCumTime"
-                            sb.appendLine("       $lapEntryText")
+                            sb.appendLine("       $lapEntryText${lapSourceSuffix(context, lap)}")
                         }
                     } else {
                         val bestLapNaText = getString(context, R.string.report_best_lap_na) ?: "Best Lap: N/A"
@@ -149,12 +150,22 @@ object RaceResultsFormatter {
         subsecondSeparator: String = "."
     ): String = formatSingleStopwatchResults(null, watch, precision, nowNanos, subsecondSeparator)
 
+    /** Shared watches: " [station] (provisional)" after a lap; empty for local laps. */
+    private fun lapSourceSuffix(context: Context?, lap: LapRecord): String {
+        val station = lap.sourceStation?.let { " [$it]" }.orEmpty()
+        val provisional = if (lap.provisional) " (${getString(context, R.string.label_provisional) ?: "provisional"})" else ""
+        return station + provisional
+    }
+
     fun formatAsCsv(
         stopwatches: List<StopwatchItem>,
         precision: AppPrecision = AppPrecision.HUNDREDTHS
     ): String {
         val sb = StringBuilder()
-        sb.appendLine("\"Athlete\",\"Run Session\",\"Lap Number\",\"Lap Time\",\"Total Time\"")
+        // Station columns only for results from shared watches, so other exports stay unchanged.
+        val withStations = stopwatches.any { watch -> watch.allLaps.any { it.sourceStation != null } }
+        val stationHeader = if (withStations) ",\"Station\",\"Provisional\"" else ""
+        sb.appendLine("\"Athlete\",\"Run Session\",\"Lap Number\",\"Lap Time\",\"Total Time\"$stationHeader")
 
         stopwatches.forEach { watch ->
             val escapedName = watch.name.replace("\"", "\"\"")
@@ -163,7 +174,13 @@ object RaceResultsFormatter {
                 run.laps.forEach { lap ->
                     val formattedLapTime = TimeFormatter.formatTime(lap.lapTimeMillis, precision)
                     val formattedTotalTime = TimeFormatter.formatTime(lap.totalTimeMillis, precision)
-                    sb.appendLine("\"$escapedName\",\"$sessionName\",\"${lap.lapNumber}\",\"$formattedLapTime\",\"$formattedTotalTime\"")
+                    val stationColumns = if (withStations) {
+                        val station = lap.sourceStation.orEmpty().replace("\"", "\"\"")
+                        ",\"$station\",\"${if (lap.provisional) "yes" else ""}\""
+                    } else {
+                        ""
+                    }
+                    sb.appendLine("\"$escapedName\",\"$sessionName\",\"${lap.lapNumber}\",\"$formattedLapTime\",\"$formattedTotalTime\"$stationColumns")
                 }
             }
         }

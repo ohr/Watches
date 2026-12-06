@@ -623,6 +623,14 @@ class StopwatchViewModel(
         }
     }
 
+    fun setStationName(name: String) {
+        val trimmed = name.trim()
+        _uiState.update { it.copy(settings = it.settings.copy(stationName = trimmed)) }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository?.setStationName(trimmed)
+        }
+    }
+
     fun toggleSharedWatches() {
         val enabled = !_uiState.value.settings.sharedWatchesEnabled
         _uiState.update { it.copy(settings = it.settings.copy(sharedWatchesEnabled = enabled)) }

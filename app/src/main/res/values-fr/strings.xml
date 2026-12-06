@@ -104,6 +104,9 @@
     <string name="report_best_lap_format">Meilleur tour : %1$s (Tour %2$d)</string>
     <string name="report_best_lap_na">Meilleur tour : N/A</string>
     <string name="report_lap_entry_format">- Tour %1$d : %2$s | Cumulé : %3$s</string>
+    <string name="label_provisional">provisoire</string>
+    <string name="detail_started_by">Démarré : %1$s</string>
+    <string name="detail_stopped_by">Arrêté : %1$s</string>
     <string name="report_laps_none">Tours : Aucun enregistré</string>
     <string name="report_no_data">Rapport Coach Chronomètre\nAucune donnée disponible.</string>
 
@@ -184,6 +187,7 @@
     <string name="cd_pace_faster">Plus rapide</string>
     <string name="cd_pace_slower">Plus lent</string>
     <string name="header_pace_delta">Écart</string>
+    <string name="header_station">Poste</string>
 
     <!-- About Dialog -->
     <string name="action_about">À propos</string>
