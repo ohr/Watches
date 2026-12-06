@@ -60,6 +60,7 @@ import org.ear.watches.ui.components.GlobalControlBar
 import org.ear.watches.ui.components.StopwatchTile
 import org.ear.watches.ui.dialogs.AboutDialog
 import org.ear.watches.ui.dialogs.BatchAddDialog
+import org.ear.watches.ui.dialogs.ClearAllStopwatchesDialog
 import org.ear.watches.ui.dialogs.EditWatchDialog
 import org.ear.watches.ui.dialogs.HelpDialog
 import org.ear.watches.ui.dialogs.ImportConfirmDialog
@@ -99,6 +100,7 @@ fun MainStopwatchScreen(
     var showHelpDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showShareFormatDialog by remember { mutableStateOf(false) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
     var namingSingleWatchId by remember { mutableStateOf<String?>(null) }
     var showNameAllDialog by remember { mutableStateOf(false) }
 
@@ -179,6 +181,7 @@ fun MainStopwatchScreen(
                 onAddWatch = { viewModel.addStopwatch(defaultNamePrefix = defaultPrefix) },
                 onBatchAdd = { showBatchAddDialog = true },
                 onShareResults = { showShareFormatDialog = true },
+                onClearAll = { showClearAllDialog = true },
                 onImportWatches = {
                     importLauncher.launch(arrayOf("application/json", "*/*"))
                 },
@@ -468,6 +471,17 @@ fun MainStopwatchScreen(
                 viewModel.removeProposedAthleteName(name)
             },
             onDismiss = { showBatchAddDialog = false }
+        )
+    }
+
+    if (showClearAllDialog) {
+        ClearAllStopwatchesDialog(
+            stopwatchCount = uiState.stopwatches.size,
+            onConfirm = {
+                viewModel.deleteAllStopwatches()
+                showClearAllDialog = false
+            },
+            onDismiss = { showClearAllDialog = false }
         )
     }
 

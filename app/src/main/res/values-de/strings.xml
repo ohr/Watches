@@ -18,7 +18,11 @@
     <string name="action_add_watch">Neue Uhr</string>
     <string name="action_batch_add">Mehrere Uhren</string>
     <string name="action_share">Teilen</string>
+    <string name="action_clear_all">Alle Uhren entfernen</string>
     <string name="action_settings">Einstellungen</string>
+
+    <string name="dialog_clear_all_title">Alle Stoppuhren entfernen</string>
+    <string name="dialog_clear_all_confirm">Alle entfernen</string>
 
     <!-- Dialog Titles & Labels -->
     <string name="dialog_edit_watch_title">Stoppuhr Bearbeiten</string>
@@ -35,7 +39,7 @@
     <string name="dialog_batch_add_title">Mehrere Stoppuhren Hinzufügen</string>
     <string name="dialog_batch_add_count_label">Anzahl</string>
     <string name="dialog_batch_add_prefix_label">Namenspräfix</string>
-    <string name="dialog_batch_add_number_athletes">Anzahl der Athleten (1 – 12)</string>
+    <string name="dialog_batch_add_number_athletes">Anzahl der Athleten (1 – 30)</string>
     <string name="dialog_batch_add_saved_roster">Gespeicherte Athleten</string>
     <string name="cd_remove_proposed_name">Name aus Liste entfernen</string>
     <string name="btn_select_all">Alle auswählen</string>
@@ -140,6 +144,7 @@
     <!-- Accessibility / Content Descriptions -->
     <string name="cd_decrease_count">Anzahl verringern</string>
     <string name="cd_increase_count">Anzahl erhöhen</string>
+    <string name="cd_batch_count">Anzahl der hinzuzufügenden Stoppuhren</string>
     <string name="cd_edit_watch">Stoppuhr-Namen bearbeiten</string>
     <string name="cd_delete_watch">Stoppuhr löschen</string>
     <string name="cd_drag_handle">Ziehpunkte</string>
@@ -221,5 +226,9 @@
     <plurals name="notification_running_count">
         <item quantity="one">%1$d von %2$d läuft</item>
         <item quantity="other">%1$d von %2$d laufen</item>
+    </plurals>
+    <plurals name="dialog_clear_all_message">
+        <item quantity="one">Möchten Sie wirklich %1$d Stoppuhr entfernen? Alle aufgezeichneten Zeiten und Verläufe gehen unwiderruflich verloren.</item>
+        <item quantity="other">Möchten Sie wirklich alle %1$d Stoppuhren entfernen? Alle aufgezeichneten Zeiten und Verläufe gehen unwiderruflich verloren.</item>
     </plurals>
 </resources>

@@ -267,6 +267,16 @@ class StopwatchViewModel(
         checkTicker()
     }
 
+    fun deleteAllStopwatches() {
+        _uiState.update { state ->
+            state.copy(
+                stopwatches = emptyList(),
+                activeFocusedWatchId = null
+            )
+        }
+        checkTicker()
+    }
+
     fun updateStopwatch(id: String, newName: String, newColorHex: Long) {
         val trimmedName = newName.trim()
         updateWatch(id) {

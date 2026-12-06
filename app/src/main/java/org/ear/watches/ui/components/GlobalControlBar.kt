@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.PlayArrow
@@ -99,7 +100,8 @@ fun GlobalControlBar(
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     onNameAllSessions: () -> Unit = {},
-    onImportWatches: () -> Unit = {}
+    onImportWatches: () -> Unit = {},
+    onClearAll: () -> Unit = {}
 ) {
     val hasWatches = uiState.stopwatches.isNotEmpty()
     val anyRunning = uiState.stopwatches.any { it.isRunning }
@@ -119,6 +121,8 @@ fun GlobalControlBar(
                     onShareResults = onShareResults,
                     onImportWatches = onImportWatches,
                     importEnabled = allStopped,
+                    onClearAll = onClearAll,
+                    clearAllEnabled = hasWatches && allStopped,
                     onOpenAbout = onOpenAbout,
                     onOpenHelp = onOpenHelp,
                     onOpenSettings = onOpenSettings,
@@ -174,6 +178,8 @@ private fun GlobalControlBarHeader(
     onShareResults: () -> Unit,
     onImportWatches: () -> Unit,
     importEnabled: Boolean,
+    onClearAll: () -> Unit,
+    clearAllEnabled: Boolean,
     onOpenAbout: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -224,6 +230,17 @@ private fun GlobalControlBarHeader(
                 Icon(
                     imageVector = Icons.Default.FileUpload,
                     contentDescription = stringResource(R.string.action_import)
+                )
+            }
+            IconButton(
+                onClick = onClearAll,
+                enabled = clearAllEnabled,
+                modifier = actionButtonModifier
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DeleteSweep,
+                    contentDescription = stringResource(R.string.action_clear_all),
+                    tint = if (clearAllEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 )
             }
             IconButton(onClick = onOpenAbout, modifier = actionButtonModifier) {

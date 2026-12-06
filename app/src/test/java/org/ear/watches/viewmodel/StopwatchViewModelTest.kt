@@ -220,6 +220,17 @@ class StopwatchViewModelTest {
     }
 
     @Test
+    fun deleteAllStopwatches_clearsListAndFocus() {
+        viewModel.batchAddStopwatches(3, "Athlete")
+        assertEquals(3, viewModel.uiState.value.stopwatches.size)
+        assertTrue(viewModel.uiState.value.activeFocusedWatchId != null)
+
+        viewModel.deleteAllStopwatches()
+        assertTrue(viewModel.uiState.value.stopwatches.isEmpty())
+        assertEquals(null, viewModel.uiState.value.activeFocusedWatchId)
+    }
+
+    @Test
     fun globalActions_startAllPauseAllResetAll() {
         viewModel.batchAddStopwatches(2, "Athlete")
 

@@ -18,7 +18,11 @@
     <string name="action_add_watch">Add Watch</string>
     <string name="action_batch_add">Batch Add</string>
     <string name="action_share">Share Results</string>
+    <string name="action_clear_all">Remove All Stopwatches</string>
     <string name="action_settings">Settings</string>
+
+    <string name="dialog_clear_all_title">Remove All Stopwatches</string>
+    <string name="dialog_clear_all_confirm">Remove All</string>
 
     <!-- Dialog Titles & Labels -->
     <string name="dialog_edit_watch_title">Edit Stopwatch</string>
@@ -35,7 +39,7 @@
     <string name="dialog_batch_add_title">Batch Add Stopwatches</string>
     <string name="dialog_batch_add_count_label">Count</string>
     <string name="dialog_batch_add_prefix_label">Name Prefix</string>
-    <string name="dialog_batch_add_number_athletes">Number of Athletes (1 – 12)</string>
+    <string name="dialog_batch_add_number_athletes">Number of Athletes (1 – 30)</string>
     <string name="dialog_batch_add_saved_roster">Saved Roster</string>
     <string name="cd_remove_proposed_name">Remove name from roster</string>
     <string name="btn_select_all">Select All</string>
@@ -140,6 +144,7 @@
     <!-- Accessibility / Content Descriptions -->
     <string name="cd_decrease_count">Decrease count</string>
     <string name="cd_increase_count">Increase count</string>
+    <string name="cd_batch_count">Number of stopwatches to add</string>
     <string name="cd_edit_watch">Edit Watch Name</string>
     <string name="cd_delete_watch">Delete Stopwatch</string>
     <string name="cd_drag_handle">Drag handle</string>
@@ -221,5 +226,9 @@
     <plurals name="notification_running_count">
         <item quantity="one">%1$d of %2$d running</item>
         <item quantity="other">%1$d of %2$d running</item>
+    </plurals>
+    <plurals name="dialog_clear_all_message">
+        <item quantity="one">Are you sure you want to remove %1$d stopwatch? All recorded times and history will be permanently lost.</item>
+        <item quantity="other">Are you sure you want to remove all %1$d stopwatches? All recorded times and history will be permanently lost.</item>
     </plurals>
 </resources>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -39,9 +40,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -54,6 +61,7 @@ private enum class BatchAddMode {
     NUMBERED
 }
 
+private const val MAX_BATCH_COUNT = 30
 /**
  * A dialog allowing the user to instantiate multiple stopwatches at once either from
  * a saved athlete roster or with a common numeric prefix.
@@ -146,8 +154,11 @@ fun BatchAddDialog(
                         prefix = prefix,
                         onPrefixChange = { prefix = it },
                         count = count,
+                        onCountChange = { newCount ->
+                            count = newCount
+                        },
                         onDecreaseCount = { if (count > 1) count-- },
-                        onIncreaseCount = { if (count < 12) count++ },
+                        onIncreaseCount = { if (count < MAX_BATCH_COUNT) count++ },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -272,10 +283,13 @@ private fun BatchNumberedSection(
     prefix: String,
     onPrefixChange: (String) -> Unit,
     count: Int,
+    onCountChange: (Int) -> Unit,
     onDecreaseCount: () -> Unit,
     onIncreaseCount: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var countText by remember(count) { mutableStateOf(count.toString()) }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -310,24 +324,41 @@ private fun BatchNumberedSection(
                 )
             }
 
-            Surface(
+            val countContentDescription = stringResource(R.string.cd_batch_count)
+            OutlinedTextField(
+                value = countText,
+                onValueChange = { input ->
+                    val filtered = input.filter { it.isDigit() }
+                    countText = filtered
+                    val parsed = filtered.toIntOrNull()
+                    if (parsed != null && parsed in 1..MAX_BATCH_COUNT) {
+                        onCountChange(parsed)
+                    }
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.primary
+                ),
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            ) {
-                Text(
-                    text = "$count",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-                )
-            }
+                modifier = Modifier
+                    .width(110.dp)
+                    .padding(horizontal = 8.dp)
+                    .semantics {
+                        contentDescription = countContentDescription
+                    }
+                    .onFocusChanged { focusState ->
+                        if (!focusState.isFocused) {
+                            countText = count.toString()
+                        }
+                    }
+            )
 
             IconButton(
                 onClick = onIncreaseCount,
-                enabled = count < 12
+                enabled = count < MAX_BATCH_COUNT
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,

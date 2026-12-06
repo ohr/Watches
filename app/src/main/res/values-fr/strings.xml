@@ -18,7 +18,11 @@
     <string name="action_add_watch">Ajouter un chrono</string>
     <string name="action_batch_add">Ajout par lot</string>
     <string name="action_share">Partager les résultats</string>
+    <string name="action_clear_all">Supprimer tous les chronomètres</string>
     <string name="action_settings">Paramètres</string>
+
+    <string name="dialog_clear_all_title">Supprimer tous les chronomètres</string>
+    <string name="dialog_clear_all_confirm">Tout supprimer</string>
 
     <!-- Dialog Titles & Labels -->
     <string name="dialog_edit_watch_title">Modifier le chronomètre</string>
@@ -35,7 +39,7 @@
     <string name="dialog_batch_add_title">Ajouter plusieurs chronomètres</string>
     <string name="dialog_batch_add_count_label">Nombre</string>
     <string name="dialog_batch_add_prefix_label">Préfixe de nom</string>
-    <string name="dialog_batch_add_number_athletes">Nombre d\'athlètes (1 – 12)</string>
+    <string name="dialog_batch_add_number_athletes">Nombre d\'athlètes (1 – 30)</string>
     <string name="dialog_batch_add_saved_roster">Athlètes enregistrés</string>
     <string name="cd_remove_proposed_name">Supprimer de la liste</string>
     <string name="btn_select_all">Tout sélectionner</string>
@@ -140,6 +144,7 @@
     <!-- Accessibility / Content Descriptions -->
     <string name="cd_decrease_count">Diminuer le nombre</string>
     <string name="cd_increase_count">Augmenter le nombre</string>
+    <string name="cd_batch_count">Nombre de chronomètres à ajouter</string>
     <string name="cd_edit_watch">Modifier le nom du chronomètre</string>
     <string name="cd_delete_watch">Supprimer le chronomètre</string>
     <string name="cd_drag_handle">Poignée de glissement</string>
@@ -227,5 +232,10 @@
         <item quantity="one">%1$d sur %2$d en cours</item>
         <item quantity="many">%1$d sur %2$d en cours</item>
         <item quantity="other">%1$d sur %2$d en cours</item>
+    </plurals>
+    <plurals name="dialog_clear_all_message">
+        <item quantity="one">Voulez-vous vraiment supprimer %1$d chronomètre ? Tous les temps enregistrés et l\'historique seront définitivement perdus.</item>
+        <item quantity="many">Voulez-vous vraiment supprimer tous les %1$d chronomètres ? Tous les temps enregistrés et l\'historique seront définitivement perdus.</item>
+        <item quantity="other">Voulez-vous vraiment supprimer tous les %1$d chronomètres ? Tous les temps enregistrés et l\'historique seront définitivement perdus.</item>
     </plurals>
 </resources>
