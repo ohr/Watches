@@ -1,8 +1,8 @@
 package org.ear.watches.data.repository
 
+import org.ear.watches.diagnostics.Diag
 import android.content.Context
 import android.provider.Settings
-import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -49,10 +49,10 @@ class StopwatchStateRepository(
 
     override suspend fun load(): PersistedStopwatchState? {
         val raw = runCatching { dataStore.data.first()[STATE_JSON] }
-            .onFailure { Log.w(TAG, "Failed to read stopwatch state", it) }
+            .onFailure { Diag.w(TAG, "Failed to read stopwatch state", it) }
             .getOrNull() ?: return null
         val decoded = runCatching { json.decodeFromString<PersistedStopwatchState>(raw) }
-            .onFailure { Log.w(TAG, "Discarding unreadable stopwatch state", it) }
+            .onFailure { Diag.w(TAG, "Discarding unreadable stopwatch state", it) }
             .getOrNull() ?: return null
         return decoded.reconcile(bootCountProvider(), timeProvider.currentTimeMillis())
     }
@@ -64,7 +64,7 @@ class StopwatchStateRepository(
         )
         val encoded = json.encodeToString(PersistedStopwatchState.serializer(), stamped)
         runCatching { dataStore.edit { it[STATE_JSON] = encoded } }
-            .onFailure { Log.w(TAG, "Failed to save stopwatch state", it) }
+            .onFailure { Diag.w(TAG, "Failed to save stopwatch state", it) }
     }
 
     companion object {

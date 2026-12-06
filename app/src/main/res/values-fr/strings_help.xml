@@ -42,4 +42,6 @@
     <string name="help_section_settings">Paramètres</string>
     <string name="help_settings_title">Affichage &amp; comportement</string>
     <string name="help_settings_desc">Précision du temps en cours et des résultats/tours, thème, taille du texte, langue, tri automatique, écran allumé, son, vibration, boutons de volume, notification et chronos partagés.</string>
+    <string name="help_diagnostics_title">Journal de diagnostic et rapports</string>
+    <string name="help_diagnostics_desc">Pour les tests : activez « Journal de diagnostic » dans les paramètres et l\'application enregistre ce qu\'elle fait, sans noms d\'athlètes. Après un problème, « Envoyer un rapport » regroupe le journal et les informations de l\'appareil pour l\'envoyer par e-mail ou messagerie. Si l\'application a planté ou ne répondait plus, elle propose un rapport au démarrage suivant. Rien ne quitte l\'appareil sans votre envoi.</string>
 </resources>

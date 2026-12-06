@@ -42,4 +42,6 @@
     <string name="help_section_settings">Einstellungen</string>
     <string name="help_settings_title">Anzeige &amp; Verhalten</string>
     <string name="help_settings_desc">Genauigkeit der laufenden Zeit und der Ergebnisse/Runden, Design, Textgröße, Sprache, automatische Sortierung, Bildschirm anlassen, Ton, Vibration, Lautstärketasten, Benachrichtigung und gemeinsame Stoppuhren.</string>
+    <string name="help_diagnostics_title">Diagnose-Protokoll &amp; Berichte</string>
+    <string name="help_diagnostics_desc">Zum Testen: Mit „Diagnose-Protokoll“ in den Einstellungen zeichnet die App auf, was sie tut, ohne Namen von Athleten. Nach einem Problem packt „Bericht senden“ das Protokoll mit Geräteangaben zusammen, sodass du es per E-Mail oder Messenger schicken kannst. Ist die App abgestürzt oder hat nicht mehr reagiert, bietet sie beim nächsten Start einen Bericht an. Nichts verlässt das Gerät, solange du es nicht sendest.</string>
 </resources>

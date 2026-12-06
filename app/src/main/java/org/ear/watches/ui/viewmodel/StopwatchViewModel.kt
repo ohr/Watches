@@ -1,5 +1,6 @@
 package org.ear.watches.ui.viewmodel
 
+import org.ear.watches.diagnostics.Diag
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -43,6 +44,9 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration
+
+/** Tag of the user actions in the diagnostic log (watch ids only, never names). */
+private const val TAG = "Watches"
 
 /**
  * Primary ViewModel for the application, responsible for maintaining the state of all stopwatches,
@@ -262,6 +266,7 @@ class StopwatchViewModel(
      * this device; in shared watches it keeps being synchronized.
      */
     fun toggleMinimized(id: String) {
+        Diag.i(TAG) { "Toggle minimized $id" }
         _uiState.update { state ->
             val minimized = if (state.isMinimized(id)) state.minimizedWatchIds - id else state.minimizedWatchIds + id
             val focus = state.activeFocusedWatchId.takeUnless { it == id }
@@ -270,6 +275,7 @@ class StopwatchViewModel(
     }
 
     fun addStopwatch(defaultNamePrefix: String, name: String? = null, colorHex: Long? = null) {
+        Diag.i(TAG) { "Add watch" }
         if (editInSession { roster ->
                 val count = roster.size
                 roster + StopwatchItem(
@@ -296,6 +302,7 @@ class StopwatchViewModel(
     }
 
     fun batchAddStopwatches(count: Int, namePrefix: String) {
+        Diag.i(TAG) { "Batch add $count watches" }
         if (count <= 0) return
         if (editInSession { roster ->
                 roster + (1..count).map { index ->
@@ -327,6 +334,7 @@ class StopwatchViewModel(
     }
 
     fun batchAddStopwatchesWithNames(names: List<String>) {
+        Diag.i(TAG) { "Batch add ${names.size} named watches" }
         if (names.isEmpty()) return
         if (editInSession { roster ->
                 roster + names.mapIndexed { index, name ->
@@ -356,6 +364,7 @@ class StopwatchViewModel(
     }
 
     fun deleteStopwatch(id: String) {
+        Diag.i(TAG) { "Delete watch $id" }
         if (editInSession { roster -> roster.filterNot { it.id == id } }) return
         _uiState.update { state ->
             val newList = state.stopwatches.filterNot { it.id == id }
@@ -370,6 +379,7 @@ class StopwatchViewModel(
     }
 
     fun deleteAllStopwatches() {
+        Diag.i(TAG) { "Delete all watches" }
         if (editInSession { emptyList() }) return
         _uiState.update { state ->
             state.copy(
@@ -382,6 +392,7 @@ class StopwatchViewModel(
     }
 
     fun updateStopwatch(id: String, newName: String, newColorHex: Long) {
+        Diag.i(TAG) { "Edit watch $id" }
         val trimmedName = newName.trim()
         if (activeSession?.isHost == false) return // Clients may not rename.
         if (!editInSession { roster -> roster.map { if (it.id == id) it.copy(name = trimmedName, pastelColorHex = newColorHex) else it } }) {
@@ -395,6 +406,7 @@ class StopwatchViewModel(
     }
 
     fun startStopwatch(id: String, runName: String? = null) {
+        Diag.i(TAG) { "Start $id" }
         val nowNanos = timeProvider.currentTimeNanos()
         val nowMillis = timeProvider.currentTimeMillis()
         val trimmedRunName = runName?.trim()
@@ -435,23 +447,27 @@ class StopwatchViewModel(
     }
 
     fun pauseStopwatch(id: String) {
+        Diag.i(TAG) { "Stop $id" }
         val nowNanos = timeProvider.currentTimeNanos()
         if (!recordInSession(SessionEvent.Type.STOP, listOf(id), nowNanos)) updateWatch(id) { it.pause(nowNanos) }
         checkTicker()
     }
 
     fun lapStopwatch(id: String) {
+        Diag.i(TAG) { "Lap $id" }
         val nowNanos = timeProvider.currentTimeNanos()
         if (!recordInSession(SessionEvent.Type.LAP, listOf(id), nowNanos)) updateWatch(id) { it.lap(nowNanos) }
     }
 
     fun resetStopwatch(id: String) {
+        Diag.i(TAG) { "Reset $id" }
         val nowNanos = timeProvider.currentTimeNanos()
         if (!recordInSession(SessionEvent.Type.RESET, listOf(id), nowNanos)) updateWatch(id) { it.reset(nowNanos) }
         checkTicker()
     }
 
     fun resetStopwatchFull(id: String) {
+        Diag.i(TAG) { "Full reset $id" }
         if (!recordInSession(SessionEvent.Type.RESET_FULL, listOf(id), timeProvider.currentTimeNanos())) {
             updateWatch(id) { it.resetFull() }
         }
@@ -459,6 +475,7 @@ class StopwatchViewModel(
     }
 
     fun startAll(runName: String? = null) {
+        Diag.i(TAG) { "Start all" }
         val nowNanos = timeProvider.currentTimeNanos()
         val nowMillis = timeProvider.currentTimeMillis()
         val trimmedRunName = runName?.trim()
@@ -473,6 +490,7 @@ class StopwatchViewModel(
     }
 
     fun pauseAll() {
+        Diag.i(TAG) { "Stop all" }
         val nowNanos = timeProvider.currentTimeNanos()
         val running = _uiState.value.stopwatches.filter { it.isRunning }.map { it.id }
         if (!recordInSession(SessionEvent.Type.STOP, running, nowNanos)) updateAllWatches { it.pause(nowNanos) }
@@ -480,6 +498,7 @@ class StopwatchViewModel(
     }
 
     fun resetAll() {
+        Diag.i(TAG) { "Reset all" }
         val nowNanos = timeProvider.currentTimeNanos()
         val all = _uiState.value.stopwatches.map { it.id }
         if (!recordInSession(SessionEvent.Type.RESET, all, nowNanos)) updateAllWatches { it.reset(nowNanos) }
@@ -487,6 +506,7 @@ class StopwatchViewModel(
     }
 
     fun resetAllFull() {
+        Diag.i(TAG) { "Full reset all" }
         val all = _uiState.value.stopwatches.map { it.id }
         if (!recordInSession(SessionEvent.Type.RESET_FULL, all, timeProvider.currentTimeNanos())) {
             updateAllWatches { it.resetFull() }
@@ -495,6 +515,7 @@ class StopwatchViewModel(
     }
 
     fun setFocusedWatch(id: String) {
+        Diag.d(TAG) { "Focus $id" }
         _uiState.update {
             it.copy(activeFocusedWatchId = id)
                 .applyFocusAndSort(newFocusedId = id)
@@ -502,6 +523,7 @@ class StopwatchViewModel(
     }
 
     fun handleVolumeUp() {
+        Diag.i(TAG) { "Volume up" }
         val state = _uiState.value
         // Minimized watches are timed by someone else: only visible ones decide lap vs. start.
         if (state.visibleStopwatches.none { it.isRunning }) {
@@ -529,6 +551,7 @@ class StopwatchViewModel(
      * @return `true` if a watch was stopped, `false` if nothing was running.
      */
     fun handleVolumeDown(): Boolean {
+        Diag.i(TAG) { "Volume down" }
         val watchToStop = targetWatchId() ?: return false
         pauseStopwatch(watchToStop)
         return true
@@ -540,6 +563,7 @@ class StopwatchViewModel(
      * @return `true` if the reset was performed, `false` if a watch is still running.
      */
     fun handleVolumeDownLongPress(): Boolean {
+        Diag.i(TAG) { "Volume down (long press)" }
         if (_uiState.value.stopwatches.any { it.isRunning }) return false
         resetAll()
         return true
@@ -598,6 +622,7 @@ class StopwatchViewModel(
     }
 
     fun reorderStopwatches(fromIndex: Int, toIndex: Int) {
+        Diag.i(TAG) { "Move watch $fromIndex → $toIndex" }
         if (_uiState.value.settings.autoSortOption != AppAutoSortOption.NONE) return
         val currentStopwatches = _uiState.value.stopwatches
         if (fromIndex !in currentStopwatches.indices || toIndex !in currentStopwatches.indices) return
@@ -642,6 +667,14 @@ class StopwatchViewModel(
         _uiState.update { it.copy(settings = it.settings.copy(showRunningNotification = enabled)) }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setShowRunningNotification(enabled)
+        }
+    }
+
+    fun toggleDiagnosticLog() {
+        val enabled = !_uiState.value.settings.diagnosticLogEnabled
+        _uiState.update { it.copy(settings = it.settings.copy(diagnosticLogEnabled = enabled)) }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository?.setDiagnosticLogEnabled(enabled)
         }
     }
 
@@ -835,6 +868,7 @@ class StopwatchViewModel(
     }
 
     fun confirmImportReplace() {
+        Diag.i(TAG) { "Import (replace)" }
         if (isInSession) return dismissPendingImport() // The session defines the watches.
         val payload = _uiState.value.pendingImportPayload ?: return
         val importedWatches = payload.stopwatches.map { watch ->
@@ -856,6 +890,7 @@ class StopwatchViewModel(
     }
 
     fun confirmImportAppend() {
+        Diag.i(TAG) { "Import (append)" }
         if (isInSession) return dismissPendingImport()
         val payload = _uiState.value.pendingImportPayload ?: return
         if (payload.stopwatches.isEmpty()) {

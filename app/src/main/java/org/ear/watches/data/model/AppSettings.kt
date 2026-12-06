@@ -31,6 +31,8 @@ data class AppSettings(
      * list, still silent) instead of low importance (only in the collapsed "silent" section).
      */
     val prominentRunningNotification: Boolean = false,
+    /** Writes a diagnostic log for bug reports (test phase); see `diagnostics/Diagnostics`. */
+    val diagnosticLogEnabled: Boolean = false,
     /**
      * Enables sharing a timing session with other devices (proposal #19). Off by default: when
      * off, no session controls are shown and no network or nearby-device features are used.

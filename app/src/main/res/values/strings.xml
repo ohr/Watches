@@ -197,6 +197,16 @@
     <string name="setting_running_notification_desc">Show running stopwatches with Lap/Stop controls in a notification and keep timing alive in the background</string>
     <string name="setting_prominent_notification">Show in status bar</string>
     <string name="setting_prominent_notification_desc">Notification with an icon in the status bar and at the top of the list, still silent</string>
+    <string name="setting_diagnostic_log">Diagnostic log</string>
+    <string name="setting_diagnostic_log_desc">Records what the app does (no names), so a report can be sent after a crash or problem. Stays on this device until you send it.</string>
+    <string name="diagnostics_send">Send report</string>
+    <string name="diagnostics_clear">Delete log</string>
+    <string name="diagnostics_report_subject">Coach Stopwatch diagnostic report</string>
+    <string name="diagnostics_cleared">Diagnostic data deleted</string>
+    <string name="diagnostics_crash_title">The app stopped unexpectedly</string>
+    <string name="diagnostics_crash_text">Coach Stopwatch was closed by a crash or because it stopped responding. Do you want to send a report? You choose how to send it; it contains no athlete names.</string>
+    <string name="diagnostics_crash_send">Send report</string>
+    <string name="diagnostics_crash_dismiss">Not now</string>
     <string name="setting_shared_watches">Shared Watches</string>
     <string name="setting_shared_watches_desc">Time together with other devices (for example at different points on the track). Shows the controls for hosting and joining; Wi-Fi or nearby devices are only used while watches are shared</string>
     <string name="btn_shared_host_join">Host or Join…</string>

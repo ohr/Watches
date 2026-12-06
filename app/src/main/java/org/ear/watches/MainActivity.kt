@@ -1,5 +1,6 @@
 package org.ear.watches
 
+import org.ear.watches.diagnostics.Diag
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -124,11 +125,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        Diag.i("App") { "Activity started" }
         viewModel.onUiStarted()
     }
 
     override fun onStop() {
         super.onStop()
+        Diag.i("App") { "Activity stopped" }
         viewModel.onUiStopped()
         // The process may be killed at any time once in the background: flush pending changes.
         viewModel.persistNow()

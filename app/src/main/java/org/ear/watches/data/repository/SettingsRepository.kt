@@ -83,6 +83,9 @@ class SettingsRepository(
     suspend fun setProminentRunningNotification(enabled: Boolean) =
         updateSettings { it.copy(prominentRunningNotification = enabled) }
 
+    suspend fun setDiagnosticLogEnabled(enabled: Boolean) =
+        updateSettings { it.copy(diagnosticLogEnabled = enabled) }
+
     suspend fun setStationName(name: String) = updateSettings { it.copy(stationName = name.trim()) }
 
     suspend fun setSharedWatchesEnabled(enabled: Boolean) =

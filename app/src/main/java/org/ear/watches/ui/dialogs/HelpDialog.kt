@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
@@ -104,7 +105,10 @@ private val helpSections = listOf(
     ),
     HelpSection(
         R.string.help_section_settings,
-        listOf(HelpTopic(Icons.Default.Settings, R.string.help_settings_title, R.string.help_settings_desc))
+        listOf(
+            HelpTopic(Icons.Default.Settings, R.string.help_settings_title, R.string.help_settings_desc),
+            HelpTopic(Icons.Default.BugReport, R.string.help_diagnostics_title, R.string.help_diagnostics_desc)
+        )
     )
 )
 

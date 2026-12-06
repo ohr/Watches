@@ -1,5 +1,6 @@
 package org.ear.watches.session
 
+import org.ear.watches.diagnostics.Diag
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -35,6 +36,8 @@ data class DeviceInfo(val deviceId: String, val deviceName: String)
  * @param onClientEvents Events received from a client; returns those that were new or newer,
  *   which are then relayed to all clients.
  */
+private const val TAG = "SessionHost"
+
 class SessionHost(
     private val sessionId: String,
     private val self: DeviceInfo,
@@ -102,6 +105,7 @@ class SessionHost(
                 when (val message = SessionMessage.decode(incoming.payload)) {
                     is SessionMessage.Hello -> {
                         endedBy?.let { hostName ->
+                            Diag.i(TAG) { "Told ${link.remoteDescription} that the session has ended" }
                             link.send(SessionMessage.encode(SessionMessage.Ended(hostName)))
                             link.close()
                             return@collect
@@ -113,11 +117,13 @@ class SessionHost(
                             else -> null
                         }
                         if (refusal != null) {
+                            Diag.i(TAG) { "Refused ${link.remoteDescription}: $refusal" }
                             link.send(SessionMessage.encode(SessionMessage.Reject(refusal)))
                             link.close()
                             return@collect
                         }
                         isAccepted = true
+                        Diag.i(TAG) { "Client \"${message.deviceName}\" connected (${link.remoteDescription})" }
                         _clients.update { list ->
                             list.filterNot { it.linkId == linkId } +
                                 ConnectedClient(linkId, DeviceInfo(message.deviceId, message.deviceName), link.remoteDescription)
@@ -152,9 +158,11 @@ class SessionHost(
                     else -> Unit // Not meant for the host, or unknown (newer client): ignore.
                 }
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // Link broke; the client reconnects on its own.
+            Diag.i(TAG) { "Link to ${link.remoteDescription} broke: ${e.message}" }
         } finally {
+            if (isAccepted) Diag.i(TAG) { "Client ${link.remoteDescription} disconnected" }
             awaitingBye[linkId]?.complete(Unit) // gone without Bye: nothing more to wait for
             accepted.remove(linkId)
             link.close()

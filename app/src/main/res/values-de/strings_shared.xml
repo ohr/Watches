@@ -49,8 +49,8 @@
     <string name="shared_waiting_for_host">Der Host verwaltet die Athleten. Sie erscheinen hier, sobald der Host sie hinzufügt.</string>
     <string name="shared_ended_by_host">%1$s hat die Verbindung beendet. Die Stoppuhren bleiben auf diesem Gerät.</string>
     <plurals name="shared_join_replaces">
-        <item quantity="one">Beim Beitreten wird die %1$d Stoppuhr auf diesem Gerät durch die Stoppuhren des Hosts ersetzt. Exportieren Sie sie vorher, wenn Sie sie behalten möchten.</item>
-        <item quantity="other">Beim Beitreten werden die %1$d Stoppuhren auf diesem Gerät durch die Stoppuhren des Hosts ersetzt. Exportieren Sie diese vorher, wenn Sie sie behalten möchten.</item>
+        <item quantity="one">Beim Beitreten wird die %1$d Stoppuhr auf diesem Gerät durch die Stoppuhren des Hosts ersetzt. Exportiere sie vorher, wenn du sie behalten möchtest.</item>
+        <item quantity="other">Beim Beitreten werden die %1$d Stoppuhren auf diesem Gerät durch die Stoppuhren des Hosts ersetzt. Exportiere sie vorher, wenn du sie behalten möchtest.</item>
     </plurals>
     <plurals name="shared_banner_host">
         <item quantity="one">Gemeinsame Stoppuhren · Code %1$s · Host · %2$d Gerät verbunden</item>

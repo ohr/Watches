@@ -1,5 +1,6 @@
 package org.ear.watches.session.transport
 
+import org.ear.watches.diagnostics.Diag
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.delay
@@ -91,10 +92,12 @@ class AutoSessionTransport(
                 try {
                     val started = transport.startHosting(sessionId)
                     val keep = synchronized(running) { if (closed) false else { running[transport] = started; true } }
-                    if (!keep) started.close()
+                    if (keep) Diag.i(TAG) { "Hosting $sessionId on ${transport.kind}: ${started.endpoint}" } else started.close()
                 } catch (e: IOException) {
+                    Diag.i(TAG) { "Hosting on ${transport.kind} failed: ${e.message}" }
                     firstError = firstError ?: e
                 } catch (e: SecurityException) {
+                    Diag.i(TAG) { "Hosting on ${transport.kind} not permitted: ${e.message}" }
                     firstError = firstError ?: e
                 }
             }
@@ -106,6 +109,7 @@ class AutoSessionTransport(
         private suspend fun dropUnusable() {
             for ((transport, session) in synchronized(running) { running.toList() }) {
                 if (session.isUsable()) continue
+                Diag.i(TAG) { "${transport.kind} no longer reachable at ${session.endpoint}: restarting" }
                 session.close()
                 synchronized(running) { running.remove(transport) }
             }
@@ -146,6 +150,8 @@ class AutoSessionTransport(
     }
 
     companion object {
+        private const val TAG = "Transport"
+
         /** How long a client looks on Wi-Fi before trying Nearby. */
         val WIFI_DISCOVERY_TIMEOUT = 4.seconds
 

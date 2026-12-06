@@ -197,6 +197,16 @@
     <string name="setting_running_notification_desc">Afficher les chronos en cours avec les commandes Tour/Arrêt dans une notification et maintenir le chronométrage en arrière-plan</string>
     <string name="setting_prominent_notification">Afficher dans la barre d\'état</string>
     <string name="setting_prominent_notification_desc">Notification avec une icône dans la barre d\'état et en haut de la liste, toujours sans son</string>
+    <string name="setting_diagnostic_log">Journal de diagnostic</string>
+    <string name="setting_diagnostic_log_desc">Enregistre ce que fait l\'application (sans noms) pour pouvoir envoyer un rapport après un plantage ou un problème. Reste sur cet appareil jusqu\'à ce que vous l\'envoyiez.</string>
+    <string name="diagnostics_send">Envoyer un rapport</string>
+    <string name="diagnostics_clear">Effacer le journal</string>
+    <string name="diagnostics_report_subject">Coach Stopwatch – rapport de diagnostic</string>
+    <string name="diagnostics_cleared">Données de diagnostic effacées</string>
+    <string name="diagnostics_crash_title">L\'application s\'est arrêtée</string>
+    <string name="diagnostics_crash_text">Coach Stopwatch a été fermé par un plantage ou parce qu\'il ne répondait plus. Voulez-vous envoyer un rapport ? Vous choisissez comment l\'envoyer ; il ne contient aucun nom d\'athlète.</string>
+    <string name="diagnostics_crash_send">Envoyer le rapport</string>
+    <string name="diagnostics_crash_dismiss">Plus tard</string>
     <string name="setting_shared_watches">Chronos partagés</string>
     <string name="setting_shared_watches_desc">Chronométrer avec d\'autres appareils (par exemple à différents points de la piste). Affiche les commandes pour héberger et rejoindre ; le Wi-Fi ou les appareils à proximité ne sont utilisés que lorsque les chronos sont partagés</string>
     <string name="btn_shared_host_join">Héberger ou rejoindre…</string>

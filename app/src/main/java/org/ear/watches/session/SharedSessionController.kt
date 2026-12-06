@@ -20,6 +20,10 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import org.ear.watches.diagnostics.Diag
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.session.persistence.SessionSnapshot
 import org.ear.watches.session.persistence.SessionStore
@@ -192,6 +196,15 @@ class SharedSessionController(
     private val syncTrigger = Channel<Unit>(Channel.CONFLATED)
 
     init {
+        // Diagnostic log: every change of role, connection or connected clients, and errors.
+        scope.launch {
+            _state.map { if (Diag.isEnabled) describe(it) else "" }
+                .distinctUntilChanged()
+                .collect { if (it.isNotEmpty()) Diag.i(TAG) { "State: $it" } }
+        }
+        scope.launch {
+            _lastError.drop(1).collect { error -> if (error != null) Diag.i(TAG) { "Error: $error" } }
+        }
         if (store != null) {
             // Saves at most every saveDelay: requests arriving meanwhile are conflated into one.
             scope.launch {
@@ -213,6 +226,7 @@ class SharedSessionController(
      * is shown with every time taken here; blank = the device name.
      */
     suspend fun host(stationName: String? = null): Boolean = lifecycle.withLock {
+        Diag.i(TAG) { "Host as \"${stationName.orEmpty()}\"" }
         stopLocked()
         _lastError.value = null
         val sessionId = newSessionId()
@@ -314,6 +328,7 @@ class SharedSessionController(
         endpoint: HostEndpoint? = null,
         stationName: String? = null
     ) = lifecycle.withLock {
+        Diag.i(TAG) { "Join $sessionId as \"${stationName.orEmpty()}\" via ${endpoint ?: "discovery"}" }
         stopLocked()
         _lastError.value = null
         val self = self(stationName)
@@ -360,6 +375,10 @@ class SharedSessionController(
         val snapshot = store?.load() ?: return false
         val now = bootCount()
         val sameBoot = snapshot.bootCount == null || now == null || snapshot.bootCount == now
+        Diag.i(TAG) {
+            "Restore ${if (snapshot.isHost) "host" else "client"} session ${snapshot.sessionId}, " +
+                "same boot: $sameBoot, events: ${snapshot.timeline.events.size}"
+        }
         if (snapshot.isHost) {
             if (!sameBoot) {
                 store.clear()
@@ -426,6 +445,7 @@ class SharedSessionController(
      * discarded; the watches as last shown stay on the device as normal local watches.
      */
     suspend fun leave() = lifecycle.withLock {
+        Diag.i(TAG) { if (hosting) "End hosted session" else "Leave session" }
         if (hosting) endHostedSessionLocked(keepAnswering = true) else stopLocked()
         saveNow() // nothing to save anymore: deletes the saved session
     }
@@ -435,6 +455,7 @@ class SharedSessionController(
      * used when shared watches are switched off.
      */
     suspend fun shutdown() = lifecycle.withLock {
+        Diag.i(TAG) { "Shut down (shared watches switched off)" }
         if (hosting) endHostedSessionLocked(keepAnswering = false) else stopLocked()
         saveNow()
         synchronized(endedSessions) {
@@ -468,6 +489,7 @@ class SharedSessionController(
      * [Config.endedAnswerTime]); hosting is retried meanwhile, e.g. until Wi-Fi is back.
      */
     private fun answerAsEnded(sessionId: String, self: DeviceInfo) {
+        Diag.i(TAG) { "Host rebooted: answering $sessionId as ended" }
         val endedScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
         synchronized(endedSessions) { endedSessions += endedScope }
         endedScope.launch {
@@ -496,6 +518,20 @@ class SharedSessionController(
             }
             delay(config.reconnectDelay)
         }
+    }
+
+    /** The current state in a few lines, for a diagnostic report. */
+    fun diagnosticSummary(): String = buildString {
+        val state = _state.value
+        append(describe(state))
+        if (state is State.Client) {
+            val last = state.samples.lastOrNull()
+            append("\nsync samples: ${state.samples.size}, failed bursts: ${state.failedSyncs}")
+            if (last != null) append(", last rtt ${last.rttNanos / 1_000} µs, offset ${last.offsetNanos / 1_000} µs")
+        }
+        val stats = _stats.value
+        append("\nevents: ${stats.events}, own: ${stats.ownEvents}, own provisional: ${stats.ownProvisional}")
+        _lastError.value?.let { append("\nlast error: $it") }
     }
 
     /** Runs a sync burst as soon as possible (no-op when not connected as a client). */
@@ -588,6 +624,7 @@ class SharedSessionController(
                                 delay(config.betterRouteInterval)
                                 better = findBetterRoute(sessionId, target)
                             }
+                            Diag.i(TAG) { "Better route to the host: $better (was $target)" }
                             link.close() // ends the loop below; reconnects via the better route
                         }
                         while (link.isOpen) {
@@ -648,6 +685,10 @@ class SharedSessionController(
         updateClient { copy(syncing = true) }
         try {
             val (sample, answers) = client.burst()
+            Diag.d(TAG) {
+                if (sample == null) "Sync burst: $answers answers, no sample"
+                else "Sync burst: $answers answers, rtt ${sample.rttNanos / 1_000} µs, offset ${sample.offsetNanos / 1_000} µs"
+            }
             updateClient {
                 if (sample != null) copy(samples = samples + sample) else copy(failedSyncs = failedSyncs + 1)
             }
@@ -670,6 +711,7 @@ class SharedSessionController(
         runName: String?
     ) {
         if (watchIds.isEmpty()) return
+        Diag.d(TAG) { "Record $type for ${watchIds.joinToString()}" }
         val model = (_state.value as? State.Client)?.clockModel
         val [recorded, isHostNow] = synchronized(timelineLock) {
             val timeline = timeline ?: return
@@ -714,6 +756,13 @@ class SharedSessionController(
     }
 
     private fun onHostMessage(message: SessionMessage) {
+        Diag.d(TAG) {
+            when (message) {
+                is SessionMessage.Roster -> "Roster v${message.version} part ${message.part + 1}/${message.parts}: ${message.watches.size} watches"
+                is SessionMessage.Events -> "Events from host: ${message.events.size}"
+                else -> "From host: ${message::class.simpleName}"
+            }
+        }
         if (message is SessionMessage.Ended) {
             endedByHost(message.hostName, activeClient)
             return
@@ -738,6 +787,7 @@ class SharedSessionController(
      * so the host has them all), then leaves; the notice is shown once by the UI.
      */
     private fun endedByHost(hostName: String, client: SyncClient?) {
+        Diag.i(TAG) { "Session ended by the host" }
         val own = synchronized(timelineLock) { timeline?.ownEvents.orEmpty() }
         // Outside the session scope: leave() cancels that scope.
         scope.launch {
@@ -818,6 +868,16 @@ class SharedSessionController(
         /** No 0/O, 1/I/L: the ID may be read out or typed. */
         private const val ID_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
         private val random = SecureRandom()
+
+        private const val TAG = "Session"
+
+        /** One line for the diagnostic log (no sync samples: they change with every burst). */
+        private fun describe(state: State): String = when (state) {
+            State.Idle -> "idle"
+            is State.Hosting -> "hosting ${state.sessionId} at ${state.endpoint ?: "(no network)"}, " +
+                "clients: ${state.clients.joinToString { "${it.device.deviceName} (${it.remoteDescription})" }}"
+            is State.Client -> "client of ${state.sessionId}: ${state.connection}, connections: ${state.connections}"
+        }
 
         fun newSessionId(length: Int = 6): String =
             String(CharArray(length) { ID_ALPHABET[random.nextInt(ID_ALPHABET.length)] })

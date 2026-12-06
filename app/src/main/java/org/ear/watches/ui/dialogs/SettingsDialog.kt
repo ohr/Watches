@@ -68,6 +68,10 @@ fun SettingsDialog(
     onToggleProminentNotification: () -> Unit = {},
     onToggleSharedWatches: () -> Unit = {},
     onOpenSharedWatches: () -> Unit = {},
+    onToggleDiagnosticLog: () -> Unit = {},
+    hasDiagnosticData: Boolean = false,
+    onSendDiagnostics: () -> Unit = {},
+    onClearDiagnostics: () -> Unit = {},
     onToggleDynamicColor: () -> Unit = {},
     onSetPrecision: (AppPrecision) -> Unit,
     onSetRunningDisplayPrecision: (AppPrecision) -> Unit = {},
@@ -245,6 +249,35 @@ fun SettingsDialog(
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Text(stringResource(R.string.btn_shared_host_join))
+                            }
+                        }
+
+                        HorizontalDivider()
+
+                        // Diagnostic log for bug reports (test phase)
+                        SettingSwitchRow(
+                            title = stringResource(R.string.setting_diagnostic_log),
+                            description = stringResource(R.string.setting_diagnostic_log_desc),
+                            checked = settings.diagnosticLogEnabled,
+                            onToggle = onToggleDiagnosticLog
+                        )
+                        if (settings.diagnosticLogEnabled || hasDiagnosticData) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = onSendDiagnostics,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(stringResource(R.string.diagnostics_send))
+                                }
+                                OutlinedButton(
+                                    onClick = onClearDiagnostics,
+                                    enabled = hasDiagnosticData,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(stringResource(R.string.diagnostics_clear))
+                                }
                             }
                         }
 

@@ -114,7 +114,7 @@
 
     <!-- Empty State & Share Toast -->
     <string name="empty_state_title">Keine Stoppuhren aktiv</string>
-    <string name="empty_state_message">Fügen Sie einzelne Stoppuhren für Athleten hinzu oder nutzen Sie "Mehrere Uhren" für Ihr gesamtes Team.</string>
+    <string name="empty_state_message">Füge einzelne Stoppuhren für Athleten hinzu oder nutze „Mehrere Uhren“ für dein ganzes Team.</string>
     <string name="share_subject">Coach Stoppuhr Ergebnisse</string>
     <string name="share_chooser_title">Ergebnisse teilen über</string>
     <string name="share_error_toast">Keine App zum Teilen von Ergebnissen verfügbar</string>
@@ -197,6 +197,16 @@
     <string name="setting_running_notification_desc">Laufende Stoppuhren mit Runden-/Stopp-Steuerung in einer Benachrichtigung anzeigen und die Zeitmessung im Hintergrund aktiv halten</string>
     <string name="setting_prominent_notification">In der Statusleiste anzeigen</string>
     <string name="setting_prominent_notification_desc">Benachrichtigung mit Symbol in der Statusleiste und oben in der Liste, weiterhin ohne Ton</string>
+    <string name="setting_diagnostic_log">Diagnose-Protokoll</string>
+    <string name="setting_diagnostic_log_desc">Zeichnet auf, was die App tut (ohne Namen), damit nach einem Absturz oder Problem ein Bericht gesendet werden kann. Bleibt auf dem Gerät, bis du ihn sendest.</string>
+    <string name="diagnostics_send">Bericht senden</string>
+    <string name="diagnostics_clear">Protokoll löschen</string>
+    <string name="diagnostics_report_subject">Coach Stopwatch – Diagnosebericht</string>
+    <string name="diagnostics_cleared">Diagnosedaten gelöscht</string>
+    <string name="diagnostics_crash_title">Die App wurde unerwartet beendet</string>
+    <string name="diagnostics_crash_text">Coach Stopwatch wurde durch einen Absturz beendet oder hat nicht mehr reagiert. Möchtest du einen Bericht senden? Du wählst, wie er verschickt wird; er enthält keine Namen von Athleten.</string>
+    <string name="diagnostics_crash_send">Bericht senden</string>
+    <string name="diagnostics_crash_dismiss">Nicht jetzt</string>
     <string name="setting_shared_watches">Gemeinsame Stoppuhren</string>
     <string name="setting_shared_watches_desc">Mit anderen Geräten gemeinsam messen (z. B. an verschiedenen Punkten der Bahn). Zeigt die Bedienung zum Hosten und Beitreten; WLAN oder Geräte in der Nähe werden nur genutzt, solange Stoppuhren geteilt werden</string>
     <string name="btn_shared_host_join">Verbindung…</string>
@@ -215,8 +225,8 @@
         <item quantity="other">Rundenaufschlüsselung (%1$d Runden):</item>
     </plurals>
     <plurals name="import_dialog_message">
-        <item quantity="one">%1$d Stoppuhr in Sicherungsdatei gefunden. Wählen Sie die Import-Methode:</item>
-        <item quantity="other">%1$d Stoppuhren in Sicherungsdatei gefunden. Wählen Sie die Import-Methode:</item>
+        <item quantity="one">%1$d Stoppuhr in Sicherungsdatei gefunden. Wähle die Import-Methode:</item>
+        <item quantity="other">%1$d Stoppuhren in Sicherungsdatei gefunden. Wähle die Import-Methode:</item>
     </plurals>
     <plurals name="import_success_toast">
         <item quantity="one">%1$d Stoppuhr importiert</item>
@@ -227,7 +237,7 @@
         <item quantity="other">%1$d von %2$d laufen</item>
     </plurals>
     <plurals name="dialog_clear_all_message">
-        <item quantity="one">Möchten Sie wirklich %1$d Stoppuhr entfernen? Alle aufgezeichneten Zeiten und Verläufe gehen unwiderruflich verloren.</item>
-        <item quantity="other">Möchten Sie wirklich alle %1$d Stoppuhren entfernen? Alle aufgezeichneten Zeiten und Verläufe gehen unwiderruflich verloren.</item>
+        <item quantity="one">Möchtest du wirklich %1$d Stoppuhr entfernen? Alle aufgezeichneten Zeiten und Verläufe gehen unwiderruflich verloren.</item>
+        <item quantity="other">Möchtest du wirklich alle %1$d Stoppuhren entfernen? Alle aufgezeichneten Zeiten und Verläufe gehen unwiderruflich verloren.</item>
     </plurals>
 </resources>

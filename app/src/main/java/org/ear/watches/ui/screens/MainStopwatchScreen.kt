@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -72,6 +73,7 @@ import org.ear.watches.ui.dialogs.ImportConfirmDialog
 import org.ear.watches.ui.dialogs.NameRunDialog
 import org.ear.watches.ui.dialogs.SharedWatchesDialog
 import org.ear.watches.ui.dialogs.SettingsDialog
+import org.ear.watches.ui.dialogs.UnexpectedExitDialog
 import org.ear.watches.ui.dialogs.ShareFormatDialog
 import org.ear.watches.ui.dialogs.StopwatchDetailModal
 import org.ear.watches.ui.viewmodel.StopwatchViewModel
@@ -514,6 +516,10 @@ fun MainStopwatchScreen(
     }
 
     if (showSettingsDialog) {
+        val application = LocalContext.current.applicationContext as WatchesApplication
+        // Re-read after "delete", so the buttons follow.
+        var diagnosticsVersion by remember { mutableIntStateOf(0) }
+        val hasDiagnosticData = remember(diagnosticsVersion) { application.diagnostics.hasData() }
         SettingsDialog(
             settings = uiState.settings,
             onToggleSound = { viewModel.toggleSound() },
@@ -528,6 +534,14 @@ fun MainStopwatchScreen(
                 showSettingsDialog = false
                 showSharedWatches = true
             },
+            onToggleDiagnosticLog = { viewModel.toggleDiagnosticLog() },
+            hasDiagnosticData = hasDiagnosticData,
+            onSendDiagnostics = { application.diagnostics.shareReport(context, application.diagnosticInfo()) },
+            onClearDiagnostics = {
+                application.diagnostics.clear()
+                diagnosticsVersion++
+                Toast.makeText(context, R.string.diagnostics_cleared, Toast.LENGTH_SHORT).show()
+            },
             onToggleDynamicColor = { viewModel.toggleDynamicColor() },
             onSetPrecision = { viewModel.setPrecision(it) },
             onSetRunningDisplayPrecision = { viewModel.setRunningDisplayPrecision(it) },
@@ -537,6 +551,21 @@ fun MainStopwatchScreen(
             onResetSettingsToDefault = { viewModel.resetSettingsToDefault() },
             onDismiss = { showSettingsDialog = false }
         )
+    }
+
+    // The app crashed or froze last time: offer to send a report (once).
+    run {
+        val application = LocalContext.current.applicationContext as WatchesApplication
+        val unexpectedExit by application.diagnostics.unexpectedExit.collectAsState()
+        if (unexpectedExit != null) {
+            UnexpectedExitDialog(
+                onSend = {
+                    application.diagnostics.dismissUnexpectedExit()
+                    application.diagnostics.shareReport(context, application.diagnosticInfo())
+                },
+                onDismiss = { application.diagnostics.dismissUnexpectedExit() }
+            )
+        }
     }
 
     // The host ended shared watches this device had joined: say so once.

@@ -1,8 +1,8 @@
 package org.ear.watches.session.persistence
 
+import org.ear.watches.diagnostics.Diag
 import android.content.Context
 import android.util.AtomicFile
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -58,7 +58,7 @@ class FileSessionStore(private val file: File) : SessionStore {
     override suspend fun load(): SessionSnapshot? = withContext(Dispatchers.IO) {
         if (!file.exists()) return@withContext null
         runCatching { json.decodeFromString(SessionSnapshot.serializer(), atomicFile.readFully().decodeToString()) }
-            .onFailure { Log.w(TAG, "Discarding unreadable shared session", it) }
+            .onFailure { Diag.w(TAG, "Discarding unreadable shared session", it) }
             .getOrNull()
             ?.takeIf { it.version == SessionSnapshot.CURRENT_VERSION }
     }
@@ -75,7 +75,7 @@ class FileSessionStore(private val file: File) : SessionStore {
                 throw e
             }
         } catch (e: IOException) {
-            Log.w(TAG, "Failed to save shared session", e)
+            Diag.w(TAG, "Failed to save shared session", e)
         }
     }
 

@@ -1,5 +1,6 @@
 package org.ear.watches.service
 
+import org.ear.watches.diagnostics.Diag
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,7 +13,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.LocaleList
-import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -103,6 +103,7 @@ class StopwatchService : Service() {
         enterForeground(buildNotification(model))
 
         val watchId = intent?.getStringExtra(EXTRA_WATCH_ID)
+        intent?.action?.let { action -> Diag.i(TAG) { "Notification action $action for $watchId" } }
         when (intent?.action) {
             ACTION_LAP -> watchId?.let { viewModel.lapStopwatch(it) }
             ACTION_STOP -> watchId?.let { viewModel.pauseStopwatch(it) }
@@ -123,11 +124,13 @@ class StopwatchService : Service() {
         } else {
             0
         }
+        if (!isInForeground) Diag.i(TAG) { "Foreground service started" }
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
         isInForeground = true
     }
 
     private fun stopSelfCompletely() {
+        Diag.i(TAG) { "Foreground service stopped" }
         isInForeground = false
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -218,7 +221,7 @@ class StopwatchService : Service() {
             } catch (e: IllegalStateException) {
                 // E.g. ForegroundServiceStartNotAllowedException when started from the background
                 // (Android 12+). Persistence still covers process death in that case.
-                Log.w(TAG, "Could not start foreground service", e)
+                Diag.w(TAG, "Could not start foreground service", e)
             }
         }
 
