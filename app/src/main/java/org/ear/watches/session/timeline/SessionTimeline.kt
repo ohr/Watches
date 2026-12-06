@@ -7,6 +7,7 @@ import org.ear.watches.session.timeline.SessionEvent.Type.RESET
 import org.ear.watches.session.timeline.SessionEvent.Type.RESET_FULL
 import org.ear.watches.session.timeline.SessionEvent.Type.START
 import org.ear.watches.session.timeline.SessionEvent.Type.STOP
+import java.security.SecureRandom
 
 /**
  * The shared state of a session on one device: the athlete list (roster) defined by the master,
@@ -21,8 +22,13 @@ import org.ear.watches.session.timeline.SessionEvent.Type.STOP
  * Not thread-safe; [org.ear.watches.session.SharedSessionController] serialises access.
  *
  * @param selfDeviceId This device; its own events are converted with its own clock model.
+ * @param seqBase First sequence number of events recorded here. Random by default, so a device
+ *   that leaves and rejoins (or restarts) never reuses an event ID the host already has.
  */
-class SessionTimeline(private val selfDeviceId: String) {
+class SessionTimeline(
+    private val selfDeviceId: String,
+    seqBase: Long = randomSeqBase()
+) {
 
     /**
      * The master's watches when the session started (plus later edits by the master), with run
@@ -35,18 +41,43 @@ class SessionTimeline(private val selfDeviceId: String) {
         private set
 
     private val events = LinkedHashMap<SessionEvent.Id, SessionEvent>()
-    private var nextSeq = 0L
+    private var nextSeq = seqBase
+
+    /**
+     * Events recorded by this timeline. Only these are converted with this device's clock model
+     * and resent. Events of the same device from an earlier join come back from the host and are
+     * treated like any other device's (their local times may belong to another boot).
+     */
+    private val recordedHere = HashSet<SessionEvent.Id>()
 
     val allEvents: List<SessionEvent> get() = events.values.toList()
 
-    val ownEvents: List<SessionEvent> get() = events.values.filter { it.deviceId == selfDeviceId }
+    val ownEvents: List<SessionEvent> get() = events.values.filter { it.id in recordedHere }
 
     /** Client: replaces the roster if [version] is newer (the master's versions start at 1). @return true if it changed. */
     fun applyRoster(version: Long, watches: List<StopwatchItem>): Boolean {
         if (version <= rosterVersion) return false
         roster = watches
         rosterVersion = version
+        pendingRosterParts.keys.removeAll { it <= version }
         return true
+    }
+
+    /** Parts received so far, per roster version (see [applyRosterPart]). */
+    private val pendingRosterParts = HashMap<Long, Array<List<StopwatchItem>?>>()
+
+    /**
+     * Client: collects one part of a split roster; applies the version once all [parts] are there.
+     * Parts may arrive in any order. @return true if the roster changed.
+     */
+    fun applyRosterPart(version: Long, part: Int, parts: Int, watches: List<StopwatchItem>): Boolean {
+        if (parts <= 1) return applyRoster(version, watches)
+        if (version <= rosterVersion || part !in 0 until parts) return false
+        val received = pendingRosterParts.getOrPut(version) { arrayOfNulls(parts) }
+        if (received.size != parts) return false
+        received[part] = watches
+        if (received.any { it == null }) return false
+        return applyRoster(version, received.flatMap { it.orEmpty() })
     }
 
     /** Master only: edits the roster and bumps its version. */
@@ -79,6 +110,7 @@ class SessionTimeline(private val selfDeviceId: String) {
             sessionName = sessionName
         )
         events[event.id] = event
+        recordedHere += event.id
         return event
     }
 
@@ -87,7 +119,7 @@ class SessionTimeline(private val selfDeviceId: String) {
         val changed = ArrayList<SessionEvent>()
         for (event in incoming) {
             // Own events are only ever changed here; an echo from the master is never newer.
-            if (event.deviceId == selfDeviceId) continue
+            if (event.id in recordedHere) continue
             val existing = events[event.id]
             if (existing == null || event.rev > existing.rev) {
                 events[event.id] = event
@@ -125,16 +157,24 @@ class SessionTimeline(private val selfDeviceId: String) {
      *   constant offset for everything keeps all durations exactly as on the master's clock.
      * @param ownHostTime master time of one of this device's events, from its own clock model
      *   (identity on the master). Used for own events so they follow the latest sync.
-     * @return the watches in roster order, or the roster without timing if [hostToLocalOffset]
-     *   is unknown (client before its first sync: master times cannot be placed yet).
+     * @return the watches in roster order. If [hostToLocalOffset] is unknown (client before its
+     *   first sync), master times cannot be placed yet: the roster is shown without its timing,
+     *   with only this device's own actions applied on its local clock, so they are visible.
      */
     fun project(hostToLocalOffset: Long?, ownHostTime: (SessionEvent) -> Long?): List<StopwatchItem> {
         if (hostToLocalOffset == null) {
-            return roster.map { it.copy(isRunning = false, runs = emptyList()) }
+            val ownByWatch = ownEvents.groupBy { it.watchId }
+            return roster.map { baseline ->
+                ownByWatch[baseline.id].orEmpty()
+                    .sortedWith(compareBy({ it.localTimeNanos }, { it.seq }))
+                    .fold(baseline.copy(isRunning = false, runs = emptyList())) { watch, event ->
+                        watch.apply(event, event.localTimeNanos)
+                    }
+            }
         }
         val byWatch = events.values
             .mapNotNull { event ->
-                val hostTime = if (event.deviceId == selfDeviceId) ownHostTime(event) ?: event.hostTimeNanos
+                val hostTime = if (event.id in recordedHere) ownHostTime(event) ?: event.hostTimeNanos
                 else event.hostTimeNanos
                 hostTime?.let { event to it }
             }
@@ -160,5 +200,10 @@ class SessionTimeline(private val selfDeviceId: String) {
     companion object {
         /** Own events are re-sent only if their master time moved at least this much. */
         const val MIN_RESEND_CHANGE_NANOS = 100_000L
+
+        private val random = SecureRandom()
+
+        /** Random start in [0, 2^62): unique per join, and far from overflowing when counting up. */
+        fun randomSeqBase(): Long = random.nextLong() ushr 2
     }
 }

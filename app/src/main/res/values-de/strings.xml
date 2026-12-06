@@ -128,6 +128,7 @@
     <string name="btn_append">Anhängen</string>
     <string name="import_empty_toast">Sicherungsdatei enthält keine Stoppuhren</string>
     <string name="import_error_invalid_file">Ungültige oder beschädigte .watches.json Datei</string>
+    <string name="import_blocked_in_session">Import ist während einer gemeinsamen Session nicht möglich</string>
 
     <!-- Stopwatch Detail Modal -->
     <string name="label_start_time">Startzeit</string>

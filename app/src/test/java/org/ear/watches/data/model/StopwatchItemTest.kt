@@ -123,9 +123,9 @@ class StopwatchItemTest {
 
     @Test
     fun lap_runningWatch_recordsLapsWithCorrectDeltaAndTotalTime() {
-        val started = initialWatch.start(nowNanos = 0L, nowMillis = 0L)
-        val lap1 = started.lap(nowNanos = 4_000_000_000L)
-        val lap2 = lap1.lap(nowNanos = 10_000_000_000L)
+        val started = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 0L)
+        val lap1 = started.lap(nowNanos = 5_000_000_000L)
+        val lap2 = lap1.lap(nowNanos = 11_000_000_000L)
 
         val laps = lap2.currentRunLaps
         assertEquals(2, laps.size)
@@ -164,13 +164,27 @@ class StopwatchItemTest {
 
     @Test
     fun reset_stoppedWatchWithCompletedRun_resetsDisplayTimeAndPreparesNewSession() {
-        val started = initialWatch.start(nowNanos = 0L, nowMillis = 0L)
-        val paused = started.pause(nowNanos = 3_000_000_000L)
-        val resetWatch = paused.reset(nowNanos = 3_000_000_000L)
+        val started = initialWatch.start(nowNanos = 1_000_000_000L, nowMillis = 0L)
+        val paused = started.pause(nowNanos = 4_000_000_000L)
+        val resetWatch = paused.reset(nowNanos = 4_000_000_000L)
 
         assertFalse(resetWatch.isRunning)
-        assertEquals(0L, resetWatch.getElapsedMillis(nowNanos = 3_000_000_000L))
-        assertEquals(3000L, resetWatch.getTotalCumulativeMillis(nowNanos = 3_000_000_000L))
+        assertEquals(0L, resetWatch.getElapsedMillis(nowNanos = 4_000_000_000L))
+        assertEquals(3000L, resetWatch.getTotalCumulativeMillis(nowNanos = 4_000_000_000L))
+    }
+
+    @Test
+    fun timestampsOfExactlyZero_areStoredAsOneNanosecond_soRunsStayStartedAndFinished() {
+        // 0 means "not set"; on another device's clock (shared sessions) a real time can be 0.
+        val started = initialWatch.start(nowNanos = 0L, nowMillis = 0L)
+        assertTrue(started.activeRun!!.isStarted)
+        assertTrue(started.activeRun!!.isRunning)
+
+        val reset = initialWatch.start(nowNanos = -5_000_000_000L, nowMillis = 0L).reset(nowNanos = 0L)
+        assertTrue(reset.runs.first().isFinished)
+
+        val prepared = reset.start(nowNanos = 0L, nowMillis = 0L)
+        assertTrue(prepared.activeRun!!.isRunning)
     }
 
     @Test

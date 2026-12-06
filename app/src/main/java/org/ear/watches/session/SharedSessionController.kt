@@ -133,7 +133,7 @@ class SharedSessionController(
 
     private val lifecycle = Mutex()
     private var transport: SessionTransport? = null
-    private var job: Job? = null
+    @Volatile private var job: Job? = null
     private var hosted: HostedSession? = null
     private val syncTrigger = Channel<Unit>(Channel.CONFLATED)
 
@@ -169,7 +169,7 @@ class SharedSessionController(
                 sessionId, self, clock, this,
                 snapshot = {
                     synchronized(timelineLock) {
-                        listOf<SessionMessage>(SessionMessage.Roster(timeline.rosterVersion, timeline.roster)) +
+                        SessionMessage.rosterMessages(timeline.rosterVersion, timeline.roster) +
                             timeline.allEvents.chunked(SessionMessage.EVENTS_PER_MESSAGE).map { SessionMessage.Events(it) }
                     }
                 },
@@ -227,7 +227,9 @@ class SharedSessionController(
     /** Runs a sync burst [delayMillis] from now, e.g. shortly after a lap was taken. */
     fun syncSoon(delayMillis: Long = 1_500) {
         if (_state.value !is State.Client) return
-        scope.launch {
+        // A child of the session job: cancelled with the session, never fires in the next one.
+        val sessionJob = job ?: return
+        scope.launch(sessionJob) {
             delay(delayMillis)
             syncTrigger.trySend(Unit)
         }
@@ -263,7 +265,19 @@ class SharedSessionController(
         var endpoint = initialEndpoint
         while (currentCoroutineContext().isActive) {
             setConnection(Connection.Searching)
-            val target = endpoint ?: transport.discover(sessionId, config.discoveryTimeoutMillis)
+            val target = try {
+                endpoint ?: transport.discover(sessionId, config.discoveryTimeoutMillis)
+            } catch (e: IOException) {
+                // E.g. NSD refused to start discovery: retry like "not found".
+                setConnection(Connection.Disconnected(e.message ?: e.toString()))
+                delay(config.reconnectDelayMillis)
+                continue
+            } catch (e: SecurityException) {
+                // Local-network permission missing or revoked.
+                setConnection(Connection.Disconnected(e.message ?: e.toString()))
+                delay(config.reconnectDelayMillis)
+                continue
+            }
             if (target == null) {
                 setConnection(Connection.Disconnected("Session not found"))
                 delay(config.reconnectDelayMillis)
@@ -325,13 +339,16 @@ class SharedSessionController(
     private suspend fun runBurst(client: SyncClient) {
         _state.update { (it as? State.Client)?.copy(syncing = true) ?: it }
         try {
-            val sample = client.burst()
+            val (sample, answers) = client.burst()
             _state.update { current ->
                 (current as? State.Client)?.let {
                     if (sample != null) it.copy(samples = it.samples + sample) else it.copy(failedSyncs = it.failedSyncs + 1)
                 } ?: current
             }
             if (sample != null) onSamplesChanged()
+            // Not a single answer: the connection is dead although it looks open. Ending it here
+            // leads to looking up the host again (it may have a new address).
+            if (answers == 0) throw IOException("No answer from host")
         } finally {
             _state.update { (it as? State.Client)?.copy(syncing = false) ?: it }
         }
@@ -374,20 +391,20 @@ class SharedSessionController(
     }
 
     override fun editRoster(transform: (List<StopwatchItem>) -> List<StopwatchItem>) {
-        val message = synchronized(timelineLock) {
+        val messages = synchronized(timelineLock) {
             val timeline = timeline?.takeIf { hosting } ?: return
             timeline.editRoster(transform)
-            SessionMessage.Roster(timeline.rosterVersion, timeline.roster)
+            SessionMessage.rosterMessages(timeline.rosterVersion, timeline.roster)
         }
         refreshProjection()
-        activeHost?.broadcast(message)
+        messages.forEach { activeHost?.broadcast(it) }
     }
 
     private fun onHostMessage(message: SessionMessage) {
         val changed = synchronized(timelineLock) {
             val timeline = timeline ?: return
             when (message) {
-                is SessionMessage.Roster -> timeline.applyRoster(message.version, message.watches)
+                is SessionMessage.Roster -> timeline.applyRosterPart(message.version, message.part, message.parts, message.watches)
                 is SessionMessage.Events -> timeline.merge(message.events).isNotEmpty()
                 else -> false
             }

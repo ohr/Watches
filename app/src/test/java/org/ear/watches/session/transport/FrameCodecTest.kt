@@ -44,8 +44,9 @@ class FrameCodecTest {
     }
 
     @Test
-    fun oversizedPayload_isRejectedOnWrite() {
-        assertThrows<IllegalArgumentException> {
+    fun oversizedPayload_isRejectedOnWrite_asIOException() {
+        // IOException, so senders treat it like a broken link instead of crashing.
+        assertThrows<IOException> {
             FrameCodec.write(DataOutputStream(ByteArrayOutputStream()), ByteArray(FrameCodec.MAX_FRAME_BYTES + 1))
         }
     }

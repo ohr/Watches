@@ -360,6 +360,7 @@ class StopwatchViewModel(
 
     fun updateStopwatch(id: String, newName: String, newColorHex: Long) {
         val trimmedName = newName.trim()
+        if (activeSession?.isHost == false) return // Clients may not rename.
         if (!editInSession { roster -> roster.map { if (it.id == id) it.copy(name = trimmedName, pastelColorHex = newColorHex) else it } }) {
             updateWatch(id) {
                 it.copy(name = trimmedName, pastelColorHex = newColorHex)
@@ -846,6 +847,11 @@ class StopwatchViewModel(
             // Decide between "replace silently" and "ask" only after persisted watches are back.
             // (Not the restore coroutine itself: it keeps running to persist later changes.)
             _isRestored.first { it }
+            if (isInSession) {
+                // The session defines the watches; importing would silently do nothing.
+                withContext(dispatcher) { onError(context.getString(R.string.import_blocked_in_session)) }
+                return@launch
+            }
             val result = StopwatchBackupHelper.parseBackupFromUri(context, uri)
             result.onSuccess { payload ->
                 withContext(dispatcher) {

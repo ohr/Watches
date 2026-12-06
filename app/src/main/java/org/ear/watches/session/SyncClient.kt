@@ -84,14 +84,18 @@ class SyncClient(
     }
 
     /**
-     * Runs one burst of [count] sequential pings and returns the resulting sample, or null if too
-     * few answers came back. @throws IOException if the link breaks.
+     * Result of one burst: the sample (null if too few answers came back) and how many pings were
+     * answered at all. No answer at all means the host is gone even if the link still looks open
+     * (half-open TCP connection after the host changed networks or went out of range).
      */
+    data class BurstResult(val sample: SyncSample?, val answers: Int)
+
+    /** Runs one burst of [count] sequential pings. @throws IOException if the link breaks. */
     suspend fun burst(
         count: Int = BURST_SIZE,
         spacingMillis: Long = BURST_SPACING_MILLIS,
         timeoutMillis: Long = PING_TIMEOUT_MILLIS
-    ): SyncSample? {
+    ): BurstResult {
         val exchanges = ArrayList<SyncExchange>(count)
         repeat(count) { index ->
             if (!link.isOpen) throw IOException("Link closed")
@@ -105,7 +109,7 @@ class SyncClient(
             if (exchange != null) exchanges += exchange
             if (index < count - 1) delay(spacingMillis)
         }
-        return SyncBurst.evaluate(exchanges)
+        return BurstResult(SyncBurst.evaluate(exchanges), exchanges.size)
     }
 
     /** Sends a session message to the host. @throws IOException if the link is closed or broken. */

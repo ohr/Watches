@@ -243,6 +243,41 @@ class SharedSessionControllerTest {
     }
 
     @Test
+    fun discoveryError_doesNotCrash_clientKeepsRetrying() = runTest {
+        val s = setup()
+        val sessionId = s.host.hostSessionId()
+        s.network.discoveryError = java.io.IOException("NSD discovery failed: 4")
+
+        s.client.join(sessionId)
+        val failing = s.client.awaitClient { it.connection is Connection.Disconnected }
+        assertEquals("NSD discovery failed: 4", (failing.connection as Connection.Disconnected).reason)
+
+        s.network.discoveryError = SecurityException("Missing local network permission")
+        advanceTimeBy(10_000)
+        assertTrue((s.client.state.value as State.Client).connection is Connection.Disconnected)
+
+        s.network.discoveryError = null
+        s.client.awaitClient { it.connection is Connection.Connected && it.samples.isNotEmpty() }
+    }
+
+    @Test
+    fun halfOpenConnection_isDetected_andTheClientReconnects() = runTest {
+        val s = setup()
+        s.client.join(s.host.hostSessionId())
+        s.client.awaitClient { it.samples.size == 1 }
+
+        // Host changes networks: the link looks open, but nothing gets through anymore.
+        s.network.blackhole = true
+        s.client.syncNow()
+        val dead = s.client.awaitClient { it.connection is Connection.Disconnected }
+        assertEquals("No answer from host", (dead.connection as Connection.Disconnected).reason)
+
+        s.network.blackhole = false
+        s.network.breakAllLinks() // the old half-open links are gone by now
+        s.client.awaitClient { it.connection is Connection.Connected && it.connections == 2 }
+    }
+
+    @Test
     fun sessionIds_useUnambiguousCharacters() {
         repeat(200) {
             val id = SharedSessionController.newSessionId()

@@ -147,6 +147,45 @@ class SessionTimelineTest {
     }
 
     @Test
+    fun clientWithoutSync_showsItsOwnActionsOnItsLocalClock() {
+        val client = SessionTimeline("client").apply { applyRoster(1, listOf(anna, ben)) }
+        client.recordOwn(Type.START, "anna", 10 * S, null, false, 0, "200 m")
+        client.recordOwn(Type.LAP, "anna", 14 * S, null, false, 0, "200 m")
+        // Another device's event cannot be placed without a sync yet.
+        client.merge(listOf(remote("host", 0, Type.START, "ben", 5 * S, "Start")))
+
+        val shown = client.project(hostToLocalOffset = null) { null }
+
+        val annaShown = shown.first { it.id == "anna" }
+        assertTrue(annaShown.isRunning)
+        assertEquals(4 * S, annaShown.currentRunLaps.single().totalTimeNanos)
+        assertFalse(shown.first { it.id == "ben" }.isRunning)
+    }
+
+    @Test
+    fun eventIds_areUniquePerTimeline_soRejoiningDoesNotReuseThem() {
+        val first = SessionTimeline("client").recordOwn(Type.LAP, "anna", 1, null, false, 0, "x")
+        val second = SessionTimeline("client").recordOwn(Type.LAP, "anna", 1, null, false, 0, "x")
+        assertTrue(first.id != second.id)
+
+        // Events of this device from an earlier join come back from the host and are kept.
+        val rejoined = SessionTimeline("client")
+        assertEquals(1, rejoined.merge(listOf(first.copy(hostTimeNanos = 7 * S, final = true))).size)
+        assertTrue(rejoined.ownEvents.isEmpty()) // not converted or resent by this join
+    }
+
+    @Test
+    fun splitRoster_isAppliedOnceAllPartsArrived_inAnyOrder() {
+        val client = SessionTimeline("client")
+        assertFalse(client.applyRosterPart(3, part = 1, parts = 2, watches = listOf(ben)))
+        assertTrue(client.roster.isEmpty())
+        assertTrue(client.applyRosterPart(3, part = 0, parts = 2, watches = listOf(anna)))
+        assertEquals(listOf("anna", "ben"), client.roster.map { it.id })
+        // A late part of an older version changes nothing.
+        assertFalse(client.applyRosterPart(2, part = 0, parts = 2, watches = emptyList()))
+    }
+
+    @Test
     fun roster_olderVersionsAreIgnored_andEventsOfRemovedWatchesAreNotShown() {
         val client = SessionTimeline("client")
         assertTrue(client.applyRoster(2, listOf(anna, ben)))

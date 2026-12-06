@@ -56,7 +56,10 @@ class NsdSessionDiscovery(context: Context) {
         }
         nsdManager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
         try {
-            registered.await().getOrThrow()
+            // Some NSD implementations never call back; do not hang (the caller holds a lock).
+            val result = withTimeoutOrNull(REGISTRATION_TIMEOUT_MILLIS) { registered.await() }
+                ?: throw IOException("NSD registration timed out")
+            result.getOrThrow()
         } catch (e: Throwable) {
             runCatching { nsdManager.unregisterService(listener) }
             throw e
@@ -151,6 +154,7 @@ class NsdSessionDiscovery(context: Context) {
 
     companion object {
         const val SERVICE_TYPE = "_coachwatch._tcp"
+        const val REGISTRATION_TIMEOUT_MILLIS = 10_000L
 
         /** DNS-SD instance names are limited to 63 bytes; session IDs are short and ASCII. */
         fun serviceNameFor(sessionId: String): String = "cw-$sessionId".take(63)

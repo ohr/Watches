@@ -160,7 +160,7 @@ data class StopwatchItem(
             listOf(
                 Run(
                     runIndex = 1,
-                    startTimeNanos = nowNanos,
+                    startTimeNanos = nowNanos.nonZero(),
                     startTimeMillis = nowMillis,
                     name = sessionName,
                     startedBy = station
@@ -171,7 +171,7 @@ data class StopwatchItem(
             if (lastRun.isFinished) {
                 val resumedRun = lastRun.copy(
                     // Must not be 0: a start time of 0 marks an unstarted run.
-                    startTimeNanos = (nowNanos - lastRun.accumulatedNanos).let { if (it == 0L) 1L else it },
+                    startTimeNanos = (nowNanos - lastRun.accumulatedNanos).nonZero(),
                     endTimeNanos = 0L,
                     name = sessionName ?: lastRun.name,
                     stoppedBy = null
@@ -179,7 +179,7 @@ data class StopwatchItem(
                 runs.dropLast(1) + resumedRun
             } else {
                 val updatedLastRun = lastRun.copy(
-                    startTimeNanos = nowNanos,
+                    startTimeNanos = nowNanos.nonZero(),
                     startTimeMillis = if (lastRun.startTimeMillis == 0L)
                         nowMillis else lastRun.startTimeMillis,
                     name = sessionName ?: lastRun.name,
@@ -242,7 +242,7 @@ data class StopwatchItem(
             val runDuration = (nowNanos - activeRun.startTimeNanos).coerceAtLeast(0L)
             val completedRun = activeRun.copy(
                 // Must not be 0: an end time of 0 marks a run that is not finished.
-                endTimeNanos = if (nowNanos == 0L) 1L else nowNanos,
+                endTimeNanos = nowNanos.nonZero(),
                 accumulatedNanos = runDuration,
                 stoppedBy = station
             )
@@ -303,7 +303,7 @@ data class StopwatchItem(
             if (lastRun.isRunning) {
                 val duration = (nowNanos - lastRun.startTimeNanos).coerceAtLeast(0L)
                 runs.dropLast(1) + lastRun.copy(
-                    endTimeNanos = nowNanos,
+                    endTimeNanos = nowNanos.nonZero(),
                     accumulatedNanos = duration
                 )
             } else {
@@ -352,6 +352,12 @@ data class StopwatchItem(
     }
 
     companion object {
+        /**
+         * Run times of exactly 0 mean "not set" (see [Run.isStarted]); a real timestamp that happens
+         * to be 0 (possible on another device's clock in shared sessions) is stored as 1 ns.
+         */
+        private fun Long.nonZero(): Long = if (this == 0L) 1L else this
+
         val DEFAULT_PASTEL_COLORS = listOf(
             0xFFEF9A9AL, // Pastel Red
             0xFF90CAF9L, // Pastel Blue

@@ -160,6 +160,44 @@ class SharedSessionTimingTest {
     }
 
     @Test
+    fun leavingAndRejoining_newLapsStillReachTheHost_andEarlierOnesComeBack() = runTest {
+        val s = connected()
+        val sessionId = (s.host.state.value as State.Hosting).sessionId
+        s.host.record(Type.START, listOf("anna"), hostClock()(), 0)
+        s.client.awaitWatch("anna") { it.isRunning }
+        advanceTimeBy(10_000)
+        s.client.record(Type.LAP, listOf("anna"), clientClock()(), 0)
+        s.host.awaitWatch("anna") { it.currentRunLaps.size == 1 }
+
+        s.client.leave()
+        s.client.join(sessionId)
+        // The lap from the first join comes back from the host.
+        s.client.awaitWatch("anna") { it.currentRunLaps.size == 1 }
+        advanceTimeBy(10_000)
+        s.client.record(Type.LAP, listOf("anna"), clientClock()(), 0)
+
+        // Event IDs of the second join must not collide with the first: the host gets lap 2.
+        val laps = s.host.awaitWatch("anna") { it.currentRunLaps.size == 2 }.currentRunLaps
+        assertEquals(listOf("200 m", "200 m"), laps.map { it.sourceStation })
+        s.client.awaitWatch("anna") { it.currentRunLaps.size == 2 }
+    }
+
+    @Test
+    fun largeHistory_isSentInSeveralRosterParts() = runTest {
+        // About 2 MB of history: far more than one frame (1 MiB) may carry.
+        val heavy = (1..40).map { n ->
+            var watch = StopwatchItem(id = "w$n", name = "Athlete $n", pastelColorHex = 1).start(1 * S, 0)
+            repeat(300) { lap -> watch = watch.lap((2 + lap) * S) }
+            watch.pause(400 * S)
+        }
+        val s = connected(roster = heavy)
+
+        val onClient = s.client.watches.value!!
+        assertEquals(40, onClient.size)
+        assertEquals(300, onClient.last().allLaps.size)
+    }
+
+    @Test
     fun joining_replacesWatches_andLeavingEndsTheSessionView() = runTest {
         val s = connected()
         assertEquals(2, s.client.watches.value!!.size)

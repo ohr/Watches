@@ -94,6 +94,27 @@ class TcpLinksTest {
     }
 
     @Test
+    fun aClientThatFailsDuringSetup_doesNotStopAcceptingOthers() = runBlocking {
+        var first = true
+        val server = TcpSessionServer(scope, bindAddress = loopback, linkFactory = { socket, s, io, clock ->
+            if (first) {
+                first = false
+                throw java.net.SocketException("Connection reset")
+            }
+            TcpPeerLink(socket, s, io, clock)
+        })
+        server.use {
+            connect(server).close() // its link setup fails on the host
+            val client = connect(server)
+            val host = server.peers.first()
+            client.send("hello".toByteArray())
+            assertEquals("hello", String(host.incoming.first().payload))
+            client.close()
+            host.close()
+        }
+    }
+
+    @Test
     fun connectToClosedPort_throws() {
         val port = server().let { it.close(); it.port }
         assertThrows<IOException> { runBlocking { TcpPeerLink.connect(loopback.hostAddress!!, port, scope) } }

@@ -13,8 +13,9 @@ object FrameCodec {
     /** Upper bound for one message; protects against garbage or hostile length prefixes. */
     const val MAX_FRAME_BYTES = 1 shl 20
 
+    /** @throws IOException also for a payload over [MAX_FRAME_BYTES], so callers handle it like a broken link. */
     fun write(output: DataOutputStream, payload: ByteArray) {
-        require(payload.size <= MAX_FRAME_BYTES) { "Frame too large: ${payload.size} bytes" }
+        if (payload.size > MAX_FRAME_BYTES) throw IOException("Frame too large: ${payload.size} bytes")
         output.writeInt(payload.size)
         output.write(payload)
         output.flush()

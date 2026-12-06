@@ -53,10 +53,17 @@ sealed interface SessionMessage {
     /**
      * Host → client: the athlete list with the run history from the session start, times on the
      * host's clock. Sent after Welcome and after every change; a client keeps the highest version.
+     * A long history is split into [parts] messages (see [rosterMessages]); the client applies
+     * the version once all parts have arrived.
      */
     @Serializable
     @SerialName("roster")
-    data class Roster(val version: Long, val watches: List<StopwatchItem>) : SessionMessage
+    data class Roster(
+        val version: Long,
+        val watches: List<StopwatchItem>,
+        val part: Int = 0,
+        val parts: Int = 1
+    ) : SessionMessage
 
     /**
      * Timing events, both directions: a client sends its own events (again, with a higher
@@ -72,6 +79,34 @@ sealed interface SessionMessage {
 
         /** Events per message, keeping frames far below the transport limit. */
         const val EVENTS_PER_MESSAGE = 200
+
+        /** Target size of one roster part, well below the 1 MiB frame limit. */
+        const val ROSTER_PART_BYTES = 256 * 1024
+
+        /**
+         * Splits the roster into messages of at most about [maxBytes] each, never splitting a
+         * watch. A single watch whose history alone is too large is sent with its last run only
+         * (the current state; older runs stay on the host).
+         */
+        fun rosterMessages(version: Long, watches: List<StopwatchItem>, maxBytes: Int = ROSTER_PART_BYTES): List<Roster> {
+            val groups = mutableListOf<MutableList<StopwatchItem>>(mutableListOf())
+            var groupBytes = 0
+            for (original in watches) {
+                var watch = original
+                var size = json.encodeToString(StopwatchItem.serializer(), watch).length
+                if (size > maxBytes && watch.runs.size > 1) {
+                    watch = watch.copy(runs = listOf(watch.runs.last()))
+                    size = json.encodeToString(StopwatchItem.serializer(), watch).length
+                }
+                if (groupBytes + size > maxBytes && groups.last().isNotEmpty()) {
+                    groups += mutableListOf<StopwatchItem>()
+                    groupBytes = 0
+                }
+                groups.last() += watch
+                groupBytes += size
+            }
+            return groups.mapIndexed { index, group -> Roster(version, group, index, groups.size) }
+        }
 
         private val json = Json {
             ignoreUnknownKeys = true

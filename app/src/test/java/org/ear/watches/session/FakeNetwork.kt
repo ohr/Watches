@@ -28,6 +28,15 @@ class FakeNetwork(
     /** False = devices out of range: discovery finds nothing and connecting fails. */
     var reachable = true
 
+    /** Thrown by discovery while set (e.g. NSD failing to start, permission revoked). */
+    var discoveryError: Exception? = null
+
+    /**
+     * True = messages silently vanish while links stay open: a half-open TCP connection after
+     * the host changed networks. Neither side notices a close.
+     */
+    var blackhole = false
+
     private class Host(val sessionId: String, val peers: Channel<PeerLink>, val clock: () -> Long)
 
     private val hosts = mutableMapOf<Int, Host>()
@@ -58,6 +67,7 @@ class FakeNetwork(
         }
 
         override suspend fun discover(sessionId: String, timeoutMillis: Long): HostEndpoint? {
+            discoveryError?.let { throw it }
             if (!reachable) {
                 delay(timeoutMillis)
                 return null
@@ -92,7 +102,7 @@ class FakeNetwork(
         private val pump: Job = scope.launch {
             for ((payload, deliverAt) in outbox) {
                 delay((deliverAt - nowMillis()).coerceAtLeast(0))
-                if (peer.open) peer.inbox.trySend(IncomingMessage(payload, peer.clock()))
+                if (peer.open && !blackhole) peer.inbox.trySend(IncomingMessage(payload, peer.clock()))
             }
             // Like TCP: the other side sees the close after all data sent before it.
             peer.close()

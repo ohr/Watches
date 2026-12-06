@@ -127,7 +127,10 @@ class StopwatchViewModelSessionTest {
         val clientVm = viewModel().apply { attachSession(client); client.begin() }
         clientVm.addStopwatch("Runner", name = "Dan")
         clientVm.deleteAllStopwatches()
+        clientVm.updateStopwatch("anna", "Eve", 5)
         assertEquals(listOf("Anna"), clientVm.uiState.value.stopwatches.map { it.name })
+        // A rename that was not applied is not remembered as a proposed name either.
+        assertTrue("Eve" !in clientVm.uiState.value.settings.proposedAthleteNames)
     }
 
     @Test

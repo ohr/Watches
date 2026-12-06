@@ -121,13 +121,16 @@ class TcpPeerLink(
 /**
  * Accepts TCP clients and wraps each one in a [TcpPeerLink].
  * Binds to all interfaces on a free port unless [bindAddress]/[port] are given.
+ *
+ * @param linkFactory Wraps an accepted socket (replaceable in tests).
  */
 class TcpSessionServer(
     parentScope: CoroutineScope,
     bindAddress: InetAddress? = null,
     port: Int = 0,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val clock: () -> Long = System::nanoTime
+    private val clock: () -> Long = System::nanoTime,
+    private val linkFactory: (Socket, CoroutineScope, CoroutineDispatcher, () -> Long) -> PeerLink = ::TcpPeerLink
 ) : AutoCloseable {
 
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
@@ -135,7 +138,7 @@ class TcpSessionServer(
         reuseAddress = true
         bind(InetSocketAddress(bindAddress, port))
     }
-    private val accepted = Channel<TcpPeerLink>(Channel.UNLIMITED)
+    private val accepted = Channel<PeerLink>(Channel.UNLIMITED)
 
     val port: Int get() = serverSocket.localPort
 
@@ -146,7 +149,15 @@ class TcpSessionServer(
             try {
                 while (true) {
                     val socket = serverSocket.accept()
-                    accepted.send(TcpPeerLink(socket, scope, ioDispatcher, clock))
+                    // A client that drops right away can make setting up its link fail; that must
+                    // only cost this one connection, not end accepting for everyone else.
+                    val link = try {
+                        linkFactory(socket, scope, ioDispatcher, clock)
+                    } catch (_: IOException) {
+                        runCatching { socket.close() }
+                        continue
+                    }
+                    accepted.send(link)
                 }
             } catch (_: IOException) {
                 // Server socket closed.
