@@ -64,7 +64,10 @@ fun StopwatchTile(
     runningDisplayPrecision: AppPrecision = timePrecision,
     onFullReset: (String) -> Unit = onReset,
     onNameSession: ((String) -> Unit)? = {},
-    autoSortOption: AppAutoSortOption = AppAutoSortOption.NONE
+    autoSortOption: AppAutoSortOption = AppAutoSortOption.NONE,
+    /** Shown as the title row only (with the current time); see [onToggleMinimized]. */
+    minimized: Boolean = false,
+    onToggleMinimized: ((String) -> Unit)? = null
 ) {
     var showCurrentLapTime by rememberSaveable { mutableStateOf(false) }
 
@@ -128,10 +131,13 @@ fun StopwatchTile(
                     )
                 }
             }
-            .pointerInput(watch.id) {
-                detectTapGestures(
-                    onTap = { onSelectFocus(watch.id) }
-                )
+            .pointerInput(watch.id, minimized) {
+                // A minimized watch cannot have the focus.
+                if (!minimized) {
+                    detectTapGestures(
+                        onTap = { onSelectFocus(watch.id) }
+                    )
+                }
             },
         shape = StopwatchTileDefaults.CardShape,
         colors = CardDefaults.cardColors(
@@ -153,8 +159,13 @@ fun StopwatchTile(
                 autoSortOption = autoSortOption,
                 onEdit = onEdit,
                 onOpenDetails = onOpenDetails,
-                onDelete = onDelete
+                onDelete = onDelete,
+                minimized = minimized,
+                onToggleMinimized = onToggleMinimized?.let { toggle -> { toggle(watch.id) } },
+                // Minimized: the time of the current run, running or stopped (not after a reset).
+                time = if (minimized && (watch.isRunning || watch.getElapsedNanos() > 0)) ({ formattedTime.value }) else null
             )
+            if (minimized) return@Column
 
             Spacer(modifier = Modifier.height(StopwatchTileDefaults.SectionSpacing))
 

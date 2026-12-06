@@ -114,7 +114,7 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
         // The service stops itself when this no longer holds.
         viewModel.viewModelScope.launch {
             viewModel.uiState
-                .map { state -> state.settings.showRunningNotification && state.stopwatches.any { it.isRunning } }
+                .map { state -> state.settings.showRunningNotification && state.visibleStopwatches.any { it.isRunning } }
                 .distinctUntilChanged()
                 .filter { shouldRun -> shouldRun }
                 .collect { StopwatchService.start(this@WatchesApplication) }

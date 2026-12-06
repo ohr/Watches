@@ -8,6 +8,8 @@ import androidx.compose.runtime.Stable
  * and dialog visibility flags.
  *
  * @property session Set while this device takes part in shared watches (see [SessionUiInfo]).
+ * @property minimizedWatchIds Watches shown as a title row only, at the end of the list. Local to
+ *   this device (in shared watches, too: not synchronized).
  */
 @Stable
 data class StopwatchUiState(
@@ -17,8 +19,15 @@ data class StopwatchUiState(
     val showHelpDialog: Boolean = false,
     val showAboutDialog: Boolean = false,
     val pendingImportPayload: StopwatchBackupPayload? = null,
-    val session: SessionUiInfo? = null
+    val session: SessionUiInfo? = null,
+    val minimizedWatchIds: Set<String> = emptySet()
 ) {
+    /** Watches not minimized: focus, volume keys and the notification only act on these. */
+    val visibleStopwatches: List<StopwatchItem>
+        get() = if (minimizedWatchIds.isEmpty()) stopwatches else stopwatches.filterNot { it.id in minimizedWatchIds }
+
+    fun isMinimized(id: String): Boolean = id in minimizedWatchIds
+
     /** Adding, removing, renaming and reordering watches: locally and on the host, not on clients. */
     val canEditWatches: Boolean get() = session?.isHost != false
 

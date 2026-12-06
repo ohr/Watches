@@ -600,7 +600,7 @@ class SharedSessionController(
     ) {
         if (watchIds.isEmpty()) return
         val model = (_state.value as? State.Client)?.clockModel
-        val (recorded, isHostNow) = synchronized(timelineLock) {
+        val [recorded, isHostNow] = synchronized(timelineLock) {
             val timeline = timeline ?: return
             val station = self?.deviceName ?: ""
             // On the host its own clock is the master clock: final at once. A client converts

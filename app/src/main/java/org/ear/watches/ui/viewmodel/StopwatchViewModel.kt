@@ -177,14 +177,18 @@ class StopwatchViewModel(
             val combined = restored.stopwatches + state.stopwatches.filterNot { it.id in restoredIds }
             val focusedId = restored.focusedWatchId?.takeIf { id -> combined.any { it.id == id } }
                 ?: state.activeFocusedWatchId
-            state.copy(stopwatches = combined, activeFocusedWatchId = focusedId)
-                .applyFocusAndSort(newFocusedId = focusedId)
+            state.copy(
+                stopwatches = combined,
+                activeFocusedWatchId = focusedId,
+                minimizedWatchIds = state.minimizedWatchIds + restored.minimizedWatchIds
+            ).applyFocusAndSort(newFocusedId = focusedId)
         }
     }
 
     private fun StopwatchUiState.toPersistedState() = PersistedStopwatchState(
         focusedWatchId = activeFocusedWatchId,
-        stopwatches = stopwatches
+        stopwatches = stopwatches,
+        minimizedWatchIds = minimizedWatchIds.toList()
     )
 
     @OptIn(FlowPreview::class)
@@ -243,13 +247,26 @@ class StopwatchViewModel(
     private fun StopwatchUiState.applyFocusAndSort(
         newFocusedId: String? = activeFocusedWatchId
     ): StopwatchUiState {
-        val determinedFocusedId = newFocusedId
-            ?: StopwatchItem.calculateNextFocusedWatchId(stopwatches, activeFocusedWatchId)
+        // A minimized watch never has the focus.
+        val determinedFocusedId = newFocusedId?.takeUnless { isMinimized(it) }
+            ?: StopwatchItem.calculateNextFocusedWatchId(visibleStopwatches, activeFocusedWatchId?.takeUnless { isMinimized(it) })
 
         return copy(
-            stopwatches = StopwatchItem.sortStopwatches(stopwatches, settings.autoSortOption),
+            stopwatches = StopwatchItem.arrangeStopwatches(stopwatches, settings.autoSortOption, minimizedWatchIds),
             activeFocusedWatchId = determinedFocusedId
         )
+    }
+
+    /**
+     * Minimizes the watch (title row only, at the end of the list) or shows it again. Local to
+     * this device; in shared watches it keeps being synchronized.
+     */
+    fun toggleMinimized(id: String) {
+        _uiState.update { state ->
+            val minimized = if (state.isMinimized(id)) state.minimizedWatchIds - id else state.minimizedWatchIds + id
+            val focus = state.activeFocusedWatchId.takeUnless { it == id }
+            state.copy(minimizedWatchIds = minimized, activeFocusedWatchId = focus).applyFocusAndSort(newFocusedId = focus)
+        }
     }
 
     fun addStopwatch(defaultNamePrefix: String, name: String? = null, colorHex: Long? = null) {
@@ -343,9 +360,10 @@ class StopwatchViewModel(
         _uiState.update { state ->
             val newList = state.stopwatches.filterNot { it.id == id }
             val focusCandidate = if (state.activeFocusedWatchId == id) null else state.activeFocusedWatchId
-            val nextFocusedId = focusCandidate ?: StopwatchItem.calculateNextFocusedWatchId(newList)
+            val remaining = state.copy(stopwatches = newList, minimizedWatchIds = state.minimizedWatchIds - id)
+            val nextFocusedId = focusCandidate ?: StopwatchItem.calculateNextFocusedWatchId(remaining.visibleStopwatches)
 
-            state.copy(stopwatches = newList, activeFocusedWatchId = nextFocusedId)
+            remaining.copy(activeFocusedWatchId = nextFocusedId)
                 .applyFocusAndSort(newFocusedId = nextFocusedId)
         }
         checkTicker()
@@ -356,7 +374,8 @@ class StopwatchViewModel(
         _uiState.update { state ->
             state.copy(
                 stopwatches = emptyList(),
-                activeFocusedWatchId = null
+                activeFocusedWatchId = null,
+                minimizedWatchIds = emptySet()
             )
         }
         checkTicker()
@@ -484,8 +503,8 @@ class StopwatchViewModel(
 
     fun handleVolumeUp() {
         val state = _uiState.value
-        val stopwatches = state.stopwatches
-        if (stopwatches.none { it.isRunning }) {
+        // Minimized watches are timed by someone else: only visible ones decide lap vs. start.
+        if (state.visibleStopwatches.none { it.isRunning }) {
             startAll()
             return
         }
@@ -499,7 +518,7 @@ class StopwatchViewModel(
      * or `null` if nothing is running. See [StopwatchItem.resolveTargetWatchId].
      */
     fun targetWatchId(state: StopwatchUiState = _uiState.value): String? =
-        StopwatchItem.resolveTargetWatchId(state.stopwatches, state.activeFocusedWatchId)
+        StopwatchItem.resolveTargetWatchId(state.visibleStopwatches, state.activeFocusedWatchId)
 
     /**
      * Short press of Volume-Down: stops the target watch (see [targetWatchId]).
@@ -583,6 +602,9 @@ class StopwatchViewModel(
         val currentStopwatches = _uiState.value.stopwatches
         if (fromIndex !in currentStopwatches.indices || toIndex !in currentStopwatches.indices) return
         if (fromIndex == toIndex) return
+        // Minimized watches stay at the end and cannot be moved.
+        val visibleCount = _uiState.value.visibleStopwatches.size
+        if (fromIndex >= visibleCount || toIndex >= visibleCount) return
 
         val reorderedIds = currentStopwatches.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
             .mapIndexed { index, watch -> watch.id to index }.toMap()
@@ -818,7 +840,8 @@ class StopwatchViewModel(
             state.copy(
                 stopwatches = importedWatches,
                 activeFocusedWatchId = newFocusedId,
-                pendingImportPayload = null
+                pendingImportPayload = null,
+                minimizedWatchIds = emptySet()
             ).applyFocusAndSort(newFocusedId = newFocusedId)
         }
         checkTicker()
@@ -906,15 +929,12 @@ class StopwatchViewModel(
         crossinline transformList: (List<StopwatchItem>) -> List<StopwatchItem>
     ) {
         _uiState.update { state ->
-            val updatedWatches = transformList(state.stopwatches)
-            val activeFocusedWatchId = if (state.activeFocusedWatchId == null || !updatedWatches.any { it.id == state.activeFocusedWatchId }) {
-                StopwatchItem.calculateNextFocusedWatchId(updatedWatches)
-            } else {
-                StopwatchItem.calculateNextFocusedWatchId(updatedWatches, state.activeFocusedWatchId)
-            }
-            state.copy(
-                stopwatches = StopwatchItem.sortStopwatches(updatedWatches, state.settings.autoSortOption),
-                activeFocusedWatchId = activeFocusedWatchId
+            val updated = state.copy(stopwatches = transformList(state.stopwatches))
+            val visible = updated.visibleStopwatches
+            val currentFocus = state.activeFocusedWatchId?.takeIf { id -> visible.any { it.id == id } }
+            updated.copy(
+                stopwatches = StopwatchItem.arrangeStopwatches(updated.stopwatches, state.settings.autoSortOption, state.minimizedWatchIds),
+                activeFocusedWatchId = StopwatchItem.calculateNextFocusedWatchId(visible, currentFocus)
             )
         }
     }

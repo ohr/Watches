@@ -55,7 +55,8 @@ class SyncClient(
                         welcome.completeExceptionally(SessionRejectedException(message.reason))
                         link.close()
                     }
-                    is SessionMessage.SyncResponse -> pending.remove(message.seq)?.complete(
+                    is SessionMessage.SyncResponse ->
+                        pending.remove(message.seq)?.complete(
                         SyncExchange(message.t1, message.t2, message.t3, incoming.receivedAtNanos)
                     )
                     is SessionMessage.Ended ->
@@ -97,7 +98,9 @@ class SyncClient(
      */
     data class BurstResult(val sample: SyncSample?, val answers: Int)
 
-    /** Runs one burst of [count] sequential pings. @throws IOException if the link breaks. */
+    /** Runs one burst of [count] sequential pings.
+     * @throws IOException if the link breaks.
+     */
     suspend fun burst(
         count: Int = BURST_SIZE,
         spacing: Duration = BURST_SPACING,

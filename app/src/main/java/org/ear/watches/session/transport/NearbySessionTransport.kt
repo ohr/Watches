@@ -240,9 +240,15 @@ internal class NearbyPeerLink(
     }
 }
 
-/** Awaits a Play Services task; failures become [IOException] (handled like a broken link). */
+/**
+ * Awaits a Play Services task; failures become [IOException] (handled like a broken link).
+ * Each listener checks that the coroutine is still waiting: resuming it twice (e.g. a failure
+ * followed by a cancellation while Play Services restarts) would throw on the main thread.
+ */
 internal suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
-    addOnSuccessListener { continuation.resume(it) }
-    addOnFailureListener { continuation.resumeWithException(IOException(it.message ?: it.toString(), it)) }
-    addOnCanceledListener { continuation.cancel() }
+    addOnSuccessListener { if (continuation.isActive) continuation.resume(it) }
+    addOnFailureListener {
+        if (continuation.isActive) continuation.resumeWithException(IOException(it.message ?: it.toString(), it))
+    }
+    addOnCanceledListener { if (continuation.isActive) continuation.cancel() }
 }

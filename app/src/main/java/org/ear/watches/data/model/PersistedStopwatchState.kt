@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property savedAtMillis Wall-clock timestamp of the save.
  * @property focusedWatchId ID of the focused stopwatch, if any.
  * @property stopwatches All stopwatches including their full run history.
+ * @property minimizedWatchIds Watches shown minimized on this device.
  */
 @Serializable
 data class PersistedStopwatchState(
@@ -22,7 +23,8 @@ data class PersistedStopwatchState(
     val bootCount: Int? = null,
     val savedAtMillis: Long = 0L,
     val focusedWatchId: String? = null,
-    val stopwatches: List<StopwatchItem> = emptyList()
+    val stopwatches: List<StopwatchItem> = emptyList(),
+    val minimizedWatchIds: List<String> = emptyList()
 ) {
     /**
      * Returns the state adjusted for the current boot session.

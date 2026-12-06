@@ -56,6 +56,8 @@ import org.ear.watches.data.model.AppAutoSortOption
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.util.TimeFormatter
+import androidx.compose.material.icons.filled.UnfoldLess
+import androidx.compose.material.icons.filled.UnfoldMore
 
 internal object StopwatchTileDefaults {
     val CardShape = RoundedCornerShape(20.dp)
@@ -101,7 +103,11 @@ internal fun StopwatchTileHeader(
     onEdit: ((StopwatchItem) -> Unit)?,
     onOpenDetails: (StopwatchItem) -> Unit,
     onDelete: ((String) -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    minimized: Boolean = false,
+    onToggleMinimized: (() -> Unit)? = null,
+    /** Minimized: the current time (running or stopped), shown in the title row. */
+    time: (() -> String)? = null
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -111,26 +117,49 @@ internal fun StopwatchTileHeader(
         TileTitleGroup(
             watch = watch,
             darkContentColor = darkContentColor,
-            autoSortOption = autoSortOption,
+            // Only when the list is ordered by hand and may be changed here; minimized watches
+            // cannot be moved at all.
+            showDragHandle = autoSortOption == AppAutoSortOption.NONE && onEdit != null && !minimized,
             onEdit = onEdit,
             modifier = Modifier.weight(1f)
         )
 
+        if (time != null) {
+            LiveTimeText(
+                text = time,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    color = darkContentColor
+                ),
+                modifier = Modifier.padding(horizontal = StopwatchTileDefaults.ElementSpacing)
+            )
+        }
+
         TileHeaderActionGroup(
             watch = watch,
-            isFocused = isFocused,
+            isFocused = isFocused && !minimized,
             darkContentColor = darkContentColor,
             onOpenDetails = onOpenDetails,
-            onDelete = onDelete
+            // Minimized: only details and "show again" (space), no deleting from the title row.
+            onDelete = onDelete.takeUnless { minimized },
+            minimized = minimized,
+            onToggleMinimized = onToggleMinimized
         )
     }
+}
+
+/** A text that reads its (ticking) value itself, so only it recomposes on each tick. */
+@Composable
+private fun LiveTimeText(text: () -> String, style: TextStyle, modifier: Modifier = Modifier) {
+    Text(text = text(), style = style, maxLines = 1, modifier = modifier)
 }
 
 @Composable
 private fun TileTitleGroup(
     watch: StopwatchItem,
     darkContentColor: Color,
-    autoSortOption: AppAutoSortOption,
+    showDragHandle: Boolean,
     onEdit: ((StopwatchItem) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -140,7 +169,7 @@ private fun TileTitleGroup(
         modifier = if (onEdit != null) modifier.clickable { onEdit(watch) } else modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (autoSortOption == AppAutoSortOption.NONE && onEdit != null) {
+        if (showDragHandle) {
             Icon(
                 imageVector = Icons.Default.DragHandle,
                 contentDescription = stringResource(R.string.cd_drag_handle),
@@ -176,12 +205,30 @@ private fun TileHeaderActionGroup(
     isFocused: Boolean,
     darkContentColor: Color,
     onOpenDetails: (StopwatchItem) -> Unit,
-    onDelete: ((String) -> Unit)?
+    onDelete: ((String) -> Unit)?,
+    minimized: Boolean = false,
+    onToggleMinimized: (() -> Unit)? = null
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (isFocused) {
             FocusBadge()
             Spacer(modifier = Modifier.width(4.dp))
+        }
+
+        if (onToggleMinimized != null) {
+            IconButton(
+                onClick = onToggleMinimized,
+                colors = IconButtonDefaults.iconButtonColors(
+                    contentColor = darkContentColor.copy(alpha = 0.7f)
+                ),
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = if (minimized) Icons.Default.UnfoldMore else Icons.Default.UnfoldLess,
+                    contentDescription = stringResource(if (minimized) R.string.cd_expand_watch else R.string.cd_minimize_watch),
+                    modifier = Modifier.size(StopwatchTileDefaults.ActionButtonIconSize)
+                )
+            }
         }
 
         IconButton(

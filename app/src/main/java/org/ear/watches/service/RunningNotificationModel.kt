@@ -34,15 +34,17 @@ data class RunningNotificationModel(
          */
         fun from(state: StopwatchUiState, nowNanos: Long, nowMillis: Long): RunningNotificationModel? {
             if (!state.settings.showRunningNotification) return null
-            val targetId = StopwatchItem.resolveTargetWatchId(state.stopwatches, state.activeFocusedWatchId)
+            // Minimized watches are timed by someone else: the notification shows visible ones only.
+            val visible = state.visibleStopwatches
+            val targetId = StopwatchItem.resolveTargetWatchId(visible, state.activeFocusedWatchId)
                 ?: return null
-            val target = state.stopwatches.first { it.id == targetId }
+            val target = visible.first { it.id == targetId }
             val lastLap = target.currentRunLaps.lastOrNull()
             return RunningNotificationModel(
                 targetWatchId = target.id,
                 targetName = target.name,
-                runningCount = state.stopwatches.count { it.isRunning },
-                totalCount = state.stopwatches.size,
+                runningCount = visible.count { it.isRunning },
+                totalCount = visible.size,
                 chronometerBaseMillis = nowMillis - target.getElapsedMillis(nowNanos),
                 lastLapNumber = lastLap?.lapNumber,
                 lastLapMillis = lastLap?.lapTimeMillis

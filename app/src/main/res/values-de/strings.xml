@@ -151,6 +151,8 @@
     <string name="cd_batch_count">Anzahl der hinzuzufügenden Stoppuhren</string>
     <string name="cd_edit_watch">Stoppuhr-Namen bearbeiten</string>
     <string name="cd_delete_watch">Stoppuhr löschen</string>
+    <string name="cd_minimize_watch">Stoppuhr minimieren</string>
+    <string name="cd_expand_watch">Stoppuhr einblenden</string>
     <string name="cd_drag_handle">Ziehpunkte</string>
     <string name="cd_selected">Ausgewählt</string>
     <string name="default_athlete_prefix">Athlet</string>

@@ -446,5 +446,19 @@ data class StopwatchItem(
             stopwatches: List<StopwatchItem>,
             autoSortOption: AppAutoSortOption = AppAutoSortOption.BY_FASTEST_LAP
         ): List<StopwatchItem> = autoSortOption.sort(stopwatches)
+
+        /**
+         * The display order: watches that are not minimized, sorted by [autoSortOption], then the
+         * minimized ones in their current order (sorting ignores them).
+         */
+        fun arrangeStopwatches(
+            stopwatches: List<StopwatchItem>,
+            autoSortOption: AppAutoSortOption,
+            minimizedIds: Set<String>
+        ): List<StopwatchItem> {
+            if (minimizedIds.isEmpty()) return sortStopwatches(stopwatches, autoSortOption)
+            val (minimized, visible) = stopwatches.partition { it.id in minimizedIds }
+            return sortStopwatches(visible, autoSortOption) + minimized
+        }
     }
 }

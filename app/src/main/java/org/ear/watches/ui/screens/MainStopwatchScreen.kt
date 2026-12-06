@@ -35,6 +35,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -305,6 +306,8 @@ fun MainStopwatchScreen(
                 }
             } else {
                 // Adaptive Tile Grid
+                // Minimized watches (at the end) can be neither dragged nor dropped onto.
+                val visibleCount by rememberUpdatedState(uiState.visibleStopwatches.size)
                 val dragAndDropModifier = if (uiState.settings.autoSortOption == AppAutoSortOption.NONE && uiState.canEditWatches) {
                     remember(viewModel, haptics, lazyGridState) {
                         Modifier.pointerInput(Unit) {
@@ -314,7 +317,7 @@ fun MainStopwatchScreen(
                                         offset.x >= item.offset.x && offset.x <= (item.offset.x + item.size.width) &&
                                         offset.y >= item.offset.y && offset.y <= (item.offset.y + item.size.height)
                                     }
-                                    if (hitItem != null) {
+                                    if (hitItem != null && hitItem.index < visibleCount) {
                                         draggedIndex = hitItem.index
                                         dragOffset = Offset.Zero
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -339,7 +342,7 @@ fun MainStopwatchScreen(
                                         y = currentItemInfo.offset.y + currentItemInfo.size.height / 2f + dragOffset.y
                                     )
                                     val targetItem = visibleItems.firstOrNull { item ->
-                                        item.index != currentIndex &&
+                                        item.index != currentIndex && item.index < visibleCount &&
                                         draggedCenter.x >= item.offset.x && draggedCenter.x <= (item.offset.x + item.size.width) &&
                                         draggedCenter.y >= item.offset.y && draggedCenter.y <= (item.offset.y + item.size.height)
                                     }
@@ -393,6 +396,7 @@ fun MainStopwatchScreen(
                 }
                 val onDeleteWatch = remember(viewModel) { { id: String -> viewModel.deleteStopwatch(id) } }
                 val onSelectFocusWatch = remember(viewModel) { { id: String -> viewModel.setFocusedWatch(id) } }
+                val onToggleMinimizedWatch = remember(viewModel) { { id: String -> viewModel.toggleMinimized(id) } }
                 val onNameSessionWatch = remember { { id: String -> namingSingleWatchId = id } }
                 val onEditWatch = remember { { item: StopwatchItem -> editingWatchItem = item } }
                 val onOpenDetailsWatch = remember { { item: StopwatchItem -> detailWatchItem = item } }
@@ -434,6 +438,8 @@ fun MainStopwatchScreen(
                             autoSortOption = uiState.settings.autoSortOption,
                             onStart = onStartWatch,
                             onNameSession = onNameSessionWatch.takeIf { uiState.canNameRuns },
+                            minimized = uiState.isMinimized(watch.id),
+                            onToggleMinimized = onToggleMinimizedWatch,
                             onPause = onPauseWatch,
                             onLap = onLapWatch,
                             onReset = onResetWatch,
