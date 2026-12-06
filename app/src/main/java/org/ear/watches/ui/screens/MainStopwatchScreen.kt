@@ -31,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -528,6 +529,20 @@ fun MainStopwatchScreen(
             onResetSettingsToDefault = { viewModel.resetSettingsToDefault() },
             onDismiss = { showSettingsDialog = false }
         )
+    }
+
+    // The host ended shared watches this device had joined: say so once.
+    if (uiState.settings.sharedWatchesEnabled) {
+        val controller = (LocalContext.current.applicationContext as WatchesApplication).sharedSession
+        val endedBy by controller.endedByHost.collectAsState()
+        val context = LocalContext.current
+        val endedNotice = endedBy?.let { stringResource(R.string.shared_ended_by_host, it) }
+        LaunchedEffect(endedNotice) {
+            if (endedNotice != null) {
+                Toast.makeText(context, endedNotice, Toast.LENGTH_LONG).show()
+                controller.consumeEndedNotice()
+            }
+        }
     }
 
     if (showSharedWatches && uiState.settings.sharedWatchesEnabled) {

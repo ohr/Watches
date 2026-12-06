@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.session.SessionTiming
+import org.ear.watches.session.SessionWatches
 import org.ear.watches.session.timeline.SessionEvent
 import org.ear.watches.session.timeline.SessionTimeline
 import org.ear.watches.ui.viewmodel.StopwatchViewModel
@@ -23,11 +24,11 @@ import org.junit.jupiter.api.Test
 private class FakeSession(override val isHost: Boolean, roster: List<StopwatchItem>) : SessionTiming {
     val timeline = SessionTimeline("me").apply { editRoster { roster } }
     val recorded = mutableListOf<Pair<SessionEvent.Type, List<String>>>()
-    private val _watches = MutableStateFlow<List<StopwatchItem>?>(null)
-    override val watches: StateFlow<List<StopwatchItem>?> = _watches
+    private val _watches = MutableStateFlow<SessionWatches?>(null)
+    override val watches: StateFlow<SessionWatches?> = _watches
 
     fun begin() = refresh()
-    fun end() { _watches.value = null }
+    fun end() { _watches.value = _watches.value?.copy(active = false) }
 
     override fun record(type: SessionEvent.Type, watchIds: List<String>, localTimeNanos: Long, wallClockMillis: Long, sessionName: String?) {
         recorded += type to watchIds
@@ -41,7 +42,7 @@ private class FakeSession(override val isHost: Boolean, roster: List<StopwatchIt
         refresh()
     }
 
-    private fun refresh() { _watches.value = timeline.project(0L) { it.localTimeNanos } }
+    private fun refresh() { _watches.value = SessionWatches(timeline.project(0L) { it.localTimeNanos }, active = true) }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

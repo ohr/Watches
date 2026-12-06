@@ -74,6 +74,19 @@ sealed interface SessionMessage {
     @SerialName("events")
     data class Events(val events: List<SessionEvent>) : SessionMessage
 
+    /**
+     * Host → client: the host ended the session (also the answer to a Hello for a session that
+     * has ended). The client sends its remaining events and [Bye], then leaves.
+     */
+    @Serializable
+    @SerialName("ended")
+    data class Ended(val hostName: String) : SessionMessage
+
+    /** Client → host after [Ended]: everything this client had is sent. */
+    @Serializable
+    @SerialName("bye")
+    data object Bye : SessionMessage
+
     companion object {
         const val PROTOCOL_VERSION = 1
 

@@ -41,8 +41,11 @@ class SharedSessionTimingTest {
 
     private class Setup(val network: FakeNetwork, val host: SharedSessionController, val client: SharedSessionController)
 
-    private suspend fun TestScope.connected(roster: List<StopwatchItem> = listOf(anna, ben)): Setup {
-        val network = FakeNetwork(backgroundScope, { testScheduler.currentTime }, { 3 })
+    private suspend fun TestScope.connected(
+        roster: List<StopwatchItem> = listOf(anna, ben),
+        latency: (toHost: Boolean) -> Long = { 3 }
+    ): Setup {
+        val network = FakeNetwork(backgroundScope, { testScheduler.currentTime }, latency)
         val hostClock = hostClock()
         val clientClock = clientClock()
         val host = SharedSessionController(
@@ -56,26 +59,26 @@ class SharedSessionTimingTest {
         client.join((host.state.value as State.Hosting).sessionId)
         withTimeout(1.minutes) {
             client.state.first { it is State.Client && it.connection is Connection.Connected && it.samples.isNotEmpty() }
-            client.watches.first { it?.size == roster.size }
+            client.watches.first { it?.watches?.size == roster.size }
         }
         return Setup(network, host, client)
     }
 
     private suspend fun SharedSessionController.awaitWatch(id: String, predicate: (StopwatchItem) -> Boolean): StopwatchItem =
-        withTimeout(10.minutes) { watches.first { list -> list?.firstOrNull { it.id == id }?.let(predicate) == true } }!!
+        withTimeout(10.minutes) { watches.first { view -> view?.watches?.firstOrNull { it.id == id }?.let(predicate) == true } }!!.watches
             .first { it.id == id }
 
     @Test
     fun clientGetsRoster_andSeesHostStartWithCorrectElapsedTime() = runTest {
         val s = connected()
-        assertEquals(listOf("Anna", "Ben"), s.client.watches.value!!.map { it.name })
+        assertEquals(listOf("Anna", "Ben"), s.client.watches.value!!.watches.map { it.name })
 
         s.host.record(Type.START, listOf("anna"), hostClock()(), 0)
         val onClient = s.client.awaitWatch("anna") { it.isRunning }
 
         advanceTimeBy(10.seconds)
         val elapsedOnClient = onClient.getElapsedNanos(clientClock()())
-        val elapsedOnHost = s.host.watches.value!!.first { it.id == "anna" }.getElapsedNanos(hostClock()())
+        val elapsedOnHost = s.host.watches.value!!.watches.first { it.id == "anna" }.getElapsedNanos(hostClock()())
         assertTrue(abs(elapsedOnClient - elapsedOnHost) < 2 * MS, "client ${elapsedOnClient / 1e6} vs host ${elapsedOnHost / 1e6} ms")
         assertEquals("Start", onClient.activeRun!!.startedBy)
     }
@@ -120,8 +123,8 @@ class SharedSessionTimingTest {
         s.host.record(Type.LAP, listOf("anna"), hostClock()() - 15 * S, 0)
 
         // Client sees its own laps right away, even offline.
-        assertEquals(2, s.client.watches.value!!.first { it.id == "anna" }.currentRunLaps.size)
-        assertEquals(1, s.host.watches.value!!.first { it.id == "anna" }.currentRunLaps.size)
+        assertEquals(2, s.client.watches.value!!.watches.first { it.id == "anna" }.currentRunLaps.size)
+        assertEquals(1, s.host.watches.value!!.watches.first { it.id == "anna" }.currentRunLaps.size)
 
         // Back in range after the race.
         advanceTimeBy(2.minutes)
@@ -144,12 +147,12 @@ class SharedSessionTimingTest {
         val s = connected()
 
         s.host.editRoster { it + StopwatchItem(id = "cara", name = "Cara", pastelColorHex = 3) }
-        withTimeout(1.minutes) { s.client.watches.first { list -> list?.any { it.name == "Cara" } == true } }
+        withTimeout(1.minutes) { s.client.watches.first { view -> view?.watches?.any { it.name == "Cara" } == true } }
 
         s.client.editRoster { emptyList() }
         advanceTimeBy(5.seconds)
-        assertEquals(3, s.host.watches.value!!.size)
-        assertEquals(3, s.client.watches.value!!.size)
+        assertEquals(3, s.host.watches.value!!.watches.size)
+        assertEquals(3, s.client.watches.value!!.watches.size)
     }
 
     @Test
@@ -157,7 +160,7 @@ class SharedSessionTimingTest {
         val running = anna.start(hostClock()() - 5 * S, 0)
         val s = connected(roster = listOf(running, ben))
 
-        val onClient = s.client.watches.first { list -> list?.first()?.isRunning == true }!!.first()
+        val onClient = s.client.watches.first { view -> view?.watches?.first()?.isRunning == true }!!.watches.first()
         assertTrue(abs(onClient.getElapsedNanos(clientClock()()) - running.getElapsedNanos(hostClock()())) < 2 * MS)
     }
 
@@ -194,19 +197,92 @@ class SharedSessionTimingTest {
         }
         val s = connected(roster = heavy)
 
-        val onClient = s.client.watches.value!!
+        val onClient = s.client.watches.value!!.watches
         assertEquals(40, onClient.size)
         assertEquals(300, onClient.last().allLaps.size)
     }
 
     @Test
+    fun hostEndsSession_clientIsToldAndLeaves_andItsLastLapStillReachesTheHost() = runTest {
+        // Client → host takes 50 ms: the last lap is still on its way when the host ends.
+        val s = connected(latency = { toHost -> if (toHost) 50 else 3 })
+        s.host.record(Type.START, listOf("anna"), hostClock()(), 0)
+        s.client.awaitWatch("anna") { it.isRunning }
+        advanceTimeBy(10.seconds)
+
+        s.client.record(Type.LAP, listOf("anna"), clientClock()(), 0)
+        s.host.leave()
+
+        // The host waited for the client's last events before stopping.
+        val hostFinal = s.host.watches.value!!
+        assertEquals(false, hostFinal.active)
+        assertEquals(1, hostFinal.watches.first { it.id == "anna" }.currentRunLaps.size)
+        assertEquals(State.Idle, s.host.state.value)
+
+        // The client was told, left, and keeps its watches.
+        withTimeout(1.minutes) { s.client.endedByHost.first { it == "Start" } }
+        withTimeout(1.minutes) { s.client.state.first { it == State.Idle } }
+        val clientFinal = s.client.watches.value!!
+        assertEquals(false, clientFinal.active)
+        assertEquals(1, clientFinal.watches.first { it.id == "anna" }.currentRunLaps.size)
+        s.client.consumeEndedNotice()
+        assertNull(s.client.endedByHost.value)
+    }
+
+    @Test
+    fun clientOutOfRangeWhenTheHostEnds_learnsAboutItWhenBack() = runTest {
+        val s = connected()
+        s.network.reachable = false
+        s.network.breakAllLinks()
+        s.client.state.first { it is State.Client && it.connection !is Connection.Connected }
+
+        s.host.leave() // no client connected: ends at once, keeps answering the code
+
+        advanceTimeBy(2.minutes)
+        s.network.reachable = true
+        withTimeout(1.minutes) { s.client.endedByHost.first { it == "Start" } }
+        withTimeout(1.minutes) { s.client.state.first { it == State.Idle } }
+    }
+
+    @Test
+    fun endedCode_isNoLongerAnsweredAfterSomeTime() = runTest {
+        val s = connected()
+        s.network.reachable = false
+        s.network.breakAllLinks()
+        s.host.leave()
+
+        advanceTimeBy(16.minutes)
+        s.network.reachable = true
+        advanceTimeBy(1.minutes)
+        val state = s.client.state.value as State.Client
+        assertEquals("Session not found", (state.connection as Connection.Disconnected).reason)
+        assertNull(s.client.endedByHost.value)
+    }
+
+    @Test
+    fun switchingSharedWatchesOff_endsTheSession_withoutAnythingKeptRunning() = runTest {
+        val s = connected()
+        s.network.reachable = false
+        s.network.breakAllLinks()
+
+        s.host.shutdown()
+
+        s.network.reachable = true
+        advanceTimeBy(1.minutes)
+        val state = s.client.state.value as State.Client
+        assertEquals("Session not found", (state.connection as Connection.Disconnected).reason)
+    }
+
+    @Test
     fun joining_replacesWatches_andLeavingEndsTheSessionView() = runTest {
         val s = connected()
-        assertEquals(2, s.client.watches.value!!.size)
+        assertEquals(2, s.client.watches.value!!.watches.size)
 
         s.client.leave()
 
-        assertNull(s.client.watches.value)
+        // The final watches stay (inactive): the device keeps them as local watches.
+        assertEquals(false, s.client.watches.value!!.active)
+        assertEquals(2, s.client.watches.value!!.watches.size)
         assertEquals(State.Idle, s.client.state.value)
     }
 }

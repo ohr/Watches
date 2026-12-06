@@ -22,6 +22,9 @@ import kotlin.time.Duration.Companion.seconds
 /** The host refused the connection (wrong session, incompatible version). Retrying will not help. */
 class SessionRejectedException(reason: String) : IOException(reason)
 
+/** The host has ended the session ([hostName] ended it). Retrying will not help. */
+class SessionEndedException(val hostName: String) : IOException("Session ended by $hostName")
+
 /**
  * Client side of one link to the host: handshake, clock-sync bursts on request, and session data
  * (roster, events) in both directions.
@@ -58,6 +61,11 @@ class SyncClient(
                         is SessionMessage.SyncResponse -> pending.remove(message.seq)?.complete(
                             SyncExchange(message.t1, message.t2, message.t3, incoming.receivedAtNanos)
                         )
+                        is SessionMessage.Ended ->
+                            // Before Welcome: answer to our Hello for an ended session.
+                            if (!welcome.completeExceptionally(SessionEndedException(message.hostName))) {
+                                onSessionMessage(message)
+                            }
                         is SessionMessage.Roster, is SessionMessage.Events -> onSessionMessage(message)
                         else -> Unit
                     }

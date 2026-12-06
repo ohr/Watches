@@ -40,6 +40,7 @@
     <string name="shared_short_offline">not connected</string>
     <string name="shared_short_rejected">rejected</string>
     <string name="shared_waiting_for_host">The host manages the athletes. They appear here as soon as the host adds them.</string>
+    <string name="shared_ended_by_host">%1$s ended the connection. The watches stay on this device.</string>
     <plurals name="shared_join_replaces">
         <item quantity="one">Joining replaces the %1$d watch on this device with the host\'s watches. Export it first if you want to keep it.</item>
         <item quantity="other">Joining replaces the %1$d watches on this device with the host\'s watches. Export them first if you want to keep them.</item>

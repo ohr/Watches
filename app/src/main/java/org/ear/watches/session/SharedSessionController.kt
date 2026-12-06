@@ -31,6 +31,7 @@ import org.ear.watches.session.transport.SessionTransport
 import java.io.IOException
 import java.security.SecureRandom
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -73,7 +74,11 @@ class SharedSessionController(
     data class Config(
         val syncInterval: Duration = 20.seconds,
         val reconnectDelay: Duration = 3.seconds,
-        val discoveryTimeout: Duration = 10.seconds
+        val discoveryTimeout: Duration = 10.seconds,
+        /** How long the host waits for the clients' last events when ending the session. */
+        val endFlushTimeout: Duration = 3.seconds,
+        /** How long an ended session still answers returning clients with "ended". */
+        val endedAnswerTime: Duration = 15.minutes
     )
 
     sealed interface State {
@@ -119,8 +124,22 @@ class SharedSessionController(
     /** Event counts for diagnostics. */
     data class TimelineStats(val events: Int = 0, val ownEvents: Int = 0, val ownProvisional: Int = 0)
 
-    private val _watches = MutableStateFlow<List<StopwatchItem>?>(null)
-    override val watches: StateFlow<List<StopwatchItem>?> = _watches.asStateFlow()
+    private val _watches = MutableStateFlow<SessionWatches?>(null)
+    override val watches: StateFlow<SessionWatches?> = _watches.asStateFlow()
+
+    /**
+     * Name of the host that ended the session this device had joined, for a one-time notice;
+     * cleared by [consumeEndedNotice].
+     */
+    private val _endedByHost = MutableStateFlow<String?>(null)
+    val endedByHost: StateFlow<String?> = _endedByHost.asStateFlow()
+
+    fun consumeEndedNotice() {
+        _endedByHost.value = null
+    }
+
+    /** Ended sessions still answering returning clients (see [Config.endedAnswerTime]). */
+    private val endedSessions = mutableListOf<CoroutineScope>()
 
     private val _stats = MutableStateFlow(TimelineStats())
     val stats: StateFlow<TimelineStats> = _stats.asStateFlow()
@@ -195,7 +214,11 @@ class SharedSessionController(
             activeHost = host
             launch {
                 host.clients.collect { clients ->
-                    _state.update { (it as? State.Hosting)?.copy(clients = clients) ?: it }
+                    // Only this session's state: after ending, this host keeps running for a while
+                    // (answering "ended") while a new session may already be hosted.
+                    _state.update { current ->
+                        (current as? State.Hosting)?.takeIf { it.sessionId == sessionId }?.copy(clients = clients) ?: current
+                    }
                 }
             }
             host.serve(hosted)
@@ -225,10 +248,44 @@ class SharedSessionController(
     }
 
     /**
-     * Leaves or stops the session. Sync samples and events are discarded; the watches as last
-     * shown stay on the device as normal local watches (the view model keeps them).
+     * Leaves the session, or ends it on the host: the clients are told, their last events are
+     * collected, and the ended code is still answered for [Config.endedAnswerTime] so clients
+     * that were out of range learn about it when they come back. Sync samples and events are
+     * discarded; the watches as last shown stay on the device as normal local watches.
      */
     suspend fun leave() = lifecycle.withLock {
+        if (hosting) endHostedSessionLocked(keepAnswering = true) else stopLocked()
+    }
+
+    /**
+     * Like [leave], but nothing keeps running afterwards (no answering of an ended code):
+     * used when shared watches are switched off.
+     */
+    suspend fun shutdown() = lifecycle.withLock {
+        if (hosting) endHostedSessionLocked(keepAnswering = false) else stopLocked()
+        synchronized(endedSessions) {
+            endedSessions.forEach { it.cancel() }
+            endedSessions.clear()
+        }
+    }
+
+    private suspend fun endHostedSessionLocked(keepAnswering: Boolean) {
+        val host = activeHost
+        host?.end(config.endFlushTimeout)
+        val hostedSession = hosted
+        val endedScope = sessionScope
+        if (keepAnswering && host != null && hostedSession != null && endedScope != null) {
+            // Keep the server and its announcement running in "ended" mode for a while.
+            sessionScope = null
+            hosted = null
+            synchronized(endedSessions) { endedSessions += endedScope }
+            endedScope.launch {
+                delay(config.endedAnswerTime)
+                hostedSession.close()
+                synchronized(endedSessions) { endedSessions -= endedScope }
+                endedScope.cancel()
+            }
+        }
         stopLocked()
     }
 
@@ -263,7 +320,8 @@ class SharedSessionController(
         activeHost = null
         activeClient = null
         _state.value = State.Idle
-        _watches.value = null
+        // The final state together with "inactive" (see SessionWatches).
+        _watches.value = _watches.value?.copy(active = false)
         _stats.value = TimelineStats()
     }
 
@@ -335,6 +393,10 @@ class SharedSessionController(
                 setConnection(Connection.Disconnected("Connection lost"))
             } catch (e: SessionRejectedException) {
                 setConnection(Connection.Rejected(e.message ?: "Rejected"))
+                return
+            } catch (e: SessionEndedException) {
+                // Came back after the host had ended the session.
+                endedByHost(e.hostName, client = null)
                 return
             } catch (e: CancellationException) {
                 throw e
@@ -414,6 +476,10 @@ class SharedSessionController(
     }
 
     private fun onHostMessage(message: SessionMessage) {
+        if (message is SessionMessage.Ended) {
+            endedByHost(message.hostName, activeClient)
+            return
+        }
         val changed = synchronized(timelineLock) {
             val timeline = timeline ?: return
             when (message) {
@@ -423,6 +489,27 @@ class SharedSessionController(
             }
         }
         if (changed) refreshProjection()
+    }
+
+    /**
+     * Client: the host ended the session. Hands over this device's events (in order before Bye,
+     * so the host has them all), then leaves; the notice is shown once by the UI.
+     */
+    private fun endedByHost(hostName: String, client: SyncClient?) {
+        val own = synchronized(timelineLock) { timeline?.ownEvents.orEmpty() }
+        // Outside the session scope: leave() cancels that scope.
+        scope.launch {
+            if (client != null) {
+                try {
+                    own.chunked(SessionMessage.EVENTS_PER_MESSAGE).forEach { client.send(SessionMessage.Events(it)) }
+                    client.send(SessionMessage.Bye)
+                } catch (_: IOException) {
+                    // The host stops waiting after a timeout anyway.
+                }
+            }
+            _endedByHost.value = hostName
+            leave()
+        }
     }
 
     /** Client: a new sync sample improves the master time of this device's events. */
@@ -460,7 +547,7 @@ class SharedSessionController(
             val own = timeline.ownEvents
             projected to TimelineStats(timeline.allEvents.size, own.size, own.count { !it.final })
         }
-        _watches.value = result.first
+        _watches.value = SessionWatches(result.first, active = true)
         _stats.value = result.second
     }
 

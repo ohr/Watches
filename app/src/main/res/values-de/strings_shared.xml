@@ -40,6 +40,7 @@
     <string name="shared_short_offline">nicht verbunden</string>
     <string name="shared_short_rejected">abgelehnt</string>
     <string name="shared_waiting_for_host">Der Host verwaltet die Athleten. Sie erscheinen hier, sobald der Host sie hinzufügt.</string>
+    <string name="shared_ended_by_host">%1$s hat die Verbindung beendet. Die Stoppuhren bleiben auf diesem Gerät.</string>
     <plurals name="shared_join_replaces">
         <item quantity="one">Beim Beitreten wird die %1$d Stoppuhr auf diesem Gerät durch die Stoppuhren des Hosts ersetzt. Exportieren Sie sie vorher, wenn Sie sie behalten möchten.</item>
         <item quantity="other">Beim Beitreten werden die %1$d Stoppuhren auf diesem Gerät durch die Stoppuhren des Hosts ersetzt. Exportieren Sie diese vorher, wenn Sie sie behalten möchten.</item>

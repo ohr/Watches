@@ -108,7 +108,7 @@ class StopwatchViewModel(
 
     /** The session, while this device is hosting or has joined one. */
     private val activeSession: SessionTiming?
-        get() = session?.takeIf { it.watches.value != null }
+        get() = session?.takeIf { it.watches.value?.active == true }
 
     /** True while in a shared session (the watches then come from the session). */
     val isInSession: Boolean get() = activeSession != null
@@ -121,15 +121,13 @@ class StopwatchViewModel(
     fun attachSession(timing: SessionTiming) {
         session = timing
         viewModelScope.launch(dispatcher) {
-            timing.watches.collect { watches ->
-                if (watches != null) {
-                    updateWatchesState { watches }
-                    val info = SessionUiInfo(isHost = timing.isHost)
-                    if (_uiState.value.session != info) _uiState.update { it.copy(session = info) }
-                    checkTicker()
-                } else if (_uiState.value.session != null) {
-                    _uiState.update { it.copy(session = null) }
-                }
+            timing.watches.collect { view ->
+                if (view == null) return@collect
+                // Also when the session just ended: its final state stays as local watches.
+                updateWatchesState { view.watches }
+                val info = if (view.active) SessionUiInfo(isHost = timing.isHost) else null
+                if (_uiState.value.session != info) _uiState.update { it.copy(session = info) }
+                checkTicker()
             }
         }
     }

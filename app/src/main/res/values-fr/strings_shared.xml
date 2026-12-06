@@ -40,6 +40,7 @@
     <string name="shared_short_offline">non connecté</string>
     <string name="shared_short_rejected">refusé</string>
     <string name="shared_waiting_for_host">L\'hôte gère les athlètes. Ils apparaissent ici dès que l\'hôte les ajoute.</string>
+    <string name="shared_ended_by_host">%1$s a mis fin à la connexion. Les chronos restent sur cet appareil.</string>
     <plurals name="shared_join_replaces">
         <item quantity="one">Rejoindre remplace le %1$d chronomètre de cet appareil par ceux de l\'hôte. Exportez-le d\'abord si vous souhaitez le conserver.</item>
         <item quantity="many">Rejoindre remplace les %1$d chronomètres de cet appareil par ceux de l\'hôte. Exportez-les d\'abord si vous souhaitez les conserver.</item>

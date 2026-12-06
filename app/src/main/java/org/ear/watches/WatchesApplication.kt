@@ -101,7 +101,7 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
                 .map { it.settings.sharedWatchesEnabled }
                 .distinctUntilChanged()
                 .filter { enabled -> !enabled }
-                .collect { if (sharedSessionLazy.isInitialized()) sharedSession.leave() }
+                .collect { if (sharedSessionLazy.isInitialized()) sharedSession.shutdown() }
         }
     }
 }

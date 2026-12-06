@@ -1,18 +1,22 @@
 package org.ear.watches.session
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.ear.watches.session.protocol.SessionMessage
 import org.ear.watches.session.timeline.SessionEvent
 import org.ear.watches.session.transport.HostedSession
 import org.ear.watches.session.transport.PeerLink
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
 
 /** Identifies a device in a session. [deviceId] is stable per installation. */
 data class DeviceInfo(val deviceId: String, val deviceName: String)
@@ -43,6 +47,24 @@ class SessionHost(
     private val accepted = ConcurrentHashMap<Int, PeerLink>()
     private var nextLinkId = 0
 
+    /** Set once the session has ended (the host's name): new clients are only told so. */
+    @Volatile private var endedBy: String? = null
+
+    /** Clients that have not yet confirmed the end with Bye (see [end]). */
+    private val awaitingBye = ConcurrentHashMap<Int, CompletableDeferred<Unit>>()
+
+    /**
+     * Ends the session: tells every client and waits up to [timeout] until each has sent its
+     * remaining events and Bye (or its link closed). Events arriving meanwhile are still merged.
+     * Afterwards a client that connects (e.g. back in range) is answered with Ended.
+     */
+    suspend fun end(timeout: Duration) {
+        endedBy = self.deviceName
+        accepted.keys.forEach { awaitingBye.getOrPut(it) { CompletableDeferred() } }
+        broadcast(SessionMessage.Ended(self.deviceName))
+        withTimeoutOrNull(timeout) { awaitingBye.values.toList().awaitAll() }
+    }
+
     /** Serves every client of [hosted] until the scope is cancelled. */
     fun serve(hosted: HostedSession): Job = scope.launch {
         hosted.peers.collect { link ->
@@ -72,6 +94,11 @@ class SessionHost(
             link.incoming.collect { incoming ->
                 when (val message = SessionMessage.decode(incoming.payload)) {
                     is SessionMessage.Hello -> {
+                        endedBy?.let { hostName ->
+                            link.send(SessionMessage.encode(SessionMessage.Ended(hostName)))
+                            link.close()
+                            return@collect
+                        }
                         val refusal = when {
                             message.protocolVersion != SessionMessage.PROTOCOL_VERSION ->
                                 "Protocol version ${message.protocolVersion} not supported (host: ${SessionMessage.PROTOCOL_VERSION})"
@@ -110,12 +137,18 @@ class SessionHost(
                         changed.chunked(SessionMessage.EVENTS_PER_MESSAGE).forEach { broadcast(SessionMessage.Events(it)) }
                     }
 
+                    is SessionMessage.Bye -> {
+                        awaitingBye[linkId]?.complete(Unit)
+                        link.close()
+                    }
+
                     else -> Unit // Not meant for the host, or unknown (newer client): ignore.
                 }
             }
         } catch (_: IOException) {
             // Link broke; the client reconnects on its own.
         } finally {
+            awaitingBye[linkId]?.complete(Unit) // gone without Bye: nothing more to wait for
             accepted.remove(linkId)
             link.close()
             _clients.update { list -> list.filterNot { it.linkId == linkId } }
