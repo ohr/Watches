@@ -22,7 +22,8 @@ import kotlin.time.Duration.Companion.seconds
  *   [hostRecheckInterval]: a transport that becomes available is added (e.g. Wi-Fi switched on
  *   after starting on Nearby), one that is no longer usable is restarted (e.g. a new Wi-Fi).
  * - A client first looks for the host on Wi-Fi (briefly), then via Nearby. Connected via Nearby,
- *   it moves to Wi-Fi once the host is found there ([findBetter]).
+ *   it is told when the host can be found on Wi-Fi as well ([findBetter]); the controller only
+ *   moves there after a trial connection worked.
  *
  * @param nearby null if Nearby cannot be used at all (no Google Play Services).
  */
@@ -51,12 +52,18 @@ class AutoSessionTransport(
         return session
     }
 
-    override suspend fun discover(sessionId: String, timeout: Duration): HostEndpoint? {
-        if (wifi.isAvailable()) {
-            wifi.discover(sessionId, minOf(timeout, wifiDiscoveryTimeout))?.let { return it }
+    override suspend fun discover(sessionId: String, timeout: Duration): HostEndpoint? =
+        discover(sessionId, timeout, lastResort = emptySet())
+
+    override suspend fun discover(sessionId: String, timeout: Duration, lastResort: Set<TransportKind>): HostEndpoint? {
+        val (others, last) = transports.partition { it.kind !in lastResort }
+        for (transport in others + last) {
+            if (!transport.isAvailable()) continue
+            // Wi-Fi only briefly: Nearby is the fallback and needs its time.
+            val wait = if (transport === wifi) minOf(timeout, wifiDiscoveryTimeout) else timeout
+            transport.discover(sessionId, wait)?.let { return it }
         }
-        val nearby = nearby?.takeIf { it.isAvailable() } ?: return null
-        return nearby.discover(sessionId, timeout)
+        return null
     }
 
     override suspend fun connect(endpoint: HostEndpoint): PeerLink = when (endpoint) {

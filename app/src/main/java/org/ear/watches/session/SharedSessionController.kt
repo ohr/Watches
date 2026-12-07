@@ -577,10 +577,14 @@ class SharedSessionController(
         initialEndpoint: HostEndpoint?
     ) {
         var endpoint = initialEndpoint
+        // Kinds whose connection failed last time: tried only after the others.
+        val failedKinds = mutableSetOf<TransportKind>()
+        // Cleared once a trial of a better route failed: then the device stays where it is.
+        var mayMoveToBetterRoute = true
         while (currentCoroutineContext().isActive) {
             setConnection(Connection.Searching)
             val target = try {
-                endpoint ?: transport.discover(sessionId, config.discoveryTimeout)
+                endpoint ?: transport.discover(sessionId, config.discoveryTimeout, lastResort = failedKinds)
             } catch (e: IOException) {
                 // E.g. NSD refused to start discovery: retry like "not found".
                 setConnection(Connection.Disconnected(e.message ?: e.toString()))
@@ -612,6 +616,7 @@ class SharedSessionController(
                     try {
                         val welcome = client.handshake()
                         val host = DeviceInfo(welcome.hostDeviceId, welcome.hostDeviceName)
+                        failedKinds -= target.kind
                         val connected = Connection.Connected(host, link.remoteDescription, target.kind)
                         updateClient { copy(connection = connected, connections = connections + 1) }
                         activeClient = client
@@ -620,12 +625,21 @@ class SharedSessionController(
                         runBurst(client)
                         sendToHost(synchronized(timelineLock) { timeline?.ownEvents.orEmpty() })
                         val lookForBetter = launch {
-                            while (better == null) {
+                            while (mayMoveToBetterRoute && better == null) {
                                 delay(config.betterRouteInterval)
-                                better = findBetterRoute(sessionId, target)
+                                val candidate = findBetterRoute(sessionId, target) ?: continue
+                                // Make before break: only leave this link once the other one works.
+                                if (routeWorks(candidate, self, sessionId)) {
+                                    better = candidate
+                                } else {
+                                    Diag.i(TAG) { "Trial via $candidate failed: staying on ${target.kind}" }
+                                    mayMoveToBetterRoute = false
+                                }
                             }
-                            Diag.i(TAG) { "Better route to the host: $better (was $target)" }
-                            link.close() // ends the loop below; reconnects via the better route
+                            if (better != null) {
+                                Diag.i(TAG) { "Moving to a better route: $better (was $target)" }
+                                link.close() // ends the loop below; reconnects via the better route
+                            }
                         }
                         while (link.isOpen) {
                             // Wait for the next interval, an explicit request, or the link closing.
@@ -654,8 +668,10 @@ class SharedSessionController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                // Unreachable host: maybe a new address, so look it up again next time.
+                // Unreachable host: maybe a new address, so look it up again next time, trying
+                // the other transport first (this one may find the host but not reach it).
                 endpoint = null
+                failedKinds += target.kind
                 setConnection(Connection.Disconnected(e.message ?: e.toString()))
             } catch (e: SecurityException) {
                 setConnection(Connection.Disconnected(e.message ?: e.toString()))
@@ -668,6 +684,36 @@ class SharedSessionController(
                 continue
             }
             delay(config.reconnectDelay)
+        }
+    }
+
+    /**
+     * Whether the host can really be reached via [endpoint]: a trial connection with handshake
+     * and one sync burst, closed again afterwards.
+     */
+    private suspend fun routeWorks(endpoint: HostEndpoint, self: DeviceInfo, sessionId: String): Boolean {
+        val trial = try {
+            transport.connect(endpoint)
+        } catch (_: IOException) {
+            return false
+        } catch (_: SecurityException) {
+            return false
+        }
+        return try {
+            coroutineScope {
+                // Roster and events the host sends to a new client are ignored here.
+                val client = SyncClient(trial, self, sessionId, clock, this) { }
+                try {
+                    client.handshake()
+                    client.burst().answers > 0
+                } finally {
+                    client.close()
+                }
+            }
+        } catch (_: IOException) {
+            false
+        } finally {
+            trial.close()
         }
     }
 

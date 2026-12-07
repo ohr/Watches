@@ -33,6 +33,14 @@ interface SessionTransport {
     /** Looks for the host of [sessionId]; returns null if none was found within [timeout]. */
     suspend fun discover(sessionId: String, timeout: Duration): HostEndpoint?
 
+    /**
+     * Like [discover], but tries the transports in [lastResort] only after the others, e.g. one
+     * whose connection just failed although its discovery found the host (a guest Wi-Fi that
+     * keeps devices apart). A single transport has no choice and ignores it.
+     */
+    suspend fun discover(sessionId: String, timeout: Duration, lastResort: Set<TransportKind>): HostEndpoint? =
+        discover(sessionId, timeout)
+
     /** Opens a link to a host. @throws IOException if the host cannot be reached. */
     suspend fun connect(endpoint: HostEndpoint): PeerLink
 

@@ -42,6 +42,12 @@ class FakeNetwork(
     /** False = devices out of range: discovery finds nothing and connecting fails. */
     var reachable = true
 
+    /**
+     * False = hosts are found but cannot be reached: a guest Wi-Fi that keeps devices apart
+     * (discovery works, connections are refused).
+     */
+    var connectable = true
+
     /** Thrown by discovery while set (e.g. NSD failing to start, permission revoked). */
     var discoveryError: Exception? = null
 
@@ -99,7 +105,7 @@ class FakeNetwork(
 
         override suspend fun connect(endpoint: HostEndpoint): PeerLink {
             val host = hosts[portOf(endpoint)]
-            if (!reachable || host == null) throw IOException("Unreachable")
+            if (!reachable || !connectable || host == null) throw IOException("Unreachable")
             val clientEnd = FakeLink(clock, toHost = false, "host")
             val hostEnd = FakeLink(host.clock, toHost = true, "client")
             clientEnd.peer = hostEnd

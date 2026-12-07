@@ -3,6 +3,7 @@ package org.ear.watches.session
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.ear.watches.session.SharedSessionController.Connection
@@ -130,6 +131,40 @@ class AutoTransportTest {
             client.state.first { ((it as State.Client).connection as? Connection.Connected)?.via == TransportKind.WIFI }
         }
         assertTrue((host.state.value as State.Hosting).endpoint is HostEndpoint.Wifi)
+    }
+
+    @Test
+    fun wifiFindsTheHostButCannotReachIt_joiningFallsBackToNearby() = runTest {
+        val n = networks()
+        n.wifi.connectable = false // e.g. a guest Wi-Fi that keeps devices apart
+        val host = controller(n, "Start", 0)
+        assertTrue(host.host())
+
+        val client = controller(n, "Ziel", 77 * S)
+        client.join((host.state.value as State.Hosting).sessionId)
+
+        assertEquals(TransportKind.NEARBY, client.connectedVia())
+    }
+
+    @Test
+    fun betterRouteThatDoesNotWork_clientStaysOnNearby_withoutDroppingTheConnection() = runTest {
+        val n = networks()
+        n.wifi.reachable = false
+        val host = controller(n, "Start", 0)
+        assertTrue(host.host())
+        val client = controller(n, "Ziel", 77 * S)
+        client.join((host.state.value as State.Hosting).sessionId)
+        assertEquals(TransportKind.NEARBY, client.connectedVia())
+
+        // Wi-Fi comes back, the host is found there, but connections fail.
+        n.wifi.reachable = true
+        n.wifi.connectable = false
+        withTimeout(10.minutes) { host.state.first { (it as State.Hosting).endpoint is HostEndpoint.Wifi } }
+        advanceTimeBy(5.minutes)
+
+        val state = client.state.value as State.Client
+        assertEquals(TransportKind.NEARBY, (state.connection as Connection.Connected).via)
+        assertEquals(1, state.connections) // never left the Nearby link
     }
 
     @Test
