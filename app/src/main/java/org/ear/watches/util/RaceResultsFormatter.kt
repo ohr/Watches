@@ -4,10 +4,12 @@ import android.content.Context
 import org.ear.watches.R
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.LapRecord
+import org.ear.watches.data.model.Run
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.util.TimeFormatter
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 /**
  * Utility responsible for formatting stopwatch data (laps, runs, elapsed times) into plain text reports.
@@ -30,102 +32,102 @@ object RaceResultsFormatter {
             return getString(context, R.string.report_no_data)
                 ?: "Coach Stopwatch Report\nNo stopwatch data available."
         }
-
-        val effectiveSeparator = subsecondSeparator
+        val separator = subsecondSeparator
             ?: context?.getString(R.string.subsecond_separator)
             ?: "."
+        val report = ReportWriter(context, precision, separator, nowNanos)
+        report.header(stopwatches.size)
+        stopwatches.forEachIndexed { index, watch -> report.watch(index + 1, watch) }
+        return report.result()
+    }
 
-        val sb = StringBuilder()
-        sb.appendLine("========================================")
-        val headerBanner = getString(context, R.string.report_header_banner) ?: "COACH STOPWATCH RESULTS"
-        sb.appendLine("         $headerBanner        ")
-        sb.appendLine("========================================")
+    /** Builds the text report; each section in its own function. */
+    private class ReportWriter(
+        private val context: Context?,
+        private val precision: AppPrecision,
+        private val separator: String,
+        private val nowNanos: Long
+    ) {
+        private val sb = StringBuilder()
 
-        val totalAthletesText = getString(context, R.string.report_total_athletes, stopwatches.size)
-            ?: "Total Athletes/Stopwatches: ${stopwatches.size}"
-        sb.appendLine(totalAthletesText)
-        sb.appendLine()
+        fun result(): String = sb.toString().trimEnd()
 
-        stopwatches.forEachIndexed { index, watch ->
-            val totalTime = watch.getTotalCumulativeMillis(nowNanos)
-            val formattedTotalTime = TimeFormatter.formatTime(totalTime, precision, effectiveSeparator)
+        fun header(watchCount: Int) {
+            sb.appendLine("========================================")
+            sb.appendLine("         ${text(R.string.report_header_banner, "COACH STOPWATCH RESULTS")}        ")
+            sb.appendLine("========================================")
+            sb.appendLine(text(R.string.report_total_athletes, "Total Athletes/Stopwatches: $watchCount", watchCount))
+            sb.appendLine()
+        }
 
-            val runnerText = getString(context, R.string.report_runner_format, index + 1, watch.name)
-                ?: "${index + 1}. Runner: ${watch.name}"
-            val statusRunning = getString(context, R.string.status_running) ?: "RUNNING"
-            val statusStopped = getString(context, R.string.status_stopped) ?: "STOPPED"
-            val statusLabel = getString(context, R.string.report_status) ?: "Status"
-            val statusValue = if (watch.isRunning) statusRunning else statusStopped
-
-            val totalAllRunsLabel = getString(context, R.string.label_total_all_runs) ?: "Total (All Runs)"
-
-            sb.appendLine(runnerText)
-            sb.appendLine("   $statusLabel: $statusValue")
-            sb.appendLine("   $totalAllRunsLabel: $formattedTotalTime")
-
-            val effectiveRuns = watch.runs.filter { it.isStarted || it.isFinished || it.accumulatedNanos > 0L || it.laps.isNotEmpty() }
-
-            if (effectiveRuns.isNotEmpty()) {
-                effectiveRuns.forEach { run ->
-                    val defaultRunTitle = getString(context, R.string.label_run, run.runIndex) ?: "Run ${run.runIndex}"
-                    val runTitle = run.getDisplayName(defaultRunTitle)
-                    val runStartMillis = run.startTimeMillis
-                    val runStartTimeVal = if (runStartMillis > 0L) {
-                        val sdf = SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
-                        sdf.format(Date(runStartMillis))
-                    } else "-"
-                    val startTimeLabel = getString(context, R.string.label_start_time) ?: "Start Time"
-
-                    val runDurationMillis = if (run.isRunning && watch.isRunning) {
-                        watch.getElapsedMillis(nowNanos)
-                    } else {
-                        run.accumulatedMillis
-                    }
-                    val formattedRunDuration = TimeFormatter.formatTime(runDurationMillis, precision, effectiveSeparator)
-                    val runDurationLabel = getString(context, R.string.label_run_duration) ?: "Run Duration"
-
-                    sb.appendLine("   --- $runTitle ---")
-                    sb.appendLine("     $startTimeLabel: $runStartTimeVal")
-                    sb.appendLine("     $runDurationLabel: $formattedRunDuration")
-
-                    val laps = run.laps
-                    if (laps.isNotEmpty()) {
-                        val bestLap = laps.minByOrNull { it.lapTimeMillis }
-                        if (bestLap != null) {
-                            val formattedBestLap = TimeFormatter.formatTime(bestLap.lapTimeMillis, precision, effectiveSeparator)
-                            val bestLapText = getString(context, R.string.report_best_lap_format, formattedBestLap, bestLap.lapNumber)
-                                ?: "Best Lap: $formattedBestLap (Lap ${bestLap.lapNumber})"
-                            sb.appendLine("     $bestLapText")
-                        }
-
-                        val lapBreakdownText = context?.resources?.getQuantityString(R.plurals.report_lap_breakdown_format, laps.size, laps.size)
-                            ?: "Lap Breakdown (${laps.size} laps):"
-                        sb.appendLine("     $lapBreakdownText")
-
-                        laps.forEach { lap ->
-                            val formattedLapTime = TimeFormatter.formatTime(lap.lapTimeMillis, precision, effectiveSeparator)
-                            val formattedCumTime = TimeFormatter.formatTime(lap.totalTimeMillis, precision, effectiveSeparator)
-                            val lapEntryText = getString(context, R.string.report_lap_entry_format, lap.lapNumber, formattedLapTime, formattedCumTime)
-                                ?: "- Lap ${lap.lapNumber}: $formattedLapTime | Cumulative: $formattedCumTime"
-                            sb.appendLine("       $lapEntryText${lapSourceSuffix(context, lap)}")
-                        }
-                    } else {
-                        val bestLapNaText = getString(context, R.string.report_best_lap_na) ?: "Best Lap: N/A"
-                        val lapsNoneText = getString(context, R.string.report_laps_none) ?: "Laps: None recorded"
-                        sb.appendLine("     $bestLapNaText")
-                        sb.appendLine("     $lapsNoneText")
-                    }
-                }
+        fun watch(number: Int, watch: StopwatchItem) {
+            val status = if (watch.isRunning) {
+                text(R.string.status_running, "RUNNING")
             } else {
-                val bestLapNaText = getString(context, R.string.report_best_lap_na) ?: "Best Lap: N/A"
-                val lapsNoneText = getString(context, R.string.report_laps_none) ?: "Laps: None recorded"
-                sb.appendLine("   $bestLapNaText")
-                sb.appendLine("   $lapsNoneText")
+                text(R.string.status_stopped, "STOPPED")
+            }
+            val total = format(watch.getTotalCumulativeMillis(nowNanos))
+            sb.appendLine(text(R.string.report_runner_format, "$number. Runner: ${watch.name}", number, watch.name))
+            sb.appendLine("   ${text(R.string.report_status, "Status")}: $status")
+            sb.appendLine("   ${text(R.string.label_total_all_runs, "Total (All Runs)")}: $total")
+
+            val runs = watch.effectiveRuns
+            if (runs.isEmpty()) {
+                noLaps(indent = "   ")
+            } else {
+                runs.forEach { run(watch, it) }
             }
             sb.appendLine("----------------------------------------")
         }
 
-        return sb.toString().trimEnd()
+        private fun run(watch: StopwatchItem, run: Run) {
+            val title = run.getDisplayName(text(R.string.label_run, "Run ${run.runIndex}", run.runIndex))
+            val startTime = run.startedAtMillis?.let { SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it)) } ?: "-"
+            val durationMillis = if (watch.isTiming(run)) {
+                watch.getElapsedMillis(nowNanos)
+            } else {
+                run.accumulatedMillis
+            }
+            sb.appendLine("   --- $title ---")
+            sb.appendLine("     ${text(R.string.label_start_time, "Start Time")}: $startTime")
+            sb.appendLine("     ${text(R.string.label_run_duration, "Run Duration")}: ${format(durationMillis)}")
+            if (run.laps.isEmpty()) {
+                noLaps(indent = "     ")
+            } else {
+                laps(run)
+            }
+        }
+
+        private fun laps(run: Run) {
+            val laps = run.laps
+            val best = run.bestLap ?: return
+            val bestTime = format(best.lapTimeMillis)
+            sb.appendLine("     ${text(R.string.report_best_lap_format, "Best Lap: $bestTime (Lap ${best.lapNumber})", bestTime, best.lapNumber)}")
+            val breakdown = context?.resources?.getQuantityString(R.plurals.report_lap_breakdown_format, laps.size, laps.size)
+                ?: "Lap Breakdown (${laps.size} laps):"
+            sb.appendLine("     $breakdown")
+            laps.forEach { lap ->
+                val lapTime = format(lap.lapTimeMillis)
+                val cumulative = format(lap.totalTimeMillis)
+                val entry = text(
+                    R.string.report_lap_entry_format,
+                    "- Lap ${lap.lapNumber}: $lapTime | Cumulative: $cumulative",
+                    lap.lapNumber, lapTime, cumulative
+                )
+                sb.appendLine("       $entry${lapSourceSuffix(context, lap)}")
+            }
+        }
+
+        private fun noLaps(indent: String) {
+            sb.appendLine("$indent${text(R.string.report_best_lap_na, "Best Lap: N/A")}")
+            sb.appendLine("$indent${text(R.string.report_laps_none, "Laps: None recorded")}")
+        }
+
+        private fun format(millis: Long) = TimeFormatter.formatTime(millis, precision, separator)
+
+        /** The localized text, or [fallback] without a context (tests, previews). */
+        private fun text(resId: Int, fallback: String, vararg args: Any): String =
+            getString(context, resId, *args) ?: fallback
     }
 
     fun formatRaceResults(
@@ -163,7 +165,7 @@ object RaceResultsFormatter {
     ): String {
         val sb = StringBuilder()
         // Station columns only for results from shared watches, so other exports stay unchanged.
-        val withStations = stopwatches.any { watch -> watch.allLaps.any { it.sourceStation != null } }
+        val withStations = stopwatches.any { it.hasLapsFromStations }
         val stationHeader = if (withStations) ",\"Station\",\"Provisional\"" else ""
         sb.appendLine("\"Athlete\",\"Run\",\"Lap Number\",\"Lap Time\",\"Total Time\"$stationHeader")
 

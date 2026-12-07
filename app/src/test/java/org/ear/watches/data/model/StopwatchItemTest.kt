@@ -320,4 +320,25 @@ class StopwatchItemTest {
     private companion object {
         val lenientJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
     }
+
+    @Test
+    fun runQueries_effectiveRunsDataDeletionAndLiveRun() {
+        val fresh = StopwatchItem(name = "A", pastelColorHex = 1L)
+        assertTrue(fresh.effectiveRuns.isEmpty())
+        assertFalse(fresh.hasRunData)
+        assertFalse(fresh.hasTimeInCurrentRun)
+
+        val running = fresh.start(1_000_000_000L, 1L).lap(3_000_000_000L)
+        val run = running.runs.single()
+        assertEquals(listOf(run), running.effectiveRuns)
+        assertTrue(running.hasRunData)
+        assertFalse(running.canDeleteRuns) // not while running
+        assertTrue(running.isLiveRun(run))
+        assertEquals(1, running.lastLap?.lapNumber)
+
+        val stopped = running.pause(4_000_000_000L)
+        assertTrue(stopped.canDeleteRuns)
+        assertFalse(stopped.isLiveRun(stopped.runs.single()))
+        assertTrue(stopped.hasTimeInCurrentRun)
+    }
 }

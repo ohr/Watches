@@ -12,7 +12,7 @@ import kotlin.time.Duration
  * Session transport over the Wi-Fi network both devices are connected to: TCP links (see
  * [TcpPeerLink]) and DNS-SD discovery (see [NsdSessionDiscovery]). Needs no Play Services.
  *
- * Client sockets are bound to the Wi-Fi network explicitly. Otherwise Android may route them over
+ * Client sockets are bound to the Wi-Fi network explicitly. Otherwise, Android may route them over
  * mobile data when the Wi-Fi has no internet access, and the host would be unreachable.
  */
 class WifiSessionTransport(

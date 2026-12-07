@@ -83,15 +83,21 @@ class FeedbackManager(context: Context) {
 
     private fun play(cue: Cue, soundEnabled: Boolean, hapticsEnabled: Boolean) {
         // Sound first: its output path has more latency than the vibrator.
-        if (soundEnabled) playSound(cue)
-        if (hapticsEnabled) vibrate(cue.vibrationTimings)
+        if (soundEnabled) {
+            playSound(cue)
+        }
+        if (hapticsEnabled) {
+            vibrate(cue.vibrationTimings)
+        }
     }
 
     private fun playSound(cue: Cue) {
         val track = tracks[cue] ?: return
         try {
             // Restart from the beginning, also when the same cue is triggered in quick succession.
-            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
+            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                track.stop()
+            }
             track.reloadStaticData()
             track.play()
         } catch (_: Exception) {
@@ -128,13 +134,17 @@ class FeedbackManager(context: Context) {
             .setBufferSizeInBytes(samples.size * 2)
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .build()
-            .also { it.write(samples, 0, samples.size) }
+            .also {
+                it.write(samples, 0, samples.size)
+            }
     } catch (_: Exception) {
         null
     }
 
     fun release() {
-        tracks.values.forEach { bestEffort { it.release() } }
+        tracks.values.forEach {
+            bestEffort { it.release() }
+        }
     }
 
     companion object {

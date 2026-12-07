@@ -127,7 +127,7 @@ class FakeNetwork(
         private val inbox = Channel<IncomingMessage>(Channel.UNLIMITED)
         private val outbox = Channel<Pair<ByteArray, Long>>(Channel.UNLIMITED)
         private val pump: Job = scope.launch {
-            for ((payload, deliverAt) in outbox) {
+            for ([payload, deliverAt] in outbox) {
                 delay((deliverAt - nowMillis()).coerceAtLeast(0).milliseconds)
                 if (peer.open && !blackhole) peer.inbox.trySend(IncomingMessage(payload, peer.clock()))
             }

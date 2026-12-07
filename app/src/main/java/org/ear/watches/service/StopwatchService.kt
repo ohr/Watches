@@ -1,6 +1,7 @@
 package org.ear.watches.service
 
 import org.ear.watches.diagnostics.Diag
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -51,6 +52,10 @@ class StopwatchService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // AppBundleLocaleChanges: no Play Core language download is needed, because the bundle ships
+    // all languages (`bundle { language { enableSplit = false } }` in app/build.gradle.kts).
+    // Gradle lint sees that; the IDE inspection does not evaluate the Kotlin DSL and warns anyway.
+    @SuppressLint("AppBundleLocaleChanges")
     override fun attachBaseContext(base: Context) {
         // Android 13+ applies the per-app language to all contexts; older versions only to
         // AppCompat activities, so localize the notification texts explicitly.
@@ -124,7 +129,9 @@ class StopwatchService : Service() {
         } else {
             0
         }
-        if (!isInForeground) Diag.i(TAG) { "Foreground service started" }
+        if (!isInForeground) {
+            Diag.i(TAG) { "Foreground service started" }
+        }
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
         isInForeground = true
     }

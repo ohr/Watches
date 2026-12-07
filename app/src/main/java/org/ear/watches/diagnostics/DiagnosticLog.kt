@@ -62,7 +62,9 @@ class DiagnosticLog(
         append(" +").append(formatMonotonic(monotonicMillis()))
         append(' ').append('[').append(Thread.currentThread().name).append(']')
         append(' ').append(level.letter).append('/').append(tag).append(": ").append(message)
-        if (error != null) append('\n').append(error.stackTraceToString().trimEnd())
+        if (error != null) {
+            append('\n').append(error.stackTraceToString().trimEnd())
+        }
         append('\n')
     }
 

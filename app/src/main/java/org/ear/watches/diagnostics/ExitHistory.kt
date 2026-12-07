@@ -54,7 +54,9 @@ class ExitHistory(
         dir.mkdirs()
         val lastSeen = seenFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
         val newest = records.maxOfOrNull { it.timestampMillis }
-        if (newest != null) seenFile.writeText(newest.toString())
+        if (newest != null) {
+            seenFile.writeText(newest.toString())
+        }
         if (lastSeen == null) return emptyList()
         val fresh = records.filter { it.timestampMillis > lastSeen }.sortedBy { it.timestampMillis }
         if (fresh.isEmpty()) return fresh

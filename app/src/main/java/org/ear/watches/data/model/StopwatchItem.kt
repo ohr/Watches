@@ -30,6 +30,39 @@ data class StopwatchItem(
     val currentRunLaps: List<LapRecord>
         get() = activeRun?.laps ?: emptyList()
 
+    /** The last lap of the active run, if any. */
+    val lastLap: LapRecord?
+        get() = currentRunLaps.lastOrNull()
+
+    /** The runs in which anything happened, as shown in results and details. */
+    val effectiveRuns: List<Run>
+        get() = runs.filter { it.hasData }
+
+    /** Some run has recorded time or laps (something to share). */
+    val hasRunData: Boolean
+        get() = runs.any { it.hasRecordedTime }
+
+    /** Runs can be deleted only while the watch is stopped. */
+    val canDeleteRuns: Boolean
+        get() = !isRunning && runs.isNotEmpty()
+
+    /** [run] is the latest run (the one a running watch adds time to). */
+    fun isLatestRun(run: Run): Boolean = run.runIndex == effectiveRuns.size
+
+    /** [run] is being timed right now. */
+    fun isTiming(run: Run): Boolean = isRunning && run.isRunning
+
+    /** [run] is the latest run and being timed right now (its duration changes). */
+    fun isLiveRun(run: Run): Boolean = isTiming(run) && isLatestRun(run)
+
+    /** Some lap was taken by a station of shared watches. */
+    val hasLapsFromStations: Boolean
+        get() = runs.any { run -> run.laps.any { it.hasStation } }
+
+    /** Running, or stopped with time in the current run (not after a reset). */
+    val hasTimeInCurrentRun: Boolean
+        get() = isRunning || getElapsedNanos() > 0
+
     /**
      * Returns all [LapRecord]s recorded across all runs in chronological order.
      */
@@ -358,10 +391,20 @@ data class StopwatchItem(
         )
     }
 
+    /** A copy for importing from a backup: a new identity, and not running. */
+    fun asImported(): StopwatchItem = copy(id = UUID.randomUUID().toString(), isRunning = false)
+
     companion object {
+        /** The default color of the watch at [position] in the list (the colors repeat). */
+        fun defaultColor(position: Int): Long = DEFAULT_PASTEL_COLORS[position % DEFAULT_PASTEL_COLORS.size]
+
+        /** A new watch named [name], with the default color for [position]. */
+        fun newAt(position: Int, name: String): StopwatchItem =
+            StopwatchItem(name = name, pastelColorHex = defaultColor(position))
+
         /**
          * Run times of exactly 0 mean "not set" (see [Run.isStarted]); a real timestamp that happens
-         * to be 0 (possible on another device's clock in shared sessions) is stored as 1 ns.
+         * to be 0 (possible on another device's clock in shared sessions) is stored as 1 nanosecond.
          */
         private fun Long.nonZero(): Long = if (this == 0L) 1L else this
 
@@ -457,7 +500,7 @@ data class StopwatchItem(
             minimizedIds: Set<String>
         ): List<StopwatchItem> {
             if (minimizedIds.isEmpty()) return sortStopwatches(stopwatches, autoSortOption)
-            val (minimized, visible) = stopwatches.partition { it.id in minimizedIds }
+            val [minimized, visible] = stopwatches.partition { it.id in minimizedIds }
             return sortStopwatches(visible, autoSortOption) + minimized
         }
     }

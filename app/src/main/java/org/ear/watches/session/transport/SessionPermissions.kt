@@ -32,7 +32,9 @@ object SessionPermissions {
             add("android.permission.BLUETOOTH_ADVERTISE")
             add("android.permission.BLUETOOTH_CONNECT")
         }
-        if (sdkInt >= Build.VERSION_CODES.TIRAMISU) add("android.permission.NEARBY_WIFI_DEVICES")
+        if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
+            add("android.permission.NEARBY_WIFI_DEVICES")
+        }
         if (discovering || sdkInt < Build.VERSION_CODES.S) {
             add(Manifest.permission.ACCESS_COARSE_LOCATION)
             add(Manifest.permission.ACCESS_FINE_LOCATION)

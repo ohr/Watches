@@ -43,8 +43,7 @@ class AppCompatLocaleController : LocaleController {
         val locales = AppCompatDelegate.getApplicationLocales()
         if (locales.isEmpty) return AppLanguage.SYSTEM
         val language = locales[0]?.language ?: return AppLanguage.SYSTEM
-        return AppLanguage.entries.firstOrNull { it.languageTag.isNotEmpty() && it.languageTag == language }
-            ?: AppLanguage.SYSTEM
+        return AppLanguage.fromLanguageTag(language)
     }
 
     override fun apply(language: AppLanguage) {

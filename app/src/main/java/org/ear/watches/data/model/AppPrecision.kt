@@ -22,4 +22,8 @@ enum class AppPrecision(
         delay(refreshMillis.milliseconds)
     }
 
+    companion object {
+        /** By its enum name as stored in settings, or null if unknown. */
+        fun fromName(name: String?): AppPrecision? = entries.find { it.name == name }
+    }
 }

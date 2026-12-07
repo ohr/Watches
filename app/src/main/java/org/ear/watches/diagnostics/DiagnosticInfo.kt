@@ -29,7 +29,7 @@ object DiagnosticInfo {
         appendLine()
         val watches = state.stopwatches
         appendLine(
-            "Watches: ${watches.size}, running ${watches.count { it.isRunning }}, " +
+            "Watches: ${watches.size}, running ${state.runningCount}, " +
                 "minimized ${state.minimizedWatchIds.size}"
         )
         appendLine()

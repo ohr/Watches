@@ -349,7 +349,6 @@ private fun SettingsGroupTitle(title: String) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> SettingDropdown(
     label: String,

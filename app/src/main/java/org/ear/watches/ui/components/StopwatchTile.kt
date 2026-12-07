@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,67 +71,25 @@ fun StopwatchTile(
     onToggleMinimized: ((String) -> Unit)? = null
 ) {
     var showCurrentLapTime by rememberSaveable { mutableStateOf(false) }
-
-    val animatedBorderWidth by animateDpAsState(
-        targetValue = if (isFocused) StopwatchTileDefaults.FocusBorderWidth else 1.dp,
-        label = "animatedBorderWidth"
-    )
-    val animatedBorderColor by animateColorAsState(
-        targetValue = if (isFocused) StopwatchTileDefaults.FocusBorderColor else Color(0x1F000000),
-        label = "animatedBorderColor"
-    )
-
     val cardBackgroundColor = remember(watch.pastelColorHex) { Color(watch.pastelColorHex) }
     val darkContentColor = StopwatchTileDefaults.TileContentColor
-
-    // Performance: the ticker fires up to 60x/s. It is deliberately NOT read in this function's
-    // body (that would re-run the whole tile on every tick). Only the derived time string reads
-    // it, and derivedStateOf notifies its single reader (the time Text) only when the displayed
-    // string actually changes. Stopped watches do not collect the ticker at all.
-    val tick = produceState(initialValue = SystemClock.elapsedRealtimeNanos(), watch.isRunning, tickerFlow) {
-        if (watch.isRunning) {
-            tickerFlow.collect { value = it }
-        }
-    }
     val subsecondSeparator = stringResource(R.string.subsecond_separator)
-    val activeDisplayPrecision = if (watch.isRunning) runningDisplayPrecision else timePrecision
-    val formattedTime = remember(watch, showCurrentLapTime, activeDisplayPrecision, subsecondSeparator) {
-        derivedStateOf {
-            val nowNanos = if (watch.isRunning) tick.value else 0L
-            val currentTotalTime = watch.getElapsedMillis(nowNanos)
-            val lastLapRecordedTotalTime = watch.currentRunLaps.lastOrNull()?.totalTimeMillis ?: 0L
-            val displayedTimeMillis = if (showCurrentLapTime) {
-                (currentTotalTime - lastLapRecordedTotalTime).coerceAtLeast(0L)
-            } else {
-                currentTotalTime
-            }
-            TimeFormatter.formatTime(displayedTimeMillis, activeDisplayPrecision, subsecondSeparator)
-        }
-    }
-
-    val lastLapTime = watch.currentRunLaps.lastOrNull()?.let {
+    val displayPrecision = if (watch.isRunning) runningDisplayPrecision else timePrecision
+    val formattedTime = rememberFormattedTime(watch, tickerFlow, showCurrentLapTime, displayPrecision, subsecondSeparator)
+    val lastLapTime = watch.lastLap?.let {
         TimeFormatter.formatTime(it.lapTimeMillis, timePrecision, subsecondSeparator)
     } ?: "-"
+    // Minimized: the time of the current run in the title row, running or stopped (not after a reset).
+    val headerTime: (() -> String)? = if (minimized && watch.hasTimeInCurrentRun) {
+        { formattedTime.value }
+    } else {
+        null
+    }
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .drawWithCache {
-                val strokePx = animatedBorderWidth.toPx()
-                val color = animatedBorderColor
-                val cornerRadiusPx = 20.dp.toPx()
-                val halfStroke = strokePx / 2f
-                onDrawWithContent {
-                    drawContent()
-                    drawRoundRect(
-                        color = color,
-                        topLeft = Offset(halfStroke, halfStroke),
-                        size = Size(size.width - strokePx, size.height - strokePx),
-                        cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
-                        style = Stroke(width = strokePx)
-                    )
-                }
-            }
+            .animatedFocusBorder(isFocused)
             .pointerInput(watch.id, minimized) {
                 // A minimized watch cannot have the focus.
                 if (!minimized) {
@@ -163,7 +122,7 @@ fun StopwatchTile(
                 minimized = minimized,
                 onToggleMinimized = onToggleMinimized?.let { toggle -> { toggle(watch.id) } },
                 // Minimized: the time of the current run, running or stopped (not after a reset).
-                time = if (minimized && (watch.isRunning || watch.getElapsedNanos() > 0)) ({ formattedTime.value }) else null
+                time = headerTime
             )
             if (minimized) return@Column
 
@@ -196,6 +155,72 @@ fun StopwatchTile(
                 onReset = onReset,
                 onFullReset = onFullReset,
                 onNameRun = onNameRun
+            )
+        }
+    }
+}
+
+/**
+ * The displayed time: total, or since the last lap ([showCurrentLapTime]).
+ *
+ * Performance: the ticker fires up to 60x/s. It is deliberately NOT read in the tile's body (that
+ * would re-run the whole tile on every tick). Only the derived time string reads it, and
+ * derivedStateOf notifies its single reader (the time Text) only when the displayed string
+ * actually changes. Stopped watches do not collect the ticker at all.
+ */
+@Composable
+private fun rememberFormattedTime(
+    watch: StopwatchItem,
+    tickerFlow: StateFlow<Long>,
+    showCurrentLapTime: Boolean,
+    precision: AppPrecision,
+    subsecondSeparator: String
+): State<String> {
+    val tick = produceState(initialValue = SystemClock.elapsedRealtimeNanos(), watch.isRunning, tickerFlow) {
+        if (watch.isRunning) {
+            tickerFlow.collect { value = it }
+        }
+    }
+    return remember(watch, showCurrentLapTime, precision, subsecondSeparator) {
+        derivedStateOf {
+            val nowNanos = if (watch.isRunning) tick.value else 0L
+            TimeFormatter.formatTime(displayedMillis(watch, nowNanos, showCurrentLapTime), precision, subsecondSeparator)
+        }
+    }
+}
+
+private fun displayedMillis(watch: StopwatchItem, nowNanos: Long, sinceLastLap: Boolean): Long {
+    val total = watch.getElapsedMillis(nowNanos)
+    if (!sinceLastLap) {
+        return total
+    }
+    val lastLapTotal = watch.lastLap?.totalTimeMillis ?: 0L
+    return (total - lastLapTotal).coerceAtLeast(0L)
+}
+
+/** Border of the tile: thick and blue while focused (animated), thin and gray otherwise. */
+@Composable
+private fun Modifier.animatedFocusBorder(isFocused: Boolean): Modifier {
+    val width by animateDpAsState(
+        targetValue = if (isFocused) StopwatchTileDefaults.FocusBorderWidth else 1.dp,
+        label = "animatedBorderWidth"
+    )
+    val color by animateColorAsState(
+        targetValue = if (isFocused) StopwatchTileDefaults.FocusBorderColor else Color(0x1F000000),
+        label = "animatedBorderColor"
+    )
+    return drawWithCache {
+        val strokePx = width.toPx()
+        val cornerRadiusPx = 20.dp.toPx()
+        val halfStroke = strokePx / 2f
+        onDrawWithContent {
+            drawContent()
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(halfStroke, halfStroke),
+                size = Size(size.width - strokePx, size.height - strokePx),
+                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+                style = Stroke(width = strokePx)
             )
         }
     }

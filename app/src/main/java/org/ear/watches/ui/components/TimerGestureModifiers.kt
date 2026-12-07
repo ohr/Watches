@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -33,7 +35,9 @@ private fun Modifier.timerButtonSemantics(
     onLongClick: (() -> Unit)? = null
 ): Modifier = semantics(mergeDescendants = true) {
     role = Role.Button
-    if (!enabled) disabled()
+    if (!enabled) {
+        disabled()
+    }
     onClick { if (enabled) onClick(); enabled }
     if (onLongClick != null) {
         onLongClick(label = longClickLabel) { if (enabled) onLongClick(); enabled }
@@ -75,48 +79,26 @@ fun Modifier.onStartInstantPressWithLongPressNaming(
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent()
-                if (!currentEnabled) continue
-                if (event.type == PointerEventType.Press || event.changes.any { it.pressed }) {
-                    event.changes.forEach { it.consume() }
-                    val wasRunning = currentIsRunning
-                    if (wasRunning) {
-                        currentOnPause()
-                        while (true) {
-                            val nextEvent = awaitPointerEvent()
-                            nextEvent.changes.forEach { it.consume() }
-                            if (nextEvent.type == PointerEventType.Release || nextEvent.changes.all { !it.pressed }) {
-                                break
-                            }
-                        }
-                    } else {
-                        currentOnStart()
-                        var isReleased = false
-                        val releasedBeforeTimeout = withTimeoutOrNull(LONG_PRESS_TIMEOUT_MS) {
-                            while (true) {
-                                val nextEvent = awaitPointerEvent()
-                                nextEvent.changes.forEach { it.consume() }
-                                if (nextEvent.type == PointerEventType.Release || nextEvent.changes.all { !it.pressed }) {
-                                    isReleased = true
-                                    break
-                                }
-                            }
-                            true
-                        }
-
-                        val nameSession = currentOnLongPressNameRun
-                        if (releasedBeforeTimeout == null && !isReleased && nameSession != null) {
-                            currentOnLongPressHaptic()
-                            nameSession()
-                            while (true) {
-                                val nextEvent = awaitPointerEvent()
-                                nextEvent.changes.forEach { it.consume() }
-                                if (nextEvent.type == PointerEventType.Release || nextEvent.changes.all { !it.pressed }) {
-                                    break
-                                }
-                            }
-                        }
-                    }
+                if (!currentEnabled || !event.isDown()) {
+                    continue
                 }
+                event.consumeAll()
+                if (currentIsRunning) {
+                    currentOnPause()
+                    awaitRelease()
+                    continue
+                }
+                // Starts at once; held long enough, it also opens run naming (if enabled).
+                currentOnStart()
+                if (releasedBeforeLongPress()) {
+                    continue
+                }
+                currentOnLongPressNameRun?.let { nameRun ->
+                    currentOnLongPressHaptic()
+                    nameRun()
+                }
+                // Still held: the rest of this press must not count as a new one.
+                awaitRelease()
             }
         }
     }
@@ -172,39 +154,43 @@ fun Modifier.onResetInstantPress(
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent()
-                if (!currentEnabled) continue
-                if (event.type == PointerEventType.Press || event.changes.any { it.pressed }) {
-                    event.changes.forEach { it.consume() }
-                    var isReleased = false
-                    val releasedBeforeTimeout = withTimeoutOrNull(LONG_PRESS_TIMEOUT_MS) {
-                        while (true) {
-                            val nextEvent = awaitPointerEvent()
-                            nextEvent.changes.forEach { it.consume() }
-                            if (nextEvent.type == PointerEventType.Release || nextEvent.changes.all { !it.pressed }) {
-                                isReleased = true
-                                break
-                            }
-                        }
-                        true
-                    }
-
-                    if (releasedBeforeTimeout != null) {
-                        if (isReleased) {
-                            currentOnReset()
-                        }
-                    } else {
-                        currentOnLongPressHaptic()
-                        currentOnFullReset()
-                        while (true) {
-                            val nextEvent = awaitPointerEvent()
-                            nextEvent.changes.forEach { it.consume() }
-                            if (nextEvent.type == PointerEventType.Release || nextEvent.changes.all { !it.pressed }) {
-                                break
-                            }
-                        }
-                    }
+                if (!currentEnabled || !event.isDown()) {
+                    continue
+                }
+                event.consumeAll()
+                // Short press: reset on release. Long press: full reset at once.
+                if (releasedBeforeLongPress()) {
+                    currentOnReset()
+                } else {
+                    currentOnLongPressHaptic()
+                    currentOnFullReset()
+                    awaitRelease()
                 }
             }
         }
     }
 }
+
+private fun PointerEvent.isDown() = type == PointerEventType.Press || changes.any { it.pressed }
+
+private fun PointerEvent.isUp() = type == PointerEventType.Release || changes.all { !it.pressed }
+
+private fun PointerEvent.consumeAll() = changes.forEach { it.consume() }
+
+/** Waits until the finger is lifted, consuming everything until then. */
+private suspend fun AwaitPointerEventScope.awaitRelease() {
+    while (true) {
+        val event = awaitPointerEvent()
+        event.consumeAll()
+        if (event.isUp()) {
+            return
+        }
+    }
+}
+
+/** True if the finger is lifted within the long-press time, false if it is still held. */
+private suspend fun AwaitPointerEventScope.releasedBeforeLongPress(): Boolean =
+    withTimeoutOrNull(LONG_PRESS_TIMEOUT_MS) {
+        awaitRelease()
+        true
+    } ?: false

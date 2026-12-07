@@ -1,5 +1,6 @@
 package org.ear.watches
 
+import org.ear.watches.data.model.AppSettings
 import org.ear.watches.diagnostics.Diag
 import android.Manifest
 import android.content.Intent
@@ -65,7 +66,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val uiState by viewModel.uiState.collectAsState()
 
-            val anyRunning = uiState.stopwatches.any { it.isRunning }
+            val anyRunning = uiState.anyRunning
             LaunchedEffect(anyRunning) {
                 if (anyRunning && viewModel.uiState.value.settings.showRunningNotification) {
                     requestNotificationPermissionOnce()
@@ -162,38 +163,52 @@ class MainActivity : AppCompatActivity() {
         when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> {
                 if (event.repeatCount == 0) {
-                    val wasRunning = viewModel.uiState.value.stopwatches.any { it.isRunning }
-                    viewModel.handleVolumeUp()
-                    if (wasRunning) {
-                        feedbackManager.playLap(settings.soundEnabled, settings.hapticsEnabled)
-                    } else {
-                        feedbackManager.playStart(settings.soundEnabled, settings.hapticsEnabled)
-                    }
+                    onVolumeUp(settings)
                 }
                 return true
             }
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
                 if (event.repeatCount == 0) {
-                    volumeDownResetArmed = false
-                    if (viewModel.handleVolumeDown()) {
-                        feedbackManager.playStop(settings.soundEnabled, settings.hapticsEnabled)
-                    } else {
-                        volumeDownResetArmed = true
-                    }
-                } else if (volumeDownResetArmed &&
-                    (event.isLongPress || event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout())
-                ) {
-                    volumeDownResetArmed = false
-                    if (viewModel.handleVolumeDownLongPress()) {
-                        feedbackManager.playReset(settings.soundEnabled, settings.hapticsEnabled)
-                    }
+                    onVolumeDown(settings)
+                } else if (volumeDownResetArmed && isHeldLong(event)) {
+                    onVolumeDownHeld(settings)
                 }
                 return true
             }
         }
-
         return super.onKeyDown(keyCode, event)
     }
+
+    /** Starts all watches, or laps the target watch when something is running. */
+    private fun onVolumeUp(settings: AppSettings) {
+        val wasRunning = viewModel.uiState.value.anyRunning
+        viewModel.handleVolumeUp()
+        if (wasRunning) {
+            feedbackManager.playLap(settings.soundEnabled, settings.hapticsEnabled)
+        } else {
+            feedbackManager.playStart(settings.soundEnabled, settings.hapticsEnabled)
+        }
+    }
+
+    /** Stops the target watch; with nothing running, holding the key will reset all. */
+    private fun onVolumeDown(settings: AppSettings) {
+        volumeDownResetArmed = false
+        if (viewModel.handleVolumeDown()) {
+            feedbackManager.playStop(settings.soundEnabled, settings.hapticsEnabled)
+        } else {
+            volumeDownResetArmed = true
+        }
+    }
+
+    private fun onVolumeDownHeld(settings: AppSettings) {
+        volumeDownResetArmed = false
+        if (viewModel.handleVolumeDownLongPress()) {
+            feedbackManager.playReset(settings.soundEnabled, settings.hapticsEnabled)
+        }
+    }
+
+    private fun isHeldLong(event: KeyEvent): Boolean =
+        event.isLongPress || event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout()
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
         val settings = viewModel.uiState.value.settings

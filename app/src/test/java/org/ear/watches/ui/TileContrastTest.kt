@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test
 class TileContrastTest {
 
     private fun contrast(a: Color, b: Color): Double {
-        val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
+        val [light, dark] = listOf(a.luminance(), b.luminance()).sortedDescending()
         return (light + 0.05) / (dark + 0.05)
     }
 
@@ -28,7 +28,7 @@ class TileContrastTest {
             "pace slower" to StopwatchTileDefaults.PaceSlowerColor,
             "delete icon" to StopwatchTileDefaults.DeleteIconColor
         )
-        foregrounds.forEach { (name, fg) ->
+        foregrounds.forEach { [name, fg] ->
             pastels.forEach { bg ->
                 val ratio = contrast(fg, bg)
                 assertTrue(ratio >= 4.5, "$name on ${bg.value.toString(16)}: $ratio")

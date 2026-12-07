@@ -104,8 +104,8 @@ fun GlobalControlBar(
     onClearAll: () -> Unit = {}
 ) {
     val hasWatches = uiState.stopwatches.isNotEmpty()
-    val anyRunning = uiState.stopwatches.any { it.isRunning }
-    val allStopped = uiState.stopwatches.none { it.isRunning }
+    val anyRunning = uiState.anyRunning
+    val allStopped = !uiState.anyRunning
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -176,7 +176,6 @@ fun GlobalControlBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GlobalControlBarHeader(
     onShareResults: () -> Unit,

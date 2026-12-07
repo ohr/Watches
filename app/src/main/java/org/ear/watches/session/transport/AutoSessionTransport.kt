@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * - The host offers the session on every available transport at once (Wi-Fi and Nearby), so
  *   each client can use whatever works for it. While serving, it checks every
- *   [hostRecheckInterval]: a transport that becomes available is added (e.g. Wi-Fi switched on
+ *   [hostRecheckInterval]: transport that becomes available is added (e.g. Wi-Fi switched on
  *   after starting on Nearby), one that is no longer usable is restarted (e.g. a new Wi-Fi).
  * - A client first looks for the host on Wi-Fi (briefly), then via Nearby. Connected via Nearby,
  *   it is told when the host can be found on Wi-Fi as well ([findBetter]); the controller only
@@ -56,7 +56,7 @@ class AutoSessionTransport(
         discover(sessionId, timeout, lastResort = emptySet())
 
     override suspend fun discover(sessionId: String, timeout: Duration, lastResort: Set<TransportKind>): HostEndpoint? {
-        val (others, last) = transports.partition { it.kind !in lastResort }
+        val [others, last] = transports.partition { it.kind !in lastResort }
         for (transport in others + last) {
             if (!transport.isAvailable()) continue
             // Wi-Fi only briefly: Nearby is the fallback and needs its time.
@@ -114,7 +114,7 @@ class AutoSessionTransport(
 
         /** Stops the transports clients can no longer reach, so [startMissing] restarts them. */
         private suspend fun dropUnusable() {
-            for ((transport, session) in synchronized(running) { running.toList() }) {
+            for ([transport, session] in synchronized(running) { running.toList() }) {
                 if (session.isUsable()) continue
                 Diag.i(TAG) { "${transport.kind} no longer reachable at ${session.endpoint}: restarting" }
                 session.close()
@@ -143,7 +143,9 @@ class AutoSessionTransport(
             val current = synchronized(running) { running.values.toList() }
             forwarding.keys.filter { it !in current }.forEach { forwarding.remove(it)?.cancel() }
             for (session in current) {
-                if (session !in forwarding) forwarding[session] = launch { session.peers.collect { send(it) } }
+                if (session !in forwarding) {
+                    forwarding[session] = launch { session.peers.collect { send(it) } }
+                }
             }
         }
 
@@ -162,7 +164,7 @@ class AutoSessionTransport(
         /** How long a client looks on Wi-Fi before trying Nearby. */
         val WIFI_DISCOVERY_TIMEOUT = 4.seconds
 
-        /** How often a host checks whether a transport became available or unusable. */
+        /** How often a host checks whether transport became available or unusable. */
         val HOST_RECHECK_INTERVAL = 5.seconds
     }
 }

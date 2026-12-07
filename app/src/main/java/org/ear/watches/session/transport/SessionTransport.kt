@@ -16,7 +16,7 @@ import kotlin.time.Duration
  * device may use Wi-Fi for one connection and Nearby for the next one.
  *
  * Messages are delivered reliably and in order per link. Lost connections are expected (devices
- * walk out of range during a race): callers reconnect and resynchronise, nothing here retries.
+ * walk out of range during a race): callers reconnect and resynchronize, nothing here retries.
  */
 interface SessionTransport {
     val kind: TransportKind

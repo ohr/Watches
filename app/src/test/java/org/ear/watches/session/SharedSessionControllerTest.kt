@@ -181,7 +181,7 @@ class SharedSessionControllerTest {
 
         s.host.leave()
         assertEquals(State.Idle, s.host.state.value)
-        assertTrue(s.host.host()) // can host again afterwards
+        assertTrue(s.host.host()) // can host again afterward
     }
 
     @Test

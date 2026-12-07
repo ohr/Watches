@@ -19,8 +19,8 @@ class FeedbackCueTest {
     fun startRises_stopFalls() {
         val start = Cue.START.tones.map { it.frequencyHz }
         val stop = Cue.STOP.tones.map { it.frequencyHz }
-        assertTrue(start.zipWithNext().all { (a, b) -> b > a }, "Start should rise: $start")
-        assertTrue(stop.zipWithNext().all { (a, b) -> b < a }, "Stop should fall: $stop")
+        assertTrue(start.zipWithNext().all { [a, b] -> b > a }, "Start should rise: $start")
+        assertTrue(stop.zipWithNext().all { [a, b] -> b < a }, "Stop should fall: $stop")
     }
 
     @Test

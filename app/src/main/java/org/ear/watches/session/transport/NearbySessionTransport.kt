@@ -110,8 +110,8 @@ class NearbySessionTransport(
         }
         val wanted = advertisedName(sessionId)
         return withTimeoutOrNull(timeout) {
-            discoveredEndpoints().firstOrNull { (_, info) -> info.endpointName == wanted }
-                ?.let { (endpointId, _) -> HostEndpoint.Nearby(wanted, endpointId) }
+            discoveredEndpoints().firstOrNull { [_, info] -> info.endpointName == wanted }
+                ?.let { [endpointId, _] -> HostEndpoint.Nearby(wanted, endpointId) }
         }
     }
 
@@ -168,7 +168,7 @@ class NearbySessionTransport(
     }
 
     private suspend fun discoverByName(name: String): String? = withTimeoutOrNull(CONNECT_TIMEOUT) {
-        discoveredEndpoints().firstOrNull { (_, info) -> info.endpointName == name }?.first
+        discoveredEndpoints().firstOrNull { [_, info] -> info.endpointName == name }?.first
     }
 
     companion object {
@@ -248,7 +248,9 @@ internal class NearbyPeerLink(
 internal suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
     addOnSuccessListener { if (continuation.isActive) continuation.resume(it) }
     addOnFailureListener {
-        if (continuation.isActive) continuation.resumeWithException(IOException(it.message ?: it.toString(), it))
+        if (continuation.isActive) {
+            continuation.resumeWithException(IOException(it.message ?: it.toString(), it))
+        }
     }
     addOnCanceledListener { if (continuation.isActive) continuation.cancel() }
 }

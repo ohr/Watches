@@ -124,7 +124,9 @@ class NsdSessionDiscovery(context: Context) {
                 }
 
                 override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
-                    if (continuation.isActive) continuation.resume(null)
+                    if (continuation.isActive) {
+                        continuation.resume(null)
+                    }
                 }
 
                 override fun onServiceLost() = Unit
@@ -145,7 +147,9 @@ class NsdSessionDiscovery(context: Context) {
                 }
 
                 override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                    if (continuation.isActive) continuation.resume(null)
+                    if (continuation.isActive) {
+                        continuation.resume(null)
+                    }
                 }
             })
         }

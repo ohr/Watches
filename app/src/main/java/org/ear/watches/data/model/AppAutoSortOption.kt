@@ -22,6 +22,15 @@ enum class AppAutoSortOption(
         compareBy(String.CASE_INSENSITIVE_ORDER) { watch -> watch.name }
     );
 
+    /** The watches keep the order the user gave them. */
+    val isManualOrder: Boolean get() = this == NONE
+
+    companion object {
+        /** Stored by its code or (older versions) its enum name; unknown values mean [NONE]. */
+        fun fromStored(value: String): AppAutoSortOption =
+            entries.find { it.code == value || it.name == value } ?: NONE
+    }
+
     fun sort(stopwatches: List<StopwatchItem>): List<StopwatchItem> {
         return comparator?.let { stopwatches.sortedWith(it) } ?: stopwatches
     }

@@ -199,31 +199,48 @@ object SettingsLegacyMigration : DataMigration<Preferences> {
      * older JSON versions did not contain are taken from the legacy keys.
      */
     internal fun mergeLegacySettings(preferences: Preferences): AppSettings {
-        val jsonObject = preferences[SettingsRepository.APP_SETTINGS_JSON]
-            ?.let { runCatching { SettingsRepository.json.parseToJsonElement(it).jsonObject }.getOrNull() }
-        val decoded = jsonObject
-            ?.let { runCatching { SettingsRepository.json.decodeFromJsonElement(AppSettings.serializer(), it) }.getOrNull() }
-            ?: return fromLegacyKeys(preferences)
-
+        val jsonObject = settingsJson(preferences)
+        val decoded = jsonObject?.let(::decodeSettings) ?: return fromLegacyKeys(preferences)
         val legacySoundHaptics = preferences[LEGACY_SOUND_HAPTICS_ENABLED]
-        fun has(field: String) = jsonObject.containsKey(field)
+
+        /** The JSON value if the JSON has [field], else the legacy value (if there is one). */
+        fun <T> jsonOrLegacy(field: String, fromJson: T, legacy: T?): T {
+            if (jsonObject.containsKey(field)) {
+                return fromJson
+            }
+            return legacy ?: fromJson
+        }
 
         return decoded.copy(
-            soundEnabled = if (has("soundEnabled")) decoded.soundEnabled
-            else preferences[SOUND_ENABLED] ?: legacySoundHaptics ?: decoded.soundEnabled,
-            hapticsEnabled = if (has("hapticsEnabled")) decoded.hapticsEnabled
-            else preferences[HAPTICS_ENABLED] ?: legacySoundHaptics ?: decoded.hapticsEnabled,
-            keepScreenOnWhileRunning = if (has("keepScreenOnWhileRunning")) decoded.keepScreenOnWhileRunning
-            else preferences[KEEP_SCREEN_ON_WHILE_RUNNING] ?: decoded.keepScreenOnWhileRunning,
-            useDynamicColor = if (has("useDynamicColor")) decoded.useDynamicColor
-            else preferences[USE_DYNAMIC_COLOR] ?: decoded.useDynamicColor,
-            autoSortOption = when {
-                has("autoSortOption") -> decoded.autoSortOption
-                jsonObject.booleanField("autoSortEnabled") == true -> AppAutoSortOption.BY_FASTEST_LAP
-                else -> legacyAutoSortOption(preferences) ?: decoded.autoSortOption
-            }
+            soundEnabled = jsonOrLegacy(
+                "soundEnabled", decoded.soundEnabled, preferences[SOUND_ENABLED] ?: legacySoundHaptics
+            ),
+            hapticsEnabled = jsonOrLegacy(
+                "hapticsEnabled", decoded.hapticsEnabled, preferences[HAPTICS_ENABLED] ?: legacySoundHaptics
+            ),
+            keepScreenOnWhileRunning = jsonOrLegacy(
+                "keepScreenOnWhileRunning", decoded.keepScreenOnWhileRunning, preferences[KEEP_SCREEN_ON_WHILE_RUNNING]
+            ),
+            useDynamicColor = jsonOrLegacy("useDynamicColor", decoded.useDynamicColor, preferences[USE_DYNAMIC_COLOR]),
+            autoSortOption = mergedAutoSortOption(jsonObject, decoded, preferences)
         )
     }
+
+    private fun settingsJson(preferences: Preferences): JsonObject? {
+        val text = preferences[SettingsRepository.APP_SETTINGS_JSON] ?: return null
+        return runCatching { SettingsRepository.json.parseToJsonElement(text).jsonObject }.getOrNull()
+    }
+
+    private fun decodeSettings(jsonObject: JsonObject): AppSettings? =
+        runCatching { SettingsRepository.json.decodeFromJsonElement(AppSettings.serializer(), jsonObject) }.getOrNull()
+
+    /** Auto sort: the JSON's option, else its older "autoSortEnabled" flag, else the legacy key. */
+    private fun mergedAutoSortOption(jsonObject: JsonObject, decoded: AppSettings, preferences: Preferences): AppAutoSortOption =
+        when {
+            jsonObject.containsKey("autoSortOption") -> decoded.autoSortOption
+            jsonObject.booleanField("autoSortEnabled") == true -> AppAutoSortOption.BY_FASTEST_LAP
+            else -> legacyAutoSortOption(preferences) ?: decoded.autoSortOption
+        }
 
     private fun fromLegacyKeys(preferences: Preferences): AppSettings {
         val defaults = AppSettings()
@@ -235,7 +252,7 @@ object SettingsLegacyMigration : DataMigration<Preferences> {
             runningDisplayPrecision = preferences[RUNNING_DISPLAY_PRECISION].toPrecision() ?: defaults.runningDisplayPrecision,
             timePrecision = preferences[TIME_PRECISION].toPrecision() ?: defaults.timePrecision,
             autoSortOption = legacyAutoSortOption(preferences) ?: defaults.autoSortOption,
-            language = AppLanguage.entries.find { it.name == preferences[APP_LANGUAGE] } ?: defaults.language,
+            language = AppLanguage.fromName(preferences[APP_LANGUAGE]) ?: defaults.language,
             keepScreenOnWhileRunning = preferences[KEEP_SCREEN_ON_WHILE_RUNNING] ?: defaults.keepScreenOnWhileRunning,
             useDynamicColor = preferences[USE_DYNAMIC_COLOR] ?: defaults.useDynamicColor
         )
@@ -244,7 +261,7 @@ object SettingsLegacyMigration : DataMigration<Preferences> {
     private fun legacyAutoSortOption(preferences: Preferences): AppAutoSortOption? {
         val option = preferences[AUTO_SORT_OPTION]
         if (option != null) {
-            return AppAutoSortOption.entries.find { it.code == option || it.name == option } ?: AppAutoSortOption.NONE
+            return AppAutoSortOption.fromStored(option)
         }
         return when (preferences[AUTO_SORT_ENABLED]) {
             true -> AppAutoSortOption.BY_FASTEST_LAP
@@ -253,7 +270,7 @@ object SettingsLegacyMigration : DataMigration<Preferences> {
         }
     }
 
-    private fun String?.toPrecision(): AppPrecision? = this?.let { name -> AppPrecision.entries.find { it.name == name } }
+    private fun String?.toPrecision(): AppPrecision? = AppPrecision.fromName(this)
 
     private fun JsonObject.booleanField(name: String): Boolean? =
         runCatching { this[name]?.jsonPrimitive?.booleanOrNull }.getOrNull()

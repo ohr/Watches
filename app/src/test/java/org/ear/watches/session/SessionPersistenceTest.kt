@@ -45,7 +45,7 @@ private class MemoryStore : SessionStore {
 
 /**
  * A session continues after the app was killed: each controller runs in its own scope, which is
- * cancelled to simulate the process dying; a new controller then restores from the same store.
+ * canceled to simulate the process dying; a new controller then restores from the same store.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Timeout(value = 30, unit = TimeUnit.SECONDS)

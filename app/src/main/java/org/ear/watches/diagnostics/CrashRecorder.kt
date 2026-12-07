@@ -16,7 +16,7 @@ class CrashRecorder(
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val keep: Int = 5
 ) {
-    /** Installs itself in front of the existing handler, which still runs afterwards. */
+    /** Installs itself in front of the existing handler, which still runs afterward. */
     fun install() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->

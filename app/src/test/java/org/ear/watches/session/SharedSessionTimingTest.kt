@@ -134,7 +134,7 @@ class SharedSessionTimingTest {
         assertEquals(listOf("200 m", "Start", "200 m"), laps.map { it.sourceStation })
         assertEquals(listOf(1, 2, 3), laps.map { it.lapNumber })
         val expected = listOf(lap1, hostLapAt, lap2)
-        laps.zip(expected).forEach { (lap, truth) ->
+        laps.zip(expected).forEach { [lap, truth] ->
             assertTrue(abs(lap.totalTimeNanos - truth) < 3 * MS, "lap ${lap.lapNumber}: ${lap.totalTimeNanos / 1e6} vs ${truth / 1e6} ms")
         }
         // And the client ends up with the same merged result.

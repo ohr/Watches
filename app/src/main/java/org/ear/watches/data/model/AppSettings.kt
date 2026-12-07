@@ -44,4 +44,25 @@ data class AppSettings(
     /** Saved as "proposedSessionNames" by older versions (a run used to be called a session). */
     @JsonNames("proposedSessionNames")
     val proposedRunNames: List<String> = emptyList()
-)
+) {
+    fun withProposedAthleteName(name: String): AppSettings =
+        if (name in proposedAthleteNames) {
+            this
+        } else {
+            copy(proposedAthleteNames = proposedAthleteNames + name)
+        }
+
+    fun withoutProposedAthleteName(name: String): AppSettings = copy(proposedAthleteNames = proposedAthleteNames - name)
+
+    fun withProposedRunName(name: String): AppSettings =
+        if (name in proposedRunNames) {
+            this
+        } else {
+            copy(proposedRunNames = proposedRunNames + name)
+        }
+
+    fun withoutProposedRunName(name: String): AppSettings = copy(proposedRunNames = proposedRunNames - name)
+
+    /** The watches keep the order the user gave them (no automatic sorting). */
+    val usesManualOrder: Boolean get() = autoSortOption.isManualOrder
+}

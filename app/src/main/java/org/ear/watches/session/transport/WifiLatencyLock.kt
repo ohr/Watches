@@ -19,6 +19,8 @@ class WifiLatencyLock(context: Context) : SharedSessionController.LatencyLock {
     override fun acquire() = lock.acquire()
 
     override fun release() {
-        if (lock.isHeld) lock.release()
+        if (lock.isHeld) {
+            lock.release()
+        }
     }
 }

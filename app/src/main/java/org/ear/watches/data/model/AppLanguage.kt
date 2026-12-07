@@ -16,5 +16,14 @@ enum class AppLanguage(
     SYSTEM("", R.string.language_system_default),
     ENGLISH("en", R.string.language_english),
     GERMAN("de", R.string.language_german),
-    FRENCH("fr", R.string.language_french)
+    FRENCH("fr", R.string.language_french);
+
+    companion object {
+        /** By its enum name as stored in settings, or null if unknown. */
+        fun fromName(name: String?): AppLanguage? = entries.find { it.name == name }
+
+        /** The language with this [tag] (e.g. "de"), or [SYSTEM] if there is none. */
+        fun fromLanguageTag(tag: String): AppLanguage =
+            entries.firstOrNull { it.languageTag.isNotEmpty() && it.languageTag == tag } ?: SYSTEM
+    }
 }

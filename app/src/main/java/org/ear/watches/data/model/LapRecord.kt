@@ -26,4 +26,10 @@ data class LapRecord(
     val lapTimeMillis: Long get() = lapTimeNanos / 1_000_000L
     val totalTimeMillis: Long get() = totalTimeNanos / 1_000_000L
     val lapDeltaMillis: Long? get() = lapDeltaNanos?.let { it / 1_000_000L }
+
+    /** Taken by a station of shared watches. */
+    val hasStation: Boolean get() = sourceStation != null
+
+    /** Shared watches: there is a station or a "provisional" mark to show with this lap. */
+    val hasSourceInfo: Boolean get() = hasStation || provisional
 }

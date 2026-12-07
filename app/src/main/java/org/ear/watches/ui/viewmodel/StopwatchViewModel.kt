@@ -27,7 +27,6 @@ import org.ear.watches.data.model.AppLanguage
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.AppSettings
 import org.ear.watches.data.model.AppThemeMode
-import org.ear.watches.data.model.PersistedStopwatchState
 import org.ear.watches.data.model.SessionUiInfo
 import org.ear.watches.data.model.StopwatchBackupPayload
 import org.ear.watches.data.model.StopwatchItem
@@ -40,7 +39,6 @@ import org.ear.watches.session.SessionTiming
 import org.ear.watches.session.timeline.SessionEvent
 import org.ear.watches.util.LocaleController
 import org.ear.watches.util.StopwatchBackupHelper
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration
@@ -128,9 +126,11 @@ class StopwatchViewModel(
             timing.watches.collect { view ->
                 if (view == null) return@collect
                 // Also when the session just ended: its final state stays as local watches.
-                updateWatchesState { view.watches }
+                _uiState.update { state -> state.withWatches { view.watches } }
                 val info = if (view.active) SessionUiInfo(isHost = timing.isHost) else null
-                if (_uiState.value.session != info) _uiState.update { it.copy(session = info) }
+                if (_uiState.value.session != info) {
+                    _uiState.update { it.copy(session = info) }
+                }
                 checkTicker()
             }
         }
@@ -155,7 +155,9 @@ class StopwatchViewModel(
      */
     private fun editInSession(transform: (List<StopwatchItem>) -> List<StopwatchItem>): Boolean {
         val active = activeSession ?: return false
-        if (active.isHost) active.editRoster(transform)
+        if (active.isHost) {
+            active.editRoster(transform)
+        }
         return true
     }
 
@@ -175,25 +177,8 @@ class StopwatchViewModel(
     private suspend fun restorePersistedState(store: StopwatchStateStore) {
         val restored = store.load() ?: return
         if (restored.stopwatches.isEmpty()) return
-        _uiState.update { state ->
-            // Keep anything the user created while the restore was in flight.
-            val restoredIds = restored.stopwatches.mapTo(HashSet()) { it.id }
-            val combined = restored.stopwatches + state.stopwatches.filterNot { it.id in restoredIds }
-            val focusedId = restored.focusedWatchId?.takeIf { id -> combined.any { it.id == id } }
-                ?: state.activeFocusedWatchId
-            state.copy(
-                stopwatches = combined,
-                activeFocusedWatchId = focusedId,
-                minimizedWatchIds = state.minimizedWatchIds + restored.minimizedWatchIds
-            ).applyFocusAndSort(newFocusedId = focusedId)
-        }
+        _uiState.update { it.mergedWith(restored) }
     }
-
-    private fun StopwatchUiState.toPersistedState() = PersistedStopwatchState(
-        focusedWatchId = activeFocusedWatchId,
-        stopwatches = stopwatches,
-        minimizedWatchIds = minimizedWatchIds.toList()
-    )
 
     @OptIn(FlowPreview::class)
     private suspend fun observeAndPersist(store: StopwatchStateStore) {
@@ -220,23 +205,24 @@ class StopwatchViewModel(
             viewModelScope.launch(dispatcher) {
                 settingsRepository.settingsFlow.collect { stored ->
                     val language = localeController?.resolve(stored.language) ?: stored.language
-                    _uiState.update { state ->
-                        state.copy(settings = stored.copy(language = language))
-                            .applyFocusAndSort()
+                    _uiState.update { it.withSettings(stored.copy(language = language)) }
+                    if (language != stored.language) {
+                        settingsRepository.setAppLanguage(language)
                     }
-                    if (language != stored.language) settingsRepository.setAppLanguage(language)
                 }
             }
         }
     }
 
     private fun checkTicker() {
-        val anyRunning = _uiState.value.stopwatches.any { watch -> watch.isRunning }
+        val anyRunning = _uiState.value.anyRunning
         if (anyRunning && isUiVisible) {
             if (tickerJob?.isActive != true) {
                 tickerJob = viewModelScope.launch(Dispatchers.Default) {
                     while (coroutineContext.isActive) {
-                        if (!isUiVisible || !_uiState.value.stopwatches.any { it.isRunning }) break
+                        if (!isUiVisible || !_uiState.value.anyRunning) {
+                            break
+                        }
                         _uiState.value.settings.runningDisplayPrecision.delayRefresh()
                         _tickerFlow.value = timeProvider.currentTimeNanos()
                     }
@@ -248,146 +234,56 @@ class StopwatchViewModel(
         }
     }
 
-    private fun StopwatchUiState.applyFocusAndSort(
-        newFocusedId: String? = activeFocusedWatchId
-    ): StopwatchUiState {
-        // A minimized watch never has the focus.
-        val determinedFocusedId = newFocusedId?.takeUnless { isMinimized(it) }
-            ?: StopwatchItem.calculateNextFocusedWatchId(visibleStopwatches, activeFocusedWatchId?.takeUnless { isMinimized(it) })
-
-        return copy(
-            stopwatches = StopwatchItem.arrangeStopwatches(stopwatches, settings.autoSortOption, minimizedWatchIds),
-            activeFocusedWatchId = determinedFocusedId
-        )
-    }
-
     /**
      * Minimizes the watch (title row only, at the end of the list) or shows it again. Local to
      * this device; in shared watches it keeps being synchronized.
      */
     fun toggleMinimized(id: String) {
         Diag.i(TAG) { "Toggle minimized $id" }
-        _uiState.update { state ->
-            val minimized = if (state.isMinimized(id)) state.minimizedWatchIds - id else state.minimizedWatchIds + id
-            val focus = state.activeFocusedWatchId.takeUnless { it == id }
-            state.copy(minimizedWatchIds = minimized, activeFocusedWatchId = focus).applyFocusAndSort(newFocusedId = focus)
-        }
+        _uiState.update { it.withMinimizedToggled(id) }
     }
 
     fun addStopwatch(defaultNamePrefix: String, name: String? = null, colorHex: Long? = null) {
         Diag.i(TAG) { "Add watch" }
-        if (editInSession { roster ->
-                val count = roster.size
-                roster + StopwatchItem(
-                    name = name?.takeIf { it.isNotBlank() } ?: "$defaultNamePrefix ${count + 1}",
-                    pastelColorHex = colorHex ?: StopwatchItem.DEFAULT_PASTEL_COLORS[count % StopwatchItem.DEFAULT_PASTEL_COLORS.size]
-                )
-            }
-        ) return
-        _uiState.update { state ->
-            val count = state.stopwatches.size
-            val defaultName = name?.takeIf { it.isNotBlank() } ?: "$defaultNamePrefix ${count + 1}"
-            val color = colorHex ?: StopwatchItem.DEFAULT_PASTEL_COLORS[count % StopwatchItem.DEFAULT_PASTEL_COLORS.size]
-
-            val newItem = StopwatchItem(
-                name = defaultName,
-                pastelColorHex = color
-            )
-            val newList = state.stopwatches + newItem
-            val newFocusedId = state.activeFocusedWatchId ?: newItem.id
-
-            state.copy(stopwatches = newList, activeFocusedWatchId = newFocusedId)
-                .applyFocusAndSort(newFocusedId = newFocusedId)
+        addWatches { existing ->
+            val watchName = name?.takeIf { it.isNotBlank() } ?: "$defaultNamePrefix ${existing + 1}"
+            listOf(StopwatchItem(name = watchName, pastelColorHex = colorHex ?: StopwatchItem.defaultColor(existing)))
         }
     }
 
     fun batchAddStopwatches(count: Int, namePrefix: String) {
         Diag.i(TAG) { "Batch add $count watches" }
         if (count <= 0) return
-        if (editInSession { roster ->
-                roster + (1..count).map { index ->
-                    val totalNumber = roster.size + index
-                    StopwatchItem(
-                        name = "$namePrefix $totalNumber",
-                        pastelColorHex = StopwatchItem.DEFAULT_PASTEL_COLORS[(totalNumber - 1) % StopwatchItem.DEFAULT_PASTEL_COLORS.size]
-                    )
-                }
-            }
-        ) return
-        _uiState.update { state ->
-            val existingCount = state.stopwatches.size
-            val newItems = (1..count).map { index ->
-                val totalNumber = existingCount + index
-                val name = "$namePrefix $totalNumber"
-                val color = StopwatchItem.DEFAULT_PASTEL_COLORS[(totalNumber - 1) % StopwatchItem.DEFAULT_PASTEL_COLORS.size]
-                StopwatchItem(
-                    name = name,
-                    pastelColorHex = color
-                )
-            }
-            val newList = state.stopwatches + newItems
-            val newFocusedId = state.activeFocusedWatchId ?: newItems.first().id
-
-            state.copy(stopwatches = newList, activeFocusedWatchId = newFocusedId)
-                .applyFocusAndSort(newFocusedId = newFocusedId)
+        addWatches { existing ->
+            (existing until existing + count).map { position -> StopwatchItem.newAt(position, "$namePrefix ${position + 1}") }
         }
     }
 
     fun batchAddStopwatchesWithNames(names: List<String>) {
         Diag.i(TAG) { "Batch add ${names.size} named watches" }
         if (names.isEmpty()) return
-        if (editInSession { roster ->
-                roster + names.mapIndexed { index, name ->
-                    StopwatchItem(
-                        name = name,
-                        pastelColorHex = StopwatchItem.DEFAULT_PASTEL_COLORS[(roster.size + index) % StopwatchItem.DEFAULT_PASTEL_COLORS.size]
-                    )
-                }
-            }
-        ) return
-        _uiState.update { state ->
-            val existingCount = state.stopwatches.size
-            val newItems = names.mapIndexed { index, name ->
-                val totalNumber = existingCount + index
-                val color = StopwatchItem.DEFAULT_PASTEL_COLORS[totalNumber % StopwatchItem.DEFAULT_PASTEL_COLORS.size]
-                StopwatchItem(
-                    name = name,
-                    pastelColorHex = color
-                )
-            }
-            val newList = state.stopwatches + newItems
-            val newFocusedId = state.activeFocusedWatchId ?: newItems.first().id
+        addWatches { existing -> names.mapIndexed { index, name -> StopwatchItem.newAt(existing + index, name) } }
+    }
 
-            state.copy(stopwatches = newList, activeFocusedWatchId = newFocusedId)
-                .applyFocusAndSort(newFocusedId = newFocusedId)
+    /** Adds the watches [create] makes for a list of `existingCount` watches (on the host in a session). */
+    private fun addWatches(create: (existingCount: Int) -> List<StopwatchItem>) {
+        if (editInSession { roster -> roster + create(roster.size) }) {
+            return
         }
+        _uiState.update { it.withAddedWatches(create(it.stopwatches.size)) }
     }
 
     fun deleteStopwatch(id: String) {
         Diag.i(TAG) { "Delete watch $id" }
         if (editInSession { roster -> roster.filterNot { it.id == id } }) return
-        _uiState.update { state ->
-            val newList = state.stopwatches.filterNot { it.id == id }
-            val focusCandidate = if (state.activeFocusedWatchId == id) null else state.activeFocusedWatchId
-            val remaining = state.copy(stopwatches = newList, minimizedWatchIds = state.minimizedWatchIds - id)
-            val nextFocusedId = focusCandidate ?: StopwatchItem.calculateNextFocusedWatchId(remaining.visibleStopwatches)
-
-            remaining.copy(activeFocusedWatchId = nextFocusedId)
-                .applyFocusAndSort(newFocusedId = nextFocusedId)
-        }
+        _uiState.update { it.withoutWatch(id) }
         checkTicker()
     }
 
     fun deleteAllStopwatches() {
         Diag.i(TAG) { "Delete all watches" }
         if (editInSession { emptyList() }) return
-        _uiState.update { state ->
-            state.copy(
-                stopwatches = emptyList(),
-                activeFocusedWatchId = null,
-                minimizedWatchIds = emptySet()
-            )
-        }
+        _uiState.update { it.withoutWatches() }
         checkTicker()
     }
 
@@ -449,20 +345,26 @@ class StopwatchViewModel(
     fun pauseStopwatch(id: String) {
         Diag.i(TAG) { "Stop $id" }
         val nowNanos = timeProvider.currentTimeNanos()
-        if (!recordInSession(SessionEvent.Type.STOP, listOf(id), nowNanos)) updateWatch(id) { it.pause(nowNanos) }
+        if (!recordInSession(SessionEvent.Type.STOP, listOf(id), nowNanos)) {
+            updateWatch(id) { it.pause(nowNanos) }
+        }
         checkTicker()
     }
 
     fun lapStopwatch(id: String) {
         Diag.i(TAG) { "Lap $id" }
         val nowNanos = timeProvider.currentTimeNanos()
-        if (!recordInSession(SessionEvent.Type.LAP, listOf(id), nowNanos)) updateWatch(id) { it.lap(nowNanos) }
+        if (!recordInSession(SessionEvent.Type.LAP, listOf(id), nowNanos)) {
+            updateWatch(id) { it.lap(nowNanos) }
+        }
     }
 
     fun resetStopwatch(id: String) {
         Diag.i(TAG) { "Reset $id" }
         val nowNanos = timeProvider.currentTimeNanos()
-        if (!recordInSession(SessionEvent.Type.RESET, listOf(id), nowNanos)) updateWatch(id) { it.reset(nowNanos) }
+        if (!recordInSession(SessionEvent.Type.RESET, listOf(id), nowNanos)) {
+            updateWatch(id) { it.reset(nowNanos) }
+        }
         checkTicker()
     }
 
@@ -479,7 +381,7 @@ class StopwatchViewModel(
         val nowNanos = timeProvider.currentTimeNanos()
         val nowMillis = timeProvider.currentTimeMillis()
         val trimmedRunName = runName?.trim()
-        val notRunning = _uiState.value.stopwatches.filterNot { it.isRunning }.map { it.id }
+        val notRunning = _uiState.value.stoppedWatchIds
         if (!recordInSession(SessionEvent.Type.START, notRunning, nowNanos, nowMillis, trimmedRunName)) {
             updateAllWatches { it.start(nowNanos, nowMillis, trimmedRunName) }
         }
@@ -492,8 +394,10 @@ class StopwatchViewModel(
     fun pauseAll() {
         Diag.i(TAG) { "Stop all" }
         val nowNanos = timeProvider.currentTimeNanos()
-        val running = _uiState.value.stopwatches.filter { it.isRunning }.map { it.id }
-        if (!recordInSession(SessionEvent.Type.STOP, running, nowNanos)) updateAllWatches { it.pause(nowNanos) }
+        val running = _uiState.value.runningWatchIds
+        if (!recordInSession(SessionEvent.Type.STOP, running, nowNanos)) {
+            updateAllWatches { it.pause(nowNanos) }
+        }
         checkTicker()
     }
 
@@ -501,7 +405,9 @@ class StopwatchViewModel(
         Diag.i(TAG) { "Reset all" }
         val nowNanos = timeProvider.currentTimeNanos()
         val all = _uiState.value.stopwatches.map { it.id }
-        if (!recordInSession(SessionEvent.Type.RESET, all, nowNanos)) updateAllWatches { it.reset(nowNanos) }
+        if (!recordInSession(SessionEvent.Type.RESET, all, nowNanos)) {
+            updateAllWatches { it.reset(nowNanos) }
+        }
         checkTicker()
     }
 
@@ -516,17 +422,14 @@ class StopwatchViewModel(
 
     fun setFocusedWatch(id: String) {
         Diag.d(TAG) { "Focus $id" }
-        _uiState.update {
-            it.copy(activeFocusedWatchId = id)
-                .applyFocusAndSort(newFocusedId = id)
-        }
+        _uiState.update { it.withFocus(id) }
     }
 
     fun handleVolumeUp() {
         Diag.i(TAG) { "Volume up" }
         val state = _uiState.value
         // Minimized watches are timed by someone else: only visible ones decide lap vs. start.
-        if (state.visibleStopwatches.none { it.isRunning }) {
+        if (!state.anyVisibleRunning) {
             startAll()
             return
         }
@@ -564,7 +467,9 @@ class StopwatchViewModel(
      */
     fun handleVolumeDownLongPress(): Boolean {
         Diag.i(TAG) { "Volume down (long press)" }
-        if (_uiState.value.stopwatches.any { it.isRunning }) return false
+        if (_uiState.value.anyRunning) {
+            return false
+        }
         resetAll()
         return true
     }
@@ -580,14 +485,14 @@ class StopwatchViewModel(
     }
 
     fun setSoundEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(settings = it.settings.copy(soundEnabled = enabled)) }
+        _uiState.update { it.withSettings { copy(soundEnabled = enabled) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setSoundEnabled(enabled)
         }
     }
 
     fun setHapticsEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(settings = it.settings.copy(hapticsEnabled = enabled)) }
+        _uiState.update { it.withSettings { copy(hapticsEnabled = enabled) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setHapticsEnabled(enabled)
         }
@@ -595,18 +500,14 @@ class StopwatchViewModel(
 
     fun toggleHardwareKeys() {
         val newValue = !_uiState.value.settings.hardwareVolumeKeysEnabled
-        _uiState.update { it.copy(settings = it.settings.copy(hardwareVolumeKeysEnabled = newValue)) }
+        _uiState.update { it.withSettings { copy(hardwareVolumeKeysEnabled = newValue) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setHardwareKeysEnabled(newValue)
         }
     }
 
     fun setAutoSortOption(option: AppAutoSortOption) {
-        _uiState.update {
-            val newSettings = it.settings.copy(autoSortOption = option)
-            it.copy(settings = newSettings)
-                .applyFocusAndSort()
-        }
+        _uiState.update { it.withSettings { copy(autoSortOption = option) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setAutoSortOption(option)
         }
@@ -623,29 +524,15 @@ class StopwatchViewModel(
 
     fun reorderStopwatches(fromIndex: Int, toIndex: Int) {
         Diag.i(TAG) { "Move watch $fromIndex → $toIndex" }
-        if (_uiState.value.settings.autoSortOption != AppAutoSortOption.NONE) return
-        val currentStopwatches = _uiState.value.stopwatches
-        if (fromIndex !in currentStopwatches.indices || toIndex !in currentStopwatches.indices) return
-        if (fromIndex == toIndex) return
-        // Minimized watches stay at the end and cannot be moved.
-        val visibleCount = _uiState.value.visibleStopwatches.size
-        if (fromIndex >= visibleCount || toIndex >= visibleCount) return
-
-        val reorderedIds = currentStopwatches.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
-            .mapIndexed { index, watch -> watch.id to index }.toMap()
-        if (editInSession { roster -> roster.sortedBy { reorderedIds[it.id] ?: Int.MAX_VALUE } }) return
-
-        _uiState.update { state ->
-            if (state.settings.autoSortOption != AppAutoSortOption.NONE) return@update state
-            val stopwatches = state.stopwatches
-            if (fromIndex !in stopwatches.indices || toIndex !in stopwatches.indices) return@update state
-
-            val newList = stopwatches.toMutableList().apply {
-                val item = removeAt(fromIndex)
-                add(toIndex, item)
-            }
-            state.copy(stopwatches = newList)
+        val state = _uiState.value
+        if (!state.canMove(fromIndex, toIndex)) {
+            return
         }
+        val newPositions = state.orderAfterMove(fromIndex, toIndex).mapIndexed { index, watch -> watch.id to index }.toMap()
+        if (editInSession { roster -> roster.sortedBy { newPositions[it.id] ?: Int.MAX_VALUE } }) {
+            return
+        }
+        _uiState.update { it.withMoved(fromIndex, toIndex) }
     }
 
     fun toggleKeepScreenOn() {
@@ -654,9 +541,7 @@ class StopwatchViewModel(
     }
 
     fun setKeepScreenOnWhileRunning(enabled: Boolean) {
-        _uiState.update {
-            it.copy(settings = it.settings.copy(keepScreenOnWhileRunning = enabled))
-        }
+        _uiState.update { it.withSettings { copy(keepScreenOnWhileRunning = enabled) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setKeepScreenOnWhileRunning(enabled)
         }
@@ -664,7 +549,7 @@ class StopwatchViewModel(
 
     fun toggleRunningNotification() {
         val enabled = !_uiState.value.settings.showRunningNotification
-        _uiState.update { it.copy(settings = it.settings.copy(showRunningNotification = enabled)) }
+        _uiState.update { it.withSettings { copy(showRunningNotification = enabled) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setShowRunningNotification(enabled)
         }
@@ -672,7 +557,7 @@ class StopwatchViewModel(
 
     fun toggleDiagnosticLog() {
         val enabled = !_uiState.value.settings.diagnosticLogEnabled
-        _uiState.update { it.copy(settings = it.settings.copy(diagnosticLogEnabled = enabled)) }
+        _uiState.update { it.withSettings { copy(diagnosticLogEnabled = enabled) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setDiagnosticLogEnabled(enabled)
         }
@@ -680,7 +565,7 @@ class StopwatchViewModel(
 
     fun toggleProminentRunningNotification() {
         val enabled = !_uiState.value.settings.prominentRunningNotification
-        _uiState.update { it.copy(settings = it.settings.copy(prominentRunningNotification = enabled)) }
+        _uiState.update { it.withSettings { copy(prominentRunningNotification = enabled) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setProminentRunningNotification(enabled)
         }
@@ -688,7 +573,7 @@ class StopwatchViewModel(
 
     fun setStationName(name: String) {
         val trimmed = name.trim()
-        _uiState.update { it.copy(settings = it.settings.copy(stationName = trimmed)) }
+        _uiState.update { it.withSettings { copy(stationName = trimmed) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setStationName(trimmed)
         }
@@ -696,7 +581,7 @@ class StopwatchViewModel(
 
     fun toggleSharedWatches() {
         val enabled = !_uiState.value.settings.sharedWatchesEnabled
-        _uiState.update { it.copy(settings = it.settings.copy(sharedWatchesEnabled = enabled)) }
+        _uiState.update { it.withSettings { copy(sharedWatchesEnabled = enabled) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setSharedWatchesEnabled(enabled)
         }
@@ -708,41 +593,35 @@ class StopwatchViewModel(
     }
 
     fun setUseDynamicColor(enabled: Boolean) {
-        _uiState.update {
-            it.copy(settings = it.settings.copy(useDynamicColor = enabled))
-        }
+        _uiState.update { it.withSettings { copy(useDynamicColor = enabled) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setUseDynamicColor(enabled)
         }
     }
 
     fun resetSettingsToDefault() {
-        val defaultSettings = AppSettings()
-        _uiState.update {
-            it.copy(settings = defaultSettings)
-                .applyFocusAndSort()
-        }
+        _uiState.update { it.withSettings(AppSettings()) }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.resetSettingsToDefault()
         }
     }
 
     fun setRunningDisplayPrecision(precision: AppPrecision) {
-        _uiState.update { it.copy(settings = it.settings.copy(runningDisplayPrecision = precision)) }
+        _uiState.update { it.withSettings { copy(runningDisplayPrecision = precision) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setRunningDisplayPrecision(precision)
         }
     }
 
     fun setPrecision(precision: AppPrecision) {
-        _uiState.update { it.copy(settings = it.settings.copy(timePrecision = precision)) }
+        _uiState.update { it.withSettings { copy(timePrecision = precision) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setTimePrecision(precision)
         }
     }
 
     fun setLanguage(language: AppLanguage) {
-        _uiState.update { it.copy(settings = it.settings.copy(language = language)) }
+        _uiState.update { it.withSettings { copy(language = language) } }
         localeController?.apply(language)
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setAppLanguage(language)
@@ -750,16 +629,14 @@ class StopwatchViewModel(
     }
 
     fun setThemeMode(themeMode: AppThemeMode) {
-        _uiState.update { it.copy(settings = it.settings.copy(themeMode = themeMode)) }
+        _uiState.update { it.withSettings { copy(themeMode = themeMode) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setThemeMode(themeMode)
         }
     }
 
     fun setFontSizeScale(fontSizeScale: AppFontSize) {
-        _uiState.update {
-            it.copy(settings = it.settings.copy(fontSizeScale = fontSizeScale))
-        }
+        _uiState.update { it.withSettings { copy(fontSizeScale = fontSizeScale) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setFontSizeScale(fontSizeScale)
         }
@@ -768,30 +645,14 @@ class StopwatchViewModel(
     fun addProposedAthleteName(name: String) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) return
-        _uiState.update {
-            if (it.settings.proposedAthleteNames.contains(trimmed)) {
-                it
-            } else {
-                it.copy(
-                    settings = it.settings.copy(
-                        proposedAthleteNames = it.settings.proposedAthleteNames + trimmed
-                    )
-                )
-            }
-        }
+        _uiState.update { it.withSettings { withProposedAthleteName(trimmed) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.addProposedAthleteName(trimmed)
         }
     }
 
     fun removeProposedAthleteName(name: String) {
-        _uiState.update {
-            it.copy(
-                settings = it.settings.copy(
-                    proposedAthleteNames = it.settings.proposedAthleteNames - name
-                )
-            )
-        }
+        _uiState.update { it.withSettings { withoutProposedAthleteName(name) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.removeProposedAthleteName(name)
         }
@@ -800,30 +661,14 @@ class StopwatchViewModel(
     fun addProposedRunName(name: String) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) return
-        _uiState.update {
-            if (it.settings.proposedRunNames.contains(trimmed)) {
-                it
-            } else {
-                it.copy(
-                    settings = it.settings.copy(
-                        proposedRunNames = it.settings.proposedRunNames + trimmed
-                    )
-                )
-            }
-        }
+        _uiState.update { it.withSettings { withProposedRunName(trimmed) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.addProposedRunName(trimmed)
         }
     }
 
     fun removeProposedRunName(name: String) {
-        _uiState.update {
-            it.copy(
-                settings = it.settings.copy(
-                    proposedRunNames = it.settings.proposedRunNames - name
-                )
-            )
-        }
+        _uiState.update { it.withSettings { withoutProposedRunName(name) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.removeProposedRunName(name)
         }
@@ -837,7 +682,7 @@ class StopwatchViewModel(
         val controller = localeController ?: return
         val current = controller.current()
         if (current == _uiState.value.settings.language) return
-        _uiState.update { it.copy(settings = it.settings.copy(language = current)) }
+        _uiState.update { it.withSettings { copy(language = current) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setAppLanguage(current)
         }
@@ -856,7 +701,7 @@ class StopwatchViewModel(
     }
 
     private fun syncFocusState() {
-        _uiState.update { it.applyFocusAndSort() }
+        _uiState.update { it.arranged() }
     }
 
     fun setPendingImport(payload: StopwatchBackupPayload) {
@@ -871,21 +716,8 @@ class StopwatchViewModel(
         Diag.i(TAG) { "Import (replace)" }
         if (isInSession) return dismissPendingImport() // The session defines the watches.
         val payload = _uiState.value.pendingImportPayload ?: return
-        val importedWatches = payload.stopwatches.map { watch ->
-            watch.copy(
-                id = UUID.randomUUID().toString(),
-                isRunning = false
-            )
-        }
-        val newFocusedId = StopwatchItem.calculateNextFocusedWatchId(importedWatches)
-        _uiState.update { state ->
-            state.copy(
-                stopwatches = importedWatches,
-                activeFocusedWatchId = newFocusedId,
-                pendingImportPayload = null,
-                minimizedWatchIds = emptySet()
-            ).applyFocusAndSort(newFocusedId = newFocusedId)
-        }
+        val imported = payload.stopwatches.map { it.asImported() }
+        _uiState.update { it.withImportReplacing(imported) }
         checkTicker()
     }
 
@@ -897,21 +729,8 @@ class StopwatchViewModel(
             dismissPendingImport()
             return
         }
-        val remapped = payload.stopwatches.map { watch ->
-            watch.copy(
-                id = UUID.randomUUID().toString(),
-                isRunning = false
-            )
-        }
-        _uiState.update { state ->
-            val combined = state.stopwatches + remapped
-            val newFocusedId = state.activeFocusedWatchId ?: StopwatchItem.calculateNextFocusedWatchId(combined)
-            state.copy(
-                stopwatches = combined,
-                activeFocusedWatchId = newFocusedId,
-                pendingImportPayload = null
-            ).applyFocusAndSort(newFocusedId = newFocusedId)
-        }
+        val imported = payload.stopwatches.map { it.asImported() }
+        _uiState.update { it.withImportAppended(imported) }
         checkTicker()
     }
 
@@ -951,35 +770,12 @@ class StopwatchViewModel(
         }
     }
 
-    private inline fun updateWatch(
-        id: String,
-        crossinline transform: (StopwatchItem) -> StopwatchItem
-    ) {
-        updateWatchesState { list ->
-            list.map { item -> if (item.id == id) transform(item) else item }
-        }
+    private fun updateWatch(id: String, transform: (StopwatchItem) -> StopwatchItem) {
+        _uiState.update { it.withWatch(id, transform) }
     }
 
-    private inline fun updateAllWatches(
-        crossinline transform: (StopwatchItem) -> StopwatchItem
-    ) {
-        updateWatchesState { list ->
-            list.map { item -> transform(item) }
-        }
-    }
-
-    private inline fun updateWatchesState(
-        crossinline transformList: (List<StopwatchItem>) -> List<StopwatchItem>
-    ) {
-        _uiState.update { state ->
-            val updated = state.copy(stopwatches = transformList(state.stopwatches))
-            val visible = updated.visibleStopwatches
-            val currentFocus = state.activeFocusedWatchId?.takeIf { id -> visible.any { it.id == id } }
-            updated.copy(
-                stopwatches = StopwatchItem.arrangeStopwatches(updated.stopwatches, state.settings.autoSortOption, state.minimizedWatchIds),
-                activeFocusedWatchId = StopwatchItem.calculateNextFocusedWatchId(visible, currentFocus)
-            )
-        }
+    private fun updateAllWatches(transform: (StopwatchItem) -> StopwatchItem) {
+        _uiState.update { it.withAllWatches(transform) }
     }
 
     companion object {

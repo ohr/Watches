@@ -341,7 +341,7 @@ private fun SyncDetails(state: State.Client, controller: SharedSessionController
     Text(stringResource(R.string.shared_offset, format(last.offsetNanos / 1e9, 6)), style = mono)
     Text(stringResource(R.string.shared_offset_change, format((last.offsetNanos - first.offsetNanos) / 1e6, 3)), style = mono)
     Text(
-        stringResource(R.string.shared_rtt, format(last.rttNanos / 1e6, 3), format(samples.minOf { it.rttNanos } / 1e6, 3)),
+        stringResource(R.string.shared_rtt, format(last.rttNanos / 1e6, 3), format((model.bestRttNanos ?: last.rttNanos) / 1e6, 3)),
         style = mono
     )
     Text(

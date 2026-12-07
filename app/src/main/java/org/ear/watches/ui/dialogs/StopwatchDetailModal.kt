@@ -111,9 +111,7 @@ fun StopwatchDetailModal(
     var showShareFormatDialog by remember { mutableStateOf(false) }
     var renamingRun by remember { mutableStateOf<Run?>(null) }
 
-    val effectiveRuns = watch.runs.filter { it.isStarted || it.isFinished || it.accumulatedNanos > 0L || it.laps.isNotEmpty() }
-    val hasRunData = watch.runs.any { it.laps.isNotEmpty() || it.accumulatedNanos > 0L || it.isFinished }
-    val canDeleteRuns = !watch.isRunning && watch.runs.isNotEmpty()
+    val effectiveRuns = watch.effectiveRuns
 
     // Wide: the lap table needs room, especially in landscape.
     Dialog(onDismissRequest = onDismiss, properties = WideDialogProperties) {
@@ -168,7 +166,6 @@ fun StopwatchDetailModal(
                                 watch = watch,
                                 settings = settings,
                                 tick = tick,
-                                effectiveRunsCount = effectiveRuns.size,
                                 timeFormatter = timeFormatter,
                                 subsecondSeparator = subsecondSeparator,
                                 onRenameRun = if (canRenameRuns) ({ renamingRun = run }) else null
@@ -179,8 +176,8 @@ fun StopwatchDetailModal(
 
                 // Fixed Footer (Bottom): "Close", "Delete Runs", and "Share" buttons
                 StopwatchDetailFooter(
-                    hasRunData = hasRunData,
-                    canDeleteRuns = canDeleteRuns,
+                    hasRunData = watch.hasRunData,
+                    canDeleteRuns = watch.canDeleteRuns,
                     onDismiss = onDismiss,
                     onDeleteRuns = { onDeleteRuns(watch.id) },
                     onShare = { showShareFormatDialog = true }
@@ -312,31 +309,13 @@ private fun RunCard(
     watch: StopwatchItem,
     settings: AppSettings,
     tick: State<Long>,
-    effectiveRunsCount: Int,
     timeFormatter: SimpleDateFormat,
     subsecondSeparator: String,
     onRenameRun: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
-    val runStartString = if (run.startTimeMillis > 0L) {
-        timeFormatter.format(Date(run.startTimeMillis))
-    } else {
-        "-"
-    }
-    val runEndString = if (run.isFinished) {
-        if (run.startTimeMillis > 0L) {
-            timeFormatter.format(Date(run.startTimeMillis + run.accumulatedMillis))
-        } else {
-            "-"
-        }
-    } else if (watch.isRunning && run.runIndex == effectiveRunsCount) {
-        stringResource(R.string.status_running)
-    } else {
-        "-"
-    }
-    val isLiveRun = run.isRunning && watch.isRunning && run.runIndex == effectiveRunsCount
-    val isRunActive = watch.isRunning && run.isRunning
-    val runPrecision = if (isRunActive) settings.runningDisplayPrecision else settings.timePrecision
+    val isLiveRun = watch.isLiveRun(run)
+    val runPrecision = if (watch.isTiming(run)) settings.runningDisplayPrecision else settings.timePrecision
     val formattedRunDuration = remember(run, watch, isLiveRun, runPrecision, subsecondSeparator) {
         derivedStateOf {
             // Only the live run reads the ticker; finished runs never update.
@@ -359,125 +338,144 @@ private fun RunCard(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Header: Session name, duration & edit button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    val fallbackRunName = stringResource(R.string.label_run, run.runIndex)
-                    Text(
-                        text = run.getDisplayName(fallbackRunName),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (onRenameRun != null) {
-                        IconButton(
-                            onClick = onRenameRun,
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.cd_edit_run_name),
-                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-                LiveText(
-                    text = { formattedRunDuration.value },
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${stringResource(R.string.label_start_time)}: $runStartString",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${stringResource(R.string.label_end_time)}: $runEndString",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            // Shared watches: which stations started and stopped this run.
-            val stations = listOfNotNull(
-                run.startedBy?.let { stringResource(R.string.detail_started_by, it) },
-                run.stoppedBy?.let { stringResource(R.string.detail_stopped_by, it) }
+            RunHeader(run, onRenameRun, duration = { formattedRunDuration.value })
+            RunTimesRow(
+                start = run.startTimeText(timeFormatter),
+                end = runEndText(run, timeFormatter, isLive = isLiveRun)
             )
-            if (stations.isNotEmpty()) {
-                Text(
-                    text = stations.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
+            RunStations(run)
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 4.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             )
+            LapTable(run, settings.timePrecision, subsecondSeparator)
+        }
+    }
+}
 
-            // Laps table
-            if (run.laps.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.report_laps_none),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else {
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    // Shared watches: with enough room the station gets its own column, otherwise
-                    // a second line under the lap.
-                    val hasStations = run.laps.any { it.sourceStation != null || it.provisional }
-                    val stationColumn = hasStations && maxWidth >= STATION_COLUMN_MIN_WIDTH
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        LapTableHeaderRow(stationColumn = stationColumn)
+private fun Run.startTimeText(timeFormatter: SimpleDateFormat): String =
+    startedAtMillis?.let { timeFormatter.format(Date(it)) } ?: "-"
 
-                        run.laps.forEachIndexed { index, lap ->
-                            val deltaMillis = lap.lapDeltaMillis ?: if (index > 0) lap.lapTimeMillis - run.laps[index - 1].lapTimeMillis else null
-                            LapRowItem(
-                                lap = lap,
-                                deltaMillis = deltaMillis,
-                                precision = settings.timePrecision,
-                                subsecondSeparator = subsecondSeparator,
-                                stationColumn = stationColumn
-                            )
-                        }
-                    }
+/** The end time of a finished run, "running" for the run in progress, else "-". */
+@Composable
+private fun runEndText(run: Run, timeFormatter: SimpleDateFormat, isLive: Boolean): String {
+    val endedAt = run.endedAtMillis
+    return when {
+        endedAt != null -> timeFormatter.format(Date(endedAt))
+        isLive -> stringResource(R.string.status_running)
+        else -> "-"
+    }
+}
+
+/** Run name (with rename button) and its duration. */
+@Composable
+private fun RunHeader(run: Run, onRenameRun: (() -> Unit)?, duration: () -> String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = run.getDisplayName(stringResource(R.string.label_run, run.runIndex)),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (onRenameRun != null) {
+                IconButton(onClick = onRenameRun, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.cd_edit_run_name),
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
+            }
+        }
+        LiveText(
+            text = duration,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun RunTimesRow(start: String, end: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RunInfoText("${stringResource(R.string.label_start_time)}: $start")
+        RunInfoText("${stringResource(R.string.label_end_time)}: $end")
+    }
+}
+
+/** Shared watches: which stations started and stopped this run (nothing otherwise). */
+@Composable
+private fun RunStations(run: Run) {
+    val stations = listOfNotNull(
+        run.startedBy?.let { stringResource(R.string.detail_started_by, it) },
+        run.stoppedBy?.let { stringResource(R.string.detail_stopped_by, it) }
+    )
+    if (stations.isNotEmpty()) {
+        RunInfoText(stations.joinToString(" · "))
+    }
+}
+
+@Composable
+private fun RunInfoText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+private fun LapTable(run: Run, precision: AppPrecision, subsecondSeparator: String) {
+    if (run.laps.isEmpty()) {
+        Text(
+            text = stringResource(R.string.report_laps_none),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        return
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // Shared watches: with enough room the station gets its own column, otherwise a second
+        // line under the lap.
+        val hasStations = run.hasLapSourceInfo
+        val stationColumn = hasStations && maxWidth >= STATION_COLUMN_MIN_WIDTH
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            LapTableHeaderRow(stationColumn = stationColumn)
+            run.laps.forEachIndexed { index, lap ->
+                LapRowItem(
+                    lap = lap,
+                    deltaMillis = run.lapDeltaMillis(index),
+                    precision = precision,
+                    subsecondSeparator = subsecondSeparator,
+                    stationColumn = stationColumn
+                )
             }
         }
     }

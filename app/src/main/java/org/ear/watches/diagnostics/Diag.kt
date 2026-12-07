@@ -15,11 +15,15 @@ object Diag {
     val isEnabled: Boolean get() = log?.enabled == true
 
     inline fun d(tag: String, message: () -> String) {
-        if (isEnabled) log?.log(DiagnosticLog.Level.DEBUG, tag, message())
+        if (isEnabled) {
+            log?.log(DiagnosticLog.Level.DEBUG, tag, message())
+        }
     }
 
     inline fun i(tag: String, message: () -> String) {
-        if (isEnabled) log?.log(DiagnosticLog.Level.INFO, tag, message())
+        if (isEnabled) {
+            log?.log(DiagnosticLog.Level.INFO, tag, message())
+        }
     }
 
     fun w(tag: String, message: String, error: Throwable? = null) {

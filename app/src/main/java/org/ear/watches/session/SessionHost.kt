@@ -64,18 +64,20 @@ class SessionHost(
     /**
      * Ends the session: tells every client and waits up to [timeout] until each has sent its
      * remaining events and Bye (or its link closed). Events arriving meanwhile are still merged.
-     * Afterwards a client that connects (e.g. back in range) is answered with Ended.
+     * Afterward a client that connects (e.g. back in range) is answered with Ended.
      */
     suspend fun end(timeout: Duration) {
         endedBy = self.deviceName
         for (linkId in accepted.keys) {
-            if (!awaitingBye.containsKey(linkId)) awaitingBye[linkId] = CompletableDeferred()
+            if (!awaitingBye.containsKey(linkId)) {
+                awaitingBye[linkId] = CompletableDeferred()
+            }
         }
         broadcast(SessionMessage.Ended(self.deviceName))
         withTimeoutOrNull(timeout) { awaitingBye.values.toList().awaitAll() }
     }
 
-    /** Serves every client of [hosted] until the scope is cancelled. */
+    /** Serves every client of [hosted] until the scope is canceled. */
     fun serve(hosted: HostedSession): Job = scope.launch {
         hosted.peers.collect { link ->
             val linkId = nextLinkId++
@@ -87,7 +89,7 @@ class SessionHost(
     fun broadcast(message: SessionMessage) {
         if (accepted.isEmpty()) return
         val bytes = SessionMessage.encode(message)
-        accepted.forEach { (_, link) ->
+        accepted.forEach { [_, link] ->
             scope.launch {
                 try {
                     link.send(bytes)
@@ -103,58 +105,17 @@ class SessionHost(
         try {
             link.incoming.collect { incoming ->
                 when (val message = SessionMessage.decode(incoming.payload)) {
-                    is SessionMessage.Hello -> {
-                        endedBy?.let { hostName ->
-                            Diag.i(TAG) { "Told ${link.remoteDescription} that the session has ended" }
-                            link.send(SessionMessage.encode(SessionMessage.Ended(hostName)))
-                            link.close()
-                            return@collect
-                        }
-                        val refusal = when {
-                            message.protocolVersion != SessionMessage.PROTOCOL_VERSION ->
-                                "Protocol version ${message.protocolVersion} not supported (host: ${SessionMessage.PROTOCOL_VERSION})"
-                            message.sessionId != sessionId -> "Unknown session ${message.sessionId}"
-                            else -> null
-                        }
-                        if (refusal != null) {
-                            Diag.i(TAG) { "Refused ${link.remoteDescription}: $refusal" }
-                            link.send(SessionMessage.encode(SessionMessage.Reject(refusal)))
-                            link.close()
-                            return@collect
-                        }
-                        isAccepted = true
-                        Diag.i(TAG) { "Client \"${message.deviceName}\" connected (${link.remoteDescription})" }
-                        _clients.update { list ->
-                            list.filterNot { it.linkId == linkId } +
-                                ConnectedClient(linkId, DeviceInfo(message.deviceId, message.deviceName), link.remoteDescription)
-                        }
-                        link.send(
-                            SessionMessage.encode(
-                                SessionMessage.Welcome(SessionMessage.PROTOCOL_VERSION, sessionId, self.deviceId, self.deviceName)
-                            )
-                        )
-                        // Register before taking the snapshot: an event broadcast in between may
-                        // arrive twice, but never get lost (receivers ignore duplicates).
-                        accepted[linkId] = link
-                        snapshot().forEach { link.send(SessionMessage.encode(it)) }
-                    }
-
+                    is SessionMessage.Hello -> isAccepted = answerHello(link, linkId, message)
                     is SessionMessage.SyncRequest -> if (isAccepted) {
-                        // t3 as late as possible: right before encoding and sending.
-                        val response = SessionMessage.SyncResponse(message.seq, message.t1, incoming.receivedAtNanos, clock())
-                        link.send(SessionMessage.encode(response))
+                        answerSyncRequest(link, message, incoming.receivedAtNanos)
                     }
-
                     is SessionMessage.Events -> if (isAccepted) {
-                        val changed = onClientEvents(message.events)
-                        SessionMessage.eventMessages(changed).forEach { broadcast(it) }
+                        relayClientEvents(message)
                     }
-
                     is SessionMessage.Bye -> {
                         awaitingBye[linkId]?.complete(Unit)
                         link.close()
                     }
-
                     else -> Unit // Not meant for the host, or unknown (newer client): ignore.
                 }
             }
@@ -162,11 +123,77 @@ class SessionHost(
             // Link broke; the client reconnects on its own.
             Diag.i(TAG) { "Link to ${link.remoteDescription} broke: ${e.message}" }
         } finally {
-            if (isAccepted) Diag.i(TAG) { "Client ${link.remoteDescription} disconnected" }
-            awaitingBye[linkId]?.complete(Unit) // gone without Bye: nothing more to wait for
-            accepted.remove(linkId)
-            link.close()
-            _clients.update { list -> list.filterNot { it.linkId == linkId } }
+            if (isAccepted) {
+                Diag.i(TAG) { "Client ${link.remoteDescription} disconnected" }
+            }
+            forget(link, linkId)
         }
+    }
+
+    /**
+     * Accepts the client, or tells it that the session has ended or is not this one (and closes
+     * the link). @return true if accepted.
+     */
+    private suspend fun answerHello(link: PeerLink, linkId: Int, hello: SessionMessage.Hello): Boolean {
+        val endedBy = endedBy
+        if (endedBy != null) {
+            Diag.i(TAG) { "Told ${link.remoteDescription} that the session has ended" }
+            sendAndClose(link, SessionMessage.Ended(endedBy))
+            return false
+        }
+        val refusal = refusalOf(hello)
+        if (refusal != null) {
+            Diag.i(TAG) { "Refused ${link.remoteDescription}: $refusal" }
+            sendAndClose(link, SessionMessage.Reject(refusal))
+            return false
+        }
+        accept(link, linkId, hello)
+        return true
+    }
+
+    /** Why [hello] cannot join, or null if it can. */
+    private fun refusalOf(hello: SessionMessage.Hello): String? = when {
+        hello.protocolVersion != SessionMessage.PROTOCOL_VERSION ->
+            "Protocol version ${hello.protocolVersion} not supported (host: ${SessionMessage.PROTOCOL_VERSION})"
+        hello.sessionId != sessionId -> "Unknown session ${hello.sessionId}"
+        else -> null
+    }
+
+    /** Welcomes the client and brings it up to date (roster, all events). */
+    private suspend fun accept(link: PeerLink, linkId: Int, hello: SessionMessage.Hello) {
+        Diag.i(TAG) { "Client \"${hello.deviceName}\" connected (${link.remoteDescription})" }
+        val client = ConnectedClient(linkId, DeviceInfo(hello.deviceId, hello.deviceName), link.remoteDescription)
+        _clients.update { list -> list.filterNot { it.linkId == linkId } + client }
+        val welcome = SessionMessage.Welcome(SessionMessage.PROTOCOL_VERSION, sessionId, self.deviceId, self.deviceName)
+        link.send(SessionMessage.encode(welcome))
+        // Register before taking the snapshot: an event broadcast in between may arrive twice,
+        // but never get lost (receivers ignore duplicates).
+        accepted[linkId] = link
+        snapshot().forEach { link.send(SessionMessage.encode(it)) }
+    }
+
+    private suspend fun answerSyncRequest(link: PeerLink, request: SessionMessage.SyncRequest, receivedAtNanos: Long) {
+        // t3 as late as possible: right before encoding and sending.
+        val response = SessionMessage.SyncResponse(request.seq, request.t1, receivedAtNanos, clock())
+        link.send(SessionMessage.encode(response))
+    }
+
+    /** Merges a client's events and passes on what was new to every client. */
+    private fun relayClientEvents(message: SessionMessage.Events) {
+        val changed = onClientEvents(message.events)
+        SessionMessage.eventMessages(changed).forEach { broadcast(it) }
+    }
+
+    private suspend fun sendAndClose(link: PeerLink, message: SessionMessage) {
+        link.send(SessionMessage.encode(message))
+        link.close()
+    }
+
+    /** The client is gone (with or without Bye). */
+    private fun forget(link: PeerLink, linkId: Int) {
+        awaitingBye[linkId]?.complete(Unit) // nothing more to wait for
+        accepted.remove(linkId)
+        link.close()
+        _clients.update { list -> list.filterNot { it.linkId == linkId } }
     }
 }

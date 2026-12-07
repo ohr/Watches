@@ -63,4 +63,22 @@ class RunTest {
         val customNamedRun = Run(runIndex = 1, name = "Warm-up")
         assertEquals("Warm-up", customNamedRun.getDisplayName("Run 1"))
     }
+
+    @Test
+    fun dataAndWallClockTimes() {
+        val empty = Run(runIndex = 1)
+        val justStarted = Run(runIndex = 1, startTimeNanos = 5L, startTimeMillis = 10_000L)
+        val finished = Run(runIndex = 1, startTimeNanos = 5L, endTimeNanos = 9L, accumulatedNanos = 2_500_000_000L, startTimeMillis = 10_000L)
+
+        assertFalse(empty.hasData)
+        assertTrue(justStarted.hasData)
+        assertFalse(justStarted.hasRecordedTime)
+        assertTrue(finished.hasRecordedTime)
+
+        assertEquals(null, empty.startedAtMillis)
+        assertEquals(10_000L, justStarted.startedAtMillis)
+        assertEquals(null, justStarted.endedAtMillis)
+        assertEquals(12_500L, finished.endedAtMillis)
+        assertEquals(null, finished.copy(startTimeMillis = 0L).endedAtMillis)
+    }
 }

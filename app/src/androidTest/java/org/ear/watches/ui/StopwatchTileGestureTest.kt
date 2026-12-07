@@ -1,5 +1,6 @@
 package org.ear.watches.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -37,7 +38,7 @@ class StopwatchTileGestureTest {
     private val events = mutableListOf<String>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun setTile(watch: StopwatchItem) {
+    private fun setTile(watch: StopwatchItem, canNameRuns: Boolean = true) {
         compose.setContent {
             StopwatchTile(
                 watch = watch,
@@ -48,7 +49,7 @@ class StopwatchTileGestureTest {
                 onLap = { events += "lap" },
                 onReset = { events += "reset" },
                 onFullReset = { events += "fullReset" },
-                onNameRun = { events += "name" },
+                onNameRun = if (canNameRuns) ({ events += "name" }) else null,
                 onDelete = {},
                 onEdit = {},
                 onOpenDetails = {},
@@ -68,6 +69,22 @@ class StopwatchTileGestureTest {
         setTile(StopwatchItem(name = "A", pastelColorHex = 0xFF90CAF9))
 
         button(R.string.btn_start).performTouchInput { down(center) }
+        compose.waitForIdle()
+
+        assertEquals(listOf("start"), events)
+    }
+
+    @Test
+    fun longPressWithoutRunNaming_startsOnce_evenIfTheFingerMovesWhileHeld() {
+        // E.g. a client in shared watches: no run naming. The held press must not count again.
+        setTile(StopwatchItem(name = "A", pastelColorHex = 0xFF90CAF9), canNameRuns = false)
+
+        button(R.string.btn_start).performTouchInput {
+            down(center)
+            advanceEventTime(600)
+            moveBy(Offset(4f, 4f))
+            up()
+        }
         compose.waitForIdle()
 
         assertEquals(listOf("start"), events)

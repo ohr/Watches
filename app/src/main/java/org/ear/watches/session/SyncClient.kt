@@ -116,8 +116,12 @@ class SyncClient(
             link.send(SessionMessage.encode(SessionMessage.SyncRequest(seq, t1)))
             val exchange = withTimeoutOrNull(timeout) { answer.await() }
             pending.remove(seq)
-            if (exchange != null) exchanges += exchange
-            if (index < count - 1) delay(spacing)
+            if (exchange != null) {
+                exchanges += exchange
+            }
+            if (index < count - 1) {
+                delay(spacing)
+            }
         }
         return BurstResult(SyncBurst.evaluate(exchanges), exchanges.size)
     }

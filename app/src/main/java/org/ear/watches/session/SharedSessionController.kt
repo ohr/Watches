@@ -34,6 +34,7 @@ import org.ear.watches.session.timeline.SessionTimeline
 import org.ear.watches.session.sync.SyncSample
 import org.ear.watches.session.transport.HostEndpoint
 import org.ear.watches.session.transport.HostedSession
+import org.ear.watches.session.transport.PeerLink
 import org.ear.watches.session.transport.SessionTransport
 import org.ear.watches.session.transport.TransportKind
 import java.io.IOException
@@ -360,7 +361,7 @@ class SharedSessionController(
         latencyLock.acquire()
         refreshProjection()
         requestSave()
-        newSessionScope().launch { clientLoop(transport, self, sessionId, endpoint) }
+        newSessionScope().launch { clientLoop(self, sessionId, endpoint) }
     }
 
     /**
@@ -451,7 +452,7 @@ class SharedSessionController(
     }
 
     /**
-     * Like [leave], but nothing keeps running afterwards (no answering of an ended code):
+     * Like [leave], but nothing keeps running afterward (no answering of an ended code):
      * used when shared watches are switched off.
      */
     suspend fun shutdown() = lifecycle.withLock {
@@ -495,12 +496,10 @@ class SharedSessionController(
         endedScope.launch {
             withTimeoutOrNull(config.endedAnswerTime) {
                 val hostedSession = retryUntilHosted { transport.startHosting(sessionId) }
-                try {
+                hostedSession.use { hostedSession ->
                     val host = SessionHost(sessionId, self, clock, this)
                     host.end(Duration.ZERO) // no clients yet: only switches to "ended" mode
                     host.serve(hostedSession).join()
-                } finally {
-                    hostedSession.close()
                 }
             }
             synchronized(endedSessions) { endedSessions -= endedScope }
@@ -527,7 +526,9 @@ class SharedSessionController(
         if (state is State.Client) {
             val last = state.samples.lastOrNull()
             append("\nsync samples: ${state.samples.size}, failed bursts: ${state.failedSyncs}")
-            if (last != null) append(", last rtt ${last.rttNanos / 1_000} µs, offset ${last.offsetNanos / 1_000} µs")
+            if (last != null) {
+                append(", last rtt ${last.rttNanos / 1_000} µs, offset ${last.offsetNanos / 1_000} µs")
+            }
         }
         val stats = _stats.value
         append("\nevents: ${stats.events}, own: ${stats.ownEvents}, own provisional: ${stats.ownProvisional}")
@@ -542,7 +543,7 @@ class SharedSessionController(
     /** Runs a sync burst [delay] from now, e.g. shortly after a lap was taken. */
     fun syncSoon(delay: Duration = 1.5.seconds) {
         if (_state.value !is State.Client) return
-        // In the session's scope: cancelled with the session, never fires in the next one.
+        // In the session's scope: canceled with the session, never fires in the next one.
         val session = sessionScope ?: return
         session.launch {
             delay(delay)
@@ -551,7 +552,9 @@ class SharedSessionController(
     }
 
     private fun stopLocked() {
-        if (_state.value != State.Idle) latencyLock.release()
+        if (_state.value != State.Idle) {
+            latencyLock.release()
+        }
         sessionScope?.cancel()
         sessionScope = null
         hosted?.close()
@@ -570,126 +573,189 @@ class SharedSessionController(
         _stats.value = TimelineStats()
     }
 
-    private suspend fun clientLoop(
-        transport: SessionTransport,
-        self: DeviceInfo,
-        sessionId: String,
-        initialEndpoint: HostEndpoint?
-    ) {
-        var endpoint = initialEndpoint
-        // Kinds whose connection failed last time: tried only after the others.
-        val failedKinds = mutableSetOf<TransportKind>()
-        // Cleared once a trial of a better route failed: then the device stays where it is.
-        var mayMoveToBetterRoute = true
+    /**
+     * A client's way to the host across reconnects: where it was reached last, which transports
+     * failed, and whether a better route was found.
+     */
+    private class ClientRoute(val self: DeviceInfo, val sessionId: String, var endpoint: HostEndpoint?) {
+        /** Kinds whose connection failed last time: tried only after the others. */
+        val failedKinds: MutableSet<TransportKind> = mutableSetOf()
+
+        /** Cleared once a trial of a better route failed: then the device stays where it is. */
+        @Volatile var mayMoveToBetterRoute = true
+
+        /** Set when a better route to the host works (e.g. Wi-Fi while on Nearby). */
+        @Volatile var betterRoute: HostEndpoint? = null
+
+        fun takeBetterRoute(): HostEndpoint? = betterRoute.also { betterRoute = null }
+    }
+
+    /** Finds the host, stays connected, and reconnects whenever the connection is lost. */
+    private suspend fun clientLoop(self: DeviceInfo, sessionId: String, initialEndpoint: HostEndpoint?) {
+        val route = ClientRoute(self, sessionId, initialEndpoint)
         while (currentCoroutineContext().isActive) {
-            setConnection(Connection.Searching)
-            val target = try {
-                endpoint ?: transport.discover(sessionId, config.discoveryTimeout, lastResort = failedKinds)
-            } catch (e: IOException) {
-                // E.g. NSD refused to start discovery: retry like "not found".
-                setConnection(Connection.Disconnected(e.message ?: e.toString()))
-                delay(config.reconnectDelay)
-                continue
-            } catch (e: SecurityException) {
-                // Local-network permission missing or revoked.
-                setConnection(Connection.Disconnected(e.message ?: e.toString()))
-                delay(config.reconnectDelay)
-                continue
-            }
+            val target = findHost(route)
             if (target == null) {
-                setConnection(Connection.Disconnected("Session not found"))
                 delay(config.reconnectDelay)
                 continue
             }
-            setConnection(Connection.Connecting)
-            // Set when a better route to the host was found (e.g. Wi-Fi while on Nearby).
-            var better: HostEndpoint? = null
-            try {
-                val link = transport.connect(target)
-                endpoint = target
-                if (lastEndpoint != target) {
-                    lastEndpoint = target
-                    requestSave()
-                }
-                coroutineScope {
-                    val client = SyncClient(link, self, sessionId, clock, this, ::onHostMessage)
-                    try {
-                        val welcome = client.handshake()
-                        val host = DeviceInfo(welcome.hostDeviceId, welcome.hostDeviceName)
-                        failedKinds -= target.kind
-                        val connected = Connection.Connected(host, link.remoteDescription, target.kind)
-                        updateClient { copy(connection = connected, connections = connections + 1) }
-                        activeClient = client
-                        // Sync first, so events recorded while disconnected get their master time,
-                        // then hand the host everything this device recorded (it ignores duplicates).
-                        runBurst(client)
-                        sendToHost(synchronized(timelineLock) { timeline?.ownEvents.orEmpty() })
-                        val lookForBetter = launch {
-                            while (mayMoveToBetterRoute && better == null) {
-                                delay(config.betterRouteInterval)
-                                val candidate = findBetterRoute(sessionId, target) ?: continue
-                                // Make before break: only leave this link once the other one works.
-                                if (routeWorks(candidate, self, sessionId)) {
-                                    better = candidate
-                                } else {
-                                    Diag.i(TAG) { "Trial via $candidate failed: staying on ${target.kind}" }
-                                    mayMoveToBetterRoute = false
-                                }
-                            }
-                            if (better != null) {
-                                Diag.i(TAG) { "Moving to a better route: $better (was $target)" }
-                                link.close() // ends the loop below; reconnects via the better route
-                            }
-                        }
-                        while (link.isOpen) {
-                            // Wait for the next interval, an explicit request, or the link closing.
-                            withTimeoutOrNull(config.syncInterval) {
-                                select {
-                                    syncTrigger.onReceive { }
-                                    client.closed.onJoin { }
-                                }
-                            }
-                            if (link.isOpen) runBurst(client)
-                        }
-                        lookForBetter.cancel()
-                    } finally {
-                        activeClient = null
-                        client.close()
-                    }
-                }
-                if (better == null) setConnection(Connection.Disconnected("Connection lost"))
-            } catch (e: SessionRejectedException) {
-                setConnection(Connection.Rejected(e.message ?: "Rejected"))
+            if (!connectAndServe(target, route)) {
                 return
-            } catch (e: SessionEndedException) {
-                // Came back after the host had ended the session.
-                endedByHost(e.hostName, client = null)
-                return
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                // Unreachable host: maybe a new address, so look it up again next time, trying
-                // the other transport first (this one may find the host but not reach it).
-                endpoint = null
-                failedKinds += target.kind
-                setConnection(Connection.Disconnected(e.message ?: e.toString()))
-            } catch (e: SecurityException) {
-                setConnection(Connection.Disconnected(e.message ?: e.toString()))
             }
-            val next = better
-            if (next != null) {
-                // Moving to the better route: reconnect at once (also if closing the old link
-                // interrupted a sync with an error).
-                endpoint = next
-                continue
+            val better = route.takeBetterRoute()
+            if (better != null) {
+                // Moving to the better route: reconnect at once.
+                route.endpoint = better
+            } else {
+                delay(config.reconnectDelay)
             }
-            delay(config.reconnectDelay)
+        }
+    }
+
+    /** The endpoint to connect to: the known one, else looked up. Null if none was found. */
+    private suspend fun findHost(route: ClientRoute): HostEndpoint? {
+        setConnection(Connection.Searching)
+        route.endpoint?.let { return it }
+        val found = try {
+            transport.discover(route.sessionId, config.discoveryTimeout, lastResort = route.failedKinds)
+        } catch (e: IOException) {
+            // E.g. NSD refused to start discovery: retry like "not found".
+            setConnection(disconnected(e))
+            return null
+        } catch (e: SecurityException) {
+            // Local-network permission missing or revoked.
+            setConnection(disconnected(e))
+            return null
+        }
+        if (found == null) {
+            setConnection(Connection.Disconnected("Session not found"))
+        }
+        return found
+    }
+
+    /**
+     * Connects to [target] and serves the connection until it ends.
+     * @return false if the session cannot be continued (rejected, or ended by the host).
+     */
+    private suspend fun connectAndServe(target: HostEndpoint, route: ClientRoute): Boolean {
+        setConnection(Connection.Connecting)
+        try {
+            val link = transport.connect(target)
+            rememberEndpoint(target, route)
+            coroutineScope { serveConnection(link, target, route) }
+            if (route.betterRoute == null) {
+                setConnection(Connection.Disconnected("Connection lost"))
+            }
+        } catch (e: SessionRejectedException) {
+            setConnection(Connection.Rejected(e.message ?: "Rejected"))
+            return false
+        } catch (e: SessionEndedException) {
+            // Came back after the host had ended the session.
+            endedByHost(e.hostName, client = null)
+            return false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            // Unreachable host: maybe a new address, so look it up again next time, trying the
+            // other transport first (this one may find the host but not reach it). Also when
+            // closing the link for a better route interrupted a sync.
+            route.endpoint = null
+            route.failedKinds += target.kind
+            setConnection(disconnected(e))
+        } catch (e: SecurityException) {
+            setConnection(disconnected(e))
+        }
+        return true
+    }
+
+    /** Remembers where the host was reached (saved, tried first next time). */
+    private fun rememberEndpoint(target: HostEndpoint, route: ClientRoute) {
+        route.endpoint = target
+        if (lastEndpoint != target) {
+            lastEndpoint = target
+            requestSave()
+        }
+    }
+
+    /** One connection: handshake, catch up, then sync regularly until the link closes. */
+    private suspend fun CoroutineScope.serveConnection(link: PeerLink, target: HostEndpoint, route: ClientRoute) {
+        val client = SyncClient(link, route.self, route.sessionId, clock, this, ::onHostMessage)
+        try {
+            val welcome = client.handshake()
+            onConnected(welcome, link, target, route, client)
+            catchUp(client)
+            val lookForBetter = launch { lookForBetterRoute(link, target, route) }
+            syncWhileOpen(link, client)
+            lookForBetter.cancel()
+        } finally {
+            activeClient = null
+            client.close()
+        }
+    }
+
+    private fun onConnected(
+        welcome: SessionMessage.Welcome,
+        link: PeerLink,
+        target: HostEndpoint,
+        route: ClientRoute,
+        client: SyncClient
+    ) {
+        route.failedKinds -= target.kind
+        val host = DeviceInfo(welcome.hostDeviceId, welcome.hostDeviceName)
+        val connected = Connection.Connected(host, link.remoteDescription, target.kind)
+        updateClient { copy(connection = connected, connections = connections + 1) }
+        activeClient = client
+    }
+
+    /**
+     * Sync first, so events recorded while disconnected get their master time, then hand the
+     * host everything this device recorded (it ignores duplicates).
+     */
+    private suspend fun catchUp(client: SyncClient) {
+        runBurst(client)
+        sendToHost(synchronized(timelineLock) { timeline?.ownEvents.orEmpty() })
+    }
+
+    /** Syncs every [Config.syncInterval] or on request ([syncNow]) until [link] closes. */
+    private suspend fun syncWhileOpen(link: PeerLink, client: SyncClient) {
+        while (link.isOpen) {
+            withTimeoutOrNull(config.syncInterval) {
+                select {
+                    syncTrigger.onReceive { }
+                    client.closed.onJoin { }
+                }
+            }
+            if (link.isOpen) {
+                runBurst(client)
+            }
         }
     }
 
     /**
+     * Looks every [Config.betterRouteInterval] for a better route than [current]. Make before
+     * break: [link] is closed (so the client reconnects there) only once a trial connection via
+     * the better route worked; a failed trial ends the search for this session.
+     */
+    private suspend fun lookForBetterRoute(link: PeerLink, current: HostEndpoint, route: ClientRoute) {
+        while (route.mayMoveToBetterRoute) {
+            delay(config.betterRouteInterval)
+            val candidate = findBetterRoute(route.sessionId, current) ?: continue
+            if (routeWorks(candidate, route.self, route.sessionId)) {
+                Diag.i(TAG) { "Moving to a better route: $candidate (was $current)" }
+                route.betterRoute = candidate
+                link.close()
+                return
+            }
+            Diag.i(TAG) { "Trial via $candidate failed: staying on ${current.kind}" }
+            route.mayMoveToBetterRoute = false
+        }
+    }
+
+    private fun disconnected(error: Exception) = Connection.Disconnected(error.message ?: error.toString())
+
+    /**
      * Whether the host can really be reached via [endpoint]: a trial connection with handshake
-     * and one sync burst, closed again afterwards.
+     * and one sync burst, closed again afterward.
      */
     private suspend fun routeWorks(endpoint: HostEndpoint, self: DeviceInfo, sessionId: String): Boolean {
         val trial = try {
@@ -738,8 +804,10 @@ class SharedSessionController(
             updateClient {
                 if (sample != null) copy(samples = samples + sample) else copy(failedSyncs = failedSyncs + 1)
             }
-            if (sample != null) onSamplesChanged()
-            // Not a single answer: the connection is dead although it looks open. Ending it here
+            if (sample != null) {
+                onSamplesChanged()
+            }
+            // Not a single answer: the connection is dead, although it looks open. Ending it here
             // leads to looking up the host again (it may have a new address).
             if (answers == 0) throw IOException("No answer from host")
         } finally {
@@ -883,8 +951,7 @@ class SharedSessionController(
                 val offset = model?.offsetAt(clock())
                 timeline.project(offset) { event -> model?.toHostTime(event.localTimeNanos) }
             }
-            val own = timeline.ownEvents
-            projected to TimelineStats(timeline.allEvents.size, own.size, own.count { !it.final })
+            projected to TimelineStats(timeline.allEvents.size, timeline.ownEvents.size, timeline.ownProvisionalCount)
         }
         _watches.value = SessionWatches(result.first, active = true)
         _stats.value = result.second

@@ -41,11 +41,11 @@ data class RunningNotificationModel(
             val targetId = StopwatchItem.resolveTargetWatchId(visible, state.activeFocusedWatchId)
                 ?: return null
             val target = visible.first { it.id == targetId }
-            val lastLap = target.currentRunLaps.lastOrNull()
+            val lastLap = target.lastLap
             return RunningNotificationModel(
                 targetWatchId = target.id,
                 targetName = target.name,
-                runningCount = visible.count { it.isRunning },
+                runningCount = visible.count { it.isRunning }, // visible ones only
                 totalCount = visible.size,
                 chronometerBaseMillis = nowMillis - target.getElapsedMillis(nowNanos),
                 lastLapNumber = lastLap?.lapNumber,

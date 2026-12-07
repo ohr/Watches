@@ -115,7 +115,9 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
 
     /** Saves a running shared session at once (the app is going to the background). */
     fun saveSharedSessionNow() {
-        if (sharedSessionLazy.isInitialized()) sessionScope.launch { sharedSession.saveNow() }
+        if (sharedSessionLazy.isInitialized()) {
+            sessionScope.launch { sharedSession.saveNow() }
+        }
     }
 
     /** Text for a diagnostic report: device, settings, watch counts, shared session state. */
@@ -203,7 +205,7 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
         // The service stops itself when this no longer holds.
         viewModel.viewModelScope.launch {
             viewModel.uiState
-                .map { state -> state.settings.showRunningNotification && state.visibleStopwatches.any { it.isRunning } }
+                .map { state -> state.wantsRunningNotification }
                 .distinctUntilChanged()
                 .filter { shouldRun -> shouldRun }
                 .collect { StopwatchService.start(this@WatchesApplication) }

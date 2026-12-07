@@ -66,6 +66,9 @@ class ClockModel(samples: List<SyncSample>) {
 
     val samples: List<SyncSample> = samples.sortedBy { it.localTimeNanos }
 
+    /** The fastest round trip of all samples (the best connection quality seen). */
+    val bestRttNanos: Long? get() = samples.minOfOrNull { it.rttNanos }
+
     /** Host clock rate relative to the client clock, minus 1 (e.g. 2e-5 = host runs 20 ppm fast). */
     val drift: Double? = estimateDrift(this.samples)
 

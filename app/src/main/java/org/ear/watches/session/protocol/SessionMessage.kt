@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.ear.watches.data.model.LapRecord
+import org.ear.watches.data.model.Run
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.session.timeline.SessionEvent
 
@@ -108,14 +109,13 @@ sealed interface SessionMessage {
          */
         fun rosterMessages(version: Long, watches: List<StopwatchItem>, maxBytes: Int = MAX_MESSAGE_BYTES): List<Roster> {
             val budget = maxBytes - ENVELOPE_BYTES
-            val parts = packBySize(watches.flatMap { fragments(it, budget) }, budget) { size(it) }
+            val parts = packBySize(watches.flatMap { fragments(it, budget) }, budget, ::encodedSize)
             return parts.mapIndexed { index, part -> Roster(version, part, index, parts.size) }
         }
 
         /** Events split into messages of at most [maxBytes]. */
         fun eventMessages(events: List<SessionEvent>, maxBytes: Int = MAX_MESSAGE_BYTES): List<Events> =
-            packBySize(events, maxBytes - ENVELOPE_BYTES) { json.encodeToString(SessionEvent.serializer(), it).length + 1 }
-                .map { Events(it) }
+            packBySize(events, maxBytes - ENVELOPE_BYTES, ::encodedSize).map { Events(it) }
 
         /**
          * Puts roster fragments back together: fragments of the same watch (same ID, in order)
@@ -143,27 +143,42 @@ sealed interface SessionMessage {
             return merged.values.toList()
         }
 
-        private fun size(watch: StopwatchItem) = json.encodeToString(StopwatchItem.serializer(), watch).length + 1
+        /** Bytes of [watch], [lap] or [event] in a message (+1 for the separator). */
+        private fun encodedSize(watch: StopwatchItem) = json.encodeToString(StopwatchItem.serializer(), watch).length + 1
+        private fun encodedSize(lap: LapRecord) = json.encodeToString(LapRecord.serializer(), lap).length + 1
+        private fun encodedSize(event: SessionEvent) = json.encodeToString(SessionEvent.serializer(), event).length + 1
 
         /** [watch] as one piece if it fits into [budget], else split by runs and laps. */
         private fun fragments(watch: StopwatchItem, budget: Int): List<StopwatchItem> {
-            if (size(watch) <= budget) return listOf(watch)
-            // Every run, and every run part of a long run, carried by an otherwise empty watch.
-            val pieces = watch.runs.flatMap { run ->
-                val single = watch.copy(runs = listOf(run))
-                if (size(single) <= budget) {
-                    listOf(single)
-                } else {
-                    packBySize(run.laps, budget - size(single.copy(runs = listOf(run.copy(laps = emptyList()))))) {
-                        json.encodeToString(LapRecord.serializer(), it).length + 1
-                    }.map { laps -> watch.copy(runs = listOf(run.copy(laps = laps))) }
-                }
-            }.ifEmpty { listOf(watch) }
-            // Join consecutive pieces again as far as they fit.
-            return packBySize(pieces, budget) { size(it) }.map { group ->
-                group.reduce { a, b -> mergeRosterFragments(listOf(a, b)).single() }
+            if (encodedSize(watch) <= budget) {
+                return listOf(watch)
             }
+            val pieces = watch.runs.flatMap { run -> runPieces(watch, run, budget) }
+            if (pieces.isEmpty()) {
+                return listOf(watch)
+            }
+            return joinWhileTheyFit(pieces, budget)
         }
+
+        /**
+         * [run] carried by an otherwise empty copy of [watch]; a run too large for [budget] is
+         * split into several such pieces by its laps.
+         */
+        private fun runPieces(watch: StopwatchItem, run: Run, budget: Int): List<StopwatchItem> {
+            val whole = watch.withOnly(run)
+            if (encodedSize(whole) <= budget) {
+                return listOf(whole)
+            }
+            val lapBudget = budget - encodedSize(watch.withOnly(run.copy(laps = emptyList())))
+            val lapGroups = packBySize(run.laps, lapBudget, ::encodedSize)
+            return lapGroups.map { laps -> watch.withOnly(run.copy(laps = laps)) }
+        }
+
+        private fun StopwatchItem.withOnly(run: Run) = copy(runs = listOf(run))
+
+        /** Joins consecutive pieces of one watch again as far as they fit into [budget]. */
+        private fun joinWhileTheyFit(pieces: List<StopwatchItem>, budget: Int): List<StopwatchItem> =
+            packBySize(pieces, budget, ::encodedSize).map { group -> mergeRosterFragments(group).single() }
 
         /** Greedy packing: consecutive [items] grouped so that each group stays within [budget]. */
         private fun <T> packBySize(items: List<T>, budget: Int, sizeOf: (T) -> Int): List<List<T>> {

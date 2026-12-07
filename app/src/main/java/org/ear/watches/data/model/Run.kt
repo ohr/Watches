@@ -70,6 +70,39 @@ data class Run(
      */
     val isFinished: Boolean get() = endTimeNanos != 0L
 
+    /** Anything happened in this run (started, time or laps); empty runs are left out of results. */
+    val hasData: Boolean get() = isStarted || isFinished || accumulatedNanos > 0L || laps.isNotEmpty()
+
+    /** The fastest lap, or null without laps. */
+    val bestLap: LapRecord? get() = laps.minByOrNull { it.lapTimeMillis }
+
+    /** Some lap has a station or a "provisional" mark (shared watches). */
+    val hasLapSourceInfo: Boolean get() = laps.any { it.hasSourceInfo }
+
+    /** Difference of lap [index] to the previous lap: stored with the lap, else computed (older data). */
+    fun lapDeltaMillis(index: Int): Long? {
+        val lap = laps[index]
+        if (lap.lapDeltaMillis != null || index == 0) {
+            return lap.lapDeltaMillis
+        }
+        return lap.lapTimeMillis - laps[index - 1].lapTimeMillis
+    }
+
+    /** Wall-clock start time, or null if unknown. */
+    val startedAtMillis: Long? get() = startTimeMillis.takeIf { it > 0L }
+
+    /** Wall-clock end time of a finished run, or null (not finished, or start unknown). */
+    val endedAtMillis: Long?
+        get() {
+            if (!isFinished) {
+                return null
+            }
+            return startedAtMillis?.plus(accumulatedMillis)
+        }
+
+    /** Time or laps were recorded (a run just started at 0 does not count yet). */
+    val hasRecordedTime: Boolean get() = isFinished || accumulatedNanos > 0L || laps.isNotEmpty()
+
     /** This run with all absolute times moved by [deltaNanos] (another device's clock); 0 stays "not set". */
     fun shiftedBy(deltaNanos: Long): Run =
         if (deltaNanos == 0L) this

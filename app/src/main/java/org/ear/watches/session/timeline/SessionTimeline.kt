@@ -56,6 +56,9 @@ class SessionTimeline(
 
     val ownEvents: List<SessionEvent> get() = events.values.filter { it.id in recordedHere }
 
+    /** Own events whose master time may still change (no sync sample after them yet). */
+    val ownProvisionalCount: Int get() = ownEvents.count { !it.final }
+
     /** Client: replaces the roster if [version] is newer (the master's versions start at 1). @return true if it changed. */
     fun applyRoster(version: Long, watches: List<StopwatchItem>): Boolean {
         if (version <= rosterVersion) return false
@@ -180,12 +183,12 @@ class SessionTimeline(
                 else event.hostTimeNanos
                 hostTime?.let { event to it }
             }
-            .groupBy { (event, _) -> event.watchId }
+            .groupBy { [event, _] -> event.watchId }
 
         return roster.map { baseline ->
             val ordered = byWatch[baseline.id].orEmpty()
                 .sortedWith(compareBy({ it.second }, { it.first.deviceId }, { it.first.seq }))
-            ordered.fold(baseline.shiftedBy(-hostToLocalOffset)) { watch, (event, hostTime) ->
+            ordered.fold(baseline.shiftedBy(-hostToLocalOffset)) { watch, [event, hostTime] ->
                 watch.apply(event, hostTime - hostToLocalOffset)
             }
         }
@@ -222,7 +225,9 @@ class SessionTimeline(
                 roster = snapshot.roster
                 rosterVersion = snapshot.rosterVersion
                 snapshot.events.forEach { events[it.id] = it }
-                if (ownLocalTimesValid) recordedHere += snapshot.recordedHere
+                if (ownLocalTimesValid) {
+                    recordedHere += snapshot.recordedHere
+                }
             }
 
         /** Own events are re-sent only if their master time moved at least this much. */

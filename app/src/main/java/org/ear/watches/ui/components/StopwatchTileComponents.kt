@@ -117,7 +117,7 @@ internal fun StopwatchTileHeader(
             darkContentColor = darkContentColor,
             // Only when the list is ordered by hand and may be changed here; minimized watches
             // cannot be moved at all.
-            showDragHandle = autoSortOption == AppAutoSortOption.NONE && onEdit != null && !minimized,
+            showDragHandle = autoSortOption.isManualOrder && onEdit != null && !minimized,
             onEdit = onEdit,
             modifier = Modifier.weight(1f)
         )
@@ -430,7 +430,7 @@ private fun StopwatchLastLapAndPace(
     timePrecision: AppPrecision,
     subsecondSeparator: String
 ) {
-    val lastLap = watch.currentRunLaps.lastOrNull()
+    val lastLap = watch.lastLap
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = stringResource(R.string.label_last_lap_format, lastLapTime, watch.currentRunLaps.size),
@@ -445,7 +445,7 @@ private fun StopwatchLastLapAndPace(
 
         lastLap?.lapDeltaMillis?.let { delta ->
             Spacer(modifier = Modifier.width(StopwatchTileDefaults.ElementSpacing))
-            val (indicatorText, color, cdRes) = when {
+            val [indicatorText, color, cdRes] = when {
                 delta < 0 -> Triple(
                     "▼ ${TimeFormatter.formatDeltaTime(delta, timePrecision, subsecondSeparator)}",
                     StopwatchTileDefaults.PaceFasterColor,
