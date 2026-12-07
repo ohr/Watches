@@ -14,6 +14,14 @@ import java.util.concurrent.TimeUnit
 class RaceResultsFormatterTest {
 
     @Test
+    fun csv_neutralizesFormulas_inNames() {
+        assertEquals("'=HYPERLINK(\"\"x\"\")", RaceResultsFormatter.csvText("=HYPERLINK(\"x\")"))
+        assertEquals("'+1", RaceResultsFormatter.csvText("+1"))
+        assertEquals("'@SUM(A1)", RaceResultsFormatter.csvText("@SUM(A1)"))
+        assertEquals("Anna \"\"Speedy\"\"", RaceResultsFormatter.csvText("Anna \"Speedy\""))
+    }
+
+    @Test
     fun formatRaceResults_emptyList() {
         val result = RaceResultsFormatter.formatRaceResults(emptyList())
         assertTrue(result.contains("No stopwatch data available"))

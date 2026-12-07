@@ -2,6 +2,7 @@ package org.ear.watches.session.timeline
 
 import kotlinx.serialization.Serializable
 import org.ear.watches.data.model.StopwatchItem
+import org.ear.watches.session.protocol.SessionLimits
 import org.ear.watches.session.protocol.SessionMessage
 import org.ear.watches.session.sync.ClockModel
 import org.ear.watches.session.timeline.SessionEvent.Type.LAP
@@ -77,7 +78,18 @@ class SessionTimeline(
      */
     fun applyRosterPart(version: Long, part: Int, parts: Int, watches: List<StopwatchItem>): Boolean {
         if (parts <= 1) return applyRoster(version, SessionMessage.mergeRosterFragments(watches))
-        if (version <= rosterVersion || part !in 0 until parts) return false
+        if (version <= rosterVersion || part !in 0 until parts || parts > SessionLimits.MAX_ROSTER_PARTS) {
+            return false
+        }
+        if (version !in pendingRosterParts && pendingRosterParts.size >= SessionLimits.MAX_PENDING_ROSTER_VERSIONS) {
+            // Unfinished older versions are superseded by newer ones anyway; a late part of an
+            // even older version is not worth keeping.
+            val oldest = pendingRosterParts.keys.min()
+            if (version < oldest) {
+                return false
+            }
+            pendingRosterParts.remove(oldest)
+        }
         val received = pendingRosterParts.getOrPut(version) { arrayOfNulls(parts) }
         if (received.size != parts) return false
         received[part] = watches
@@ -119,13 +131,19 @@ class SessionTimeline(
         return event
     }
 
-    /** Merges events from another device. @return the events that were new or newer. */
+    /**
+     * Merges events from another device. New events beyond [SessionLimits.MAX_EVENTS] are
+     * dropped (a session that large is not real use). @return the events that were new or newer.
+     */
     fun merge(incoming: Collection<SessionEvent>): List<SessionEvent> {
         val changed = ArrayList<SessionEvent>()
         for (event in incoming) {
             // Own events are only ever changed here; an echo from the master is never newer.
             if (event.id in recordedHere) continue
             val existing = events[event.id]
+            if (existing == null && events.size >= SessionLimits.MAX_EVENTS) {
+                continue
+            }
             if (existing == null || event.rev > existing.rev) {
                 events[event.id] = event
                 changed += event

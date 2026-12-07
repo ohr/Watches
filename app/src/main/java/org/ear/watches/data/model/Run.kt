@@ -76,6 +76,14 @@ data class Run(
     /** The fastest lap, or null without laps. */
     val bestLap: LapRecord? get() = laps.minByOrNull { it.lapTimeMillis }
 
+    /** This run with all its texts (name, stations, laps) passed through [transform]. */
+    fun withTexts(transform: (String) -> String): Run = copy(
+        name = name?.let(transform),
+        startedBy = startedBy?.let(transform),
+        stoppedBy = stoppedBy?.let(transform),
+        laps = laps.map { it.withTexts(transform) }
+    )
+
     /** Some lap has a station or a "provisional" mark (shared watches). */
     val hasLapSourceInfo: Boolean get() = laps.any { it.hasSourceInfo }
 

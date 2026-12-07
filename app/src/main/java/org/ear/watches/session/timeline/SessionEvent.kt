@@ -44,4 +44,8 @@ data class SessionEvent(
     data class Id(val deviceId: String, val seq: Long)
 
     val id: Id get() = Id(deviceId, seq)
+
+    /** This event with its free texts (station, run name) passed through [transform]. */
+    fun withTexts(transform: (String) -> String): SessionEvent =
+        copy(station = transform(station), runName = runName?.let(transform))
 }

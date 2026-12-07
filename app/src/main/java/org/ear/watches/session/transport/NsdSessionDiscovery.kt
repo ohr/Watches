@@ -1,5 +1,6 @@
 package org.ear.watches.session.transport
 
+import org.ear.watches.session.protocol.SessionSecret
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -162,7 +163,10 @@ class NsdSessionDiscovery(context: Context) {
         const val SERVICE_TYPE = "_coachwatch._tcp"
         val REGISTRATION_TIMEOUT = 10.seconds
 
-        /** DNS-SD instance names are limited to 63 bytes; session IDs are short and ASCII. */
-        fun serviceNameFor(sessionId: String): String = "cw-$sessionId".take(63)
+        /**
+         * The advertised name holds only a hash of the code (see [SessionSecret.discoveryTag]),
+         * never the code itself. DNS-SD instance names are limited to 63 bytes.
+         */
+        fun serviceNameFor(sessionId: String): String = "cw-${SessionSecret(sessionId).discoveryTag}".take(63)
     }
 }

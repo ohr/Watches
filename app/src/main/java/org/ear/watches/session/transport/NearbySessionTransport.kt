@@ -1,5 +1,7 @@
 package org.ear.watches.session.transport
 
+import org.ear.watches.session.protocol.SessionLimits
+import org.ear.watches.session.protocol.SessionSecret
 import android.content.Context
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
@@ -24,6 +26,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -33,6 +36,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration
@@ -179,7 +183,8 @@ class NearbySessionTransport(
         private val STRATEGY = Strategy.P2P_STAR
         private val CONNECT_TIMEOUT = 20.seconds
 
-        fun advertisedName(sessionId: String) = "cw-$sessionId"
+        /** Only a hash of the code (see [SessionSecret.discoveryTag]), never the code itself. */
+        fun advertisedName(sessionId: String) = "cw-${SessionSecret(sessionId).discoveryTag}"
     }
 }
 
@@ -195,23 +200,43 @@ internal class NearbyPeerLink(
 ) : PeerLink {
 
     private val closed = AtomicBoolean(false)
+    /** Bounded by bytes ([queuedBytes]): Nearby cannot slow the sender down. */
     private val received = Channel<IncomingMessage>(Channel.UNLIMITED)
+    private val queuedBytes = AtomicLong(0)
     private val sendMutex = Mutex()
 
     val payloadCallback = object : PayloadCallback() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
-            val bytes = payload.asBytes() ?: return // only byte payloads are used
-            received.trySend(IncomingMessage(bytes, clock()))
+            if (!queue(payload)) {
+                close()
+            }
         }
 
         override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) = Unit
+    }
+
+    /**
+     * Queues a received message. @return false for a payload this protocol never sends (files,
+     * streams, too large) or when the peer sends more than [SessionLimits.NEARBY_QUEUE_BYTES]
+     * ahead of what is handled.
+     */
+    private fun queue(payload: Payload): Boolean {
+        val bytes = payload.asBytes() ?: return false
+        if (bytes.size > SessionLimits.MAX_FRAME_BYTES) {
+            return false
+        }
+        if (queuedBytes.addAndGet(bytes.size.toLong()) > SessionLimits.NEARBY_QUEUE_BYTES) {
+            return false
+        }
+        return received.trySend(IncomingMessage(bytes, clock())).isSuccess
     }
 
     override val remoteDescription: String = "nearby:$endpointId"
 
     override val isOpen: Boolean get() = !closed.get()
 
-    override val incoming: Flow<IncomingMessage> = received.receiveAsFlow()
+    override val incoming: Flow<IncomingMessage> =
+        received.receiveAsFlow().onEach { queuedBytes.addAndGet(-it.payload.size.toLong()) }
 
     override suspend fun send(message: ByteArray) {
         if (!isOpen) throw IOException("Link closed")

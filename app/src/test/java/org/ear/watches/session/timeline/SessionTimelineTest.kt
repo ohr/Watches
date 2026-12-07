@@ -32,6 +32,18 @@ class SessionTimelineTest {
     private fun SessionTimeline.onHost() = project(0L) { it.localTimeNanos }
 
     @Test
+    fun rosterParts_outOfBounds_areIgnored_andPendingVersionsAreCapped() {
+        val client = SessionTimeline("client")
+        assertFalse(client.applyRosterPart(1, 0, Int.MAX_VALUE, listOf(anna)))
+        // Many unfinished versions do not pile up; the newest one still completes.
+        for (version in 1L..100L) {
+            client.applyRosterPart(version, 0, 2, listOf(anna))
+        }
+        assertTrue(client.applyRosterPart(100, 1, 2, listOf(ben)))
+        assertEquals(listOf("anna", "ben"), client.roster.map { it.id })
+    }
+
+    @Test
     fun lapsFromSeveralDevices_areMergedInTimeOrder_andRenumbered() {
         val timeline = host()
         timeline.hostRecord(Type.START, "anna", 100 * S)

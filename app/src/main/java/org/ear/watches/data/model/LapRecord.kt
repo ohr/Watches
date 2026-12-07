@@ -32,4 +32,8 @@ data class LapRecord(
 
     /** Shared watches: there is a station or a "provisional" mark to show with this lap. */
     val hasSourceInfo: Boolean get() = hasStation || provisional
+
+    /** This lap with its texts (station, device) passed through [transform]. */
+    fun withTexts(transform: (String) -> String): LapRecord =
+        copy(sourceDeviceId = sourceDeviceId?.let(transform), sourceStation = sourceStation?.let(transform))
 }

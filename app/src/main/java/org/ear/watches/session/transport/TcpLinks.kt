@@ -7,6 +7,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -23,6 +24,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
+import org.ear.watches.session.protocol.SessionLimits
 import org.ear.watches.util.bestEffort
 
 /**
@@ -41,7 +43,8 @@ class TcpPeerLink(
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
     private val closed = AtomicBoolean(false)
     private val sendMutex = Mutex()
-    private val received = Channel<IncomingMessage>(Channel.UNLIMITED)
+    /** Bounded: a peer that sends faster than messages are handled is slowed down by TCP itself. */
+    private val received = Channel<IncomingMessage>(SessionLimits.INCOMING_QUEUE)
     private val output: DataOutputStream
     private val input: DataInputStream
 
@@ -58,6 +61,8 @@ class TcpPeerLink(
                 }
             } catch (_: IOException) {
                 // Broken connection or closed socket: ends the link below.
+            } catch (_: ClosedSendChannelException) {
+                // Closed while waiting for room in the full queue.
             } finally {
                 close()
             }
@@ -88,8 +93,9 @@ class TcpPeerLink(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         bestEffort { socket.close() }
-        received.close()
+        // Cancel the reader first: it may be waiting for room in the queue.
         scope.cancel()
+        received.close()
     }
 
     companion object {

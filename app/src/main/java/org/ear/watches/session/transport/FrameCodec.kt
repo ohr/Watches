@@ -1,5 +1,6 @@
 package org.ear.watches.session.transport
 
+import org.ear.watches.session.protocol.SessionLimits
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
@@ -10,8 +11,11 @@ import java.io.IOException
  * Lets a TCP byte stream carry discrete messages.
  */
 object FrameCodec {
-    /** Upper bound for one message; protects against garbage or hostile length prefixes. */
-    const val MAX_FRAME_BYTES = 1 shl 20
+    /**
+     * Upper bound for one message ([SessionLimits.MAX_FRAME_BYTES]); protects against garbage or
+     * hostile length prefixes: a longer frame breaks the link before anything is allocated.
+     */
+    const val MAX_FRAME_BYTES = SessionLimits.MAX_FRAME_BYTES
 
     /** @throws IOException also for a payload over [MAX_FRAME_BYTES], so callers handle it like a broken link. */
     fun write(output: DataOutputStream, payload: ByteArray) {

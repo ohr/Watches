@@ -92,6 +92,11 @@ class SharedSessionController(
     data class Config(
         val syncInterval: Duration = 20.seconds,
         val reconnectDelay: Duration = 3.seconds,
+        /**
+         * After a refusal, wait this long before trying again. A refusal cannot be verified (it
+         * comes before the host proved the code), so it must not end the session for good.
+         */
+        val rejectedRetryDelay: Duration = 60.seconds,
         val discoveryTimeout: Duration = 10.seconds,
         /** How long the host waits for the clients' last events when ending the session. */
         val endFlushTimeout: Duration = 3.seconds,
@@ -134,7 +139,7 @@ class SharedSessionController(
         data class Connected(val host: DeviceInfo, val remoteDescription: String, val via: TransportKind) : Connection
         /** Out of range or host gone; retrying. [reason] is for diagnostics. */
         data class Disconnected(val reason: String) : Connection
-        /** Host refused (wrong session, incompatible version); not retrying. */
+        /** Host refused (wrong session or code, incompatible version); retrying only slowly. */
         data class Rejected(val reason: String) : Connection
     }
 
@@ -635,7 +640,7 @@ class SharedSessionController(
 
     /**
      * Connects to [target] and serves the connection until it ends.
-     * @return false if the session cannot be continued (rejected, or ended by the host).
+     * @return false if the session cannot be continued (ended by the host).
      */
     private suspend fun connectAndServe(target: HostEndpoint, route: ClientRoute): Boolean {
         setConnection(Connection.Connecting)
@@ -647,8 +652,10 @@ class SharedSessionController(
                 setConnection(Connection.Disconnected("Connection lost"))
             }
         } catch (e: SessionRejectedException) {
+            // Maybe a fake host, or another session under the same tag: look it up again later.
             setConnection(Connection.Rejected(e.message ?: "Rejected"))
-            return false
+            route.endpoint = null
+            delay(config.rejectedRetryDelay)
         } catch (e: SessionEndedException) {
             // Came back after the host had ended the session.
             endedByHost(e.hostName, client = null)

@@ -143,7 +143,7 @@ class SharedSessionControllerTest {
     }
 
     @Test
-    fun wrongSessionAtKnownEndpoint_isRejected_withoutRetrying() = runTest {
+    fun wrongSessionAtKnownEndpoint_isRejected_andRetriedOnlySlowly() = runTest {
         val s = setup()
         s.host.hostSessionId()
         val endpoint = (s.host.state.value as State.Hosting).endpoint as HostEndpoint.Wifi
@@ -151,7 +151,8 @@ class SharedSessionControllerTest {
         s.client.join("WRONG1", endpoint)
         val state = s.client.awaitClient { it.connection is Connection.Rejected }
 
-        assertTrue((state.connection as Connection.Rejected).reason.contains("WRONG1"))
+        // The host never learns the code the client typed, only that it is not its session.
+        assertEquals("Unknown session", (state.connection as Connection.Rejected).reason)
         advanceTimeBy(30.seconds)
         assertTrue((s.client.state.value as State.Client).connection is Connection.Rejected)
     }

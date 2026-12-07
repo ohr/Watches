@@ -10,8 +10,10 @@ class SessionMessageTest {
     @Test
     fun allMessages_roundTrip() {
         val messages = listOf(
-            SessionMessage.Hello(1, "ABC234", "dev-1", "Pixel"),
-            SessionMessage.Welcome(1, "ABC234", "dev-0", "Host"),
+            SessionMessage.Hello(2, "0123456789abcdef", "dev-1", "Pixel", "client-nonce"),
+            SessionMessage.Challenge("host-nonce"),
+            SessionMessage.Proof("proof"),
+            SessionMessage.Welcome(2, "dev-0", "Host", "host-proof"),
             SessionMessage.Reject("nope"),
             SessionMessage.SyncRequest(7, Long.MAX_VALUE - 1),
             SessionMessage.SyncResponse(7, 1, 2, 3)

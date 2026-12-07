@@ -208,7 +208,7 @@
     <string name="diagnostics_crash_dismiss">Not now</string>
     <string name="setting_shared_watches">Shared Watches</string>
     <string name="setting_shared_watches_desc">Time together with other devices (for example at different points on the track). Shows the controls for hosting and joining; Wi-Fi or nearby devices are only used while watches are shared</string>
-    <string name="btn_shared_host_join">Host or Join…</string>
+    <string name="btn_shared_host_join">Connection…</string>
     <string name="a11y_action_full_reset">Full reset (clear history)</string>
     <string name="a11y_action_start_and_name_run">Start and name run</string>
     <plurals name="dialog_batch_add_confirm">

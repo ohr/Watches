@@ -46,6 +46,10 @@ data class StopwatchItem(
     val canDeleteRuns: Boolean
         get() = !isRunning && runs.isNotEmpty()
 
+    /** This watch with all its texts (name, runs) passed through [transform]. */
+    fun withTexts(transform: (String) -> String): StopwatchItem =
+        copy(name = transform(name), runs = runs.map { it.withTexts(transform) })
+
     /** [run] is the latest run (the one a running watch adds time to). */
     fun isLatestRun(run: Run): Boolean = run.runIndex == effectiveRuns.size
 

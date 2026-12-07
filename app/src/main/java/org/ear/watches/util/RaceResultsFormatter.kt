@@ -159,6 +159,18 @@ object RaceResultsFormatter {
         return station + provisional
     }
 
+    /**
+     * Text for a quoted CSV cell. Names may come from other devices: a leading =, +, -, @ (or tab,
+     * carriage return) would make a spreadsheet run it as a formula, so such text gets a leading
+     * apostrophe (the usual CSV-injection defense); quotes are doubled.
+     */
+    internal fun csvText(text: String): String {
+        val safe = if (text.firstOrNull() in FORMULA_STARTS) "'$text" else text
+        return safe.replace("\"", "\"\"")
+    }
+
+    private val FORMULA_STARTS = setOf('=', '+', '-', '@', '\t', '\r')
+
     fun formatAsCsv(
         stopwatches: List<StopwatchItem>,
         precision: AppPrecision = AppPrecision.HUNDREDTHS
@@ -170,14 +182,14 @@ object RaceResultsFormatter {
         sb.appendLine("\"Athlete\",\"Run\",\"Lap Number\",\"Lap Time\",\"Total Time\"$stationHeader")
 
         stopwatches.forEach { watch ->
-            val escapedName = watch.name.replace("\"", "\"\"")
+            val escapedName = csvText(watch.name)
             watch.runs.forEach { run ->
-                val runName = run.getDisplayName("Run ${run.runIndex}").replace("\"", "\"\"")
+                val runName = csvText(run.getDisplayName("Run ${run.runIndex}"))
                 run.laps.forEach { lap ->
                     val formattedLapTime = TimeFormatter.formatTime(lap.lapTimeMillis, precision)
                     val formattedTotalTime = TimeFormatter.formatTime(lap.totalTimeMillis, precision)
                     val stationColumns = if (withStations) {
-                        val station = lap.sourceStation.orEmpty().replace("\"", "\"\"")
+                        val station = csvText(lap.sourceStation.orEmpty())
                         ",\"$station\",\"${if (lap.provisional) "yes" else ""}\""
                     } else {
                         ""

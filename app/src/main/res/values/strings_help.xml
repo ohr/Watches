@@ -30,7 +30,7 @@
     <string name="help_share_desc">Share results as text (messengers) or as a .csv table (Excel, Google Sheets), or all watches as a backup file. Import restores a backup (replace or add).</string>
     <string name="help_section_shared">Shared watches</string>
     <string name="help_shared_title">Timing together</string>
-    <string name="help_shared_desc">Several devices time the same athletes, e.g. at the start and at the finish. Turn on \"Shared Watches\" in the settings, then open \"Host or Join…\".</string>
+    <string name="help_shared_desc">Several devices time the same athletes, e.g. at the start and at the finish. Turn on \"Shared Watches\" in the settings, then open \"Connection…\".</string>
     <string name="help_host_title">Host &amp; join</string>
     <string name="help_host_desc">One device starts as host and shows a code; the others enter it to join. Joining replaces the watches on that device with the host\'s. Only the host manages the athletes; every device can start, stop and take laps.</string>
     <string name="help_station_title">Station names</string>

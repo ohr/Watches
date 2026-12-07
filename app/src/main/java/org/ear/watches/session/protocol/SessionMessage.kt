@@ -17,27 +17,44 @@ import org.ear.watches.session.timeline.SessionEvent
 @Serializable
 sealed interface SessionMessage {
 
-    /** Client → host, first message on every link. */
+    /**
+     * Client → host, first message on every link. Carries the session's [sessionTag] (see
+     * [SessionSecret.discoveryTag]), never the code itself, and the client's public key for the
+     * key exchange; the host answers with [Challenge]. Handshake messages are sent in the clear,
+     * everything after [Welcome] encrypted (see [org.ear.watches.session.SealedLink]).
+     */
     @Serializable
     @SerialName("hello")
     data class Hello(
         val protocolVersion: Int,
-        val sessionId: String,
+        val sessionTag: String = "",
         val deviceId: String,
-        val deviceName: String
+        val deviceName: String,
+        val clientNonce: String = "",
+        val clientKey: String = ""
     ) : SessionMessage
 
-    /** Host → client: accepted. */
+    /** Host → client: prove that you know the code (answer with [Proof]); the host's public key. */
+    @Serializable
+    @SerialName("challenge")
+    data class Challenge(val hostNonce: String, val hostKey: String = "") : SessionMessage
+
+    /** Client → host: [SessionSecret.clientProof] for the nonces of this handshake. */
+    @Serializable
+    @SerialName("proof")
+    data class Proof(val proof: String) : SessionMessage
+
+    /** Host → client: accepted; [hostProof] shows that the host knows the code too. */
     @Serializable
     @SerialName("welcome")
     data class Welcome(
         val protocolVersion: Int,
-        val sessionId: String,
         val hostDeviceId: String,
-        val hostDeviceName: String
+        val hostDeviceName: String,
+        val hostProof: String = ""
     ) : SessionMessage
 
-    /** Host → client: refused (wrong session, incompatible version); the host closes the link. */
+    /** Host → client: refused (wrong session or code, incompatible version); the host closes the link. */
     @Serializable
     @SerialName("reject")
     data class Reject(val reason: String) : SessionMessage
@@ -77,12 +94,13 @@ sealed interface SessionMessage {
     data class Events(val events: List<SessionEvent>) : SessionMessage
 
     /**
-     * Host → client: the host ended the session (also the answer to a Hello for a session that
-     * has ended). The client sends its remaining events and [Bye], then leaves.
+     * Host → client: the host ended the session (also the answer to a proof for a session that
+     * has ended, then in the clear with [hostProof], so a fake host cannot end anyone's session).
+     * The client sends its remaining events and [Bye], then leaves.
      */
     @Serializable
     @SerialName("ended")
-    data class Ended(val hostName: String) : SessionMessage
+    data class Ended(val hostName: String, val hostProof: String = "") : SessionMessage
 
     /** Client → host after [Ended]: everything this client had is sent. */
     @Serializable
@@ -90,12 +108,14 @@ sealed interface SessionMessage {
     data object Bye : SessionMessage
 
     companion object {
-        const val PROTOCOL_VERSION = 1
+        /** 2: the code is no longer sent, Challenge/Proof handshake, then encrypted (see [SessionSecret]). */
+        const val PROTOCOL_VERSION = 2
 
         /**
          * Upper bound for one encoded message. Every transport carries a message as one unit
-         * (Nearby: one byte payload of at most 32 KiB), so long histories and many events are
-         * split into several messages instead.
+         * (Nearby: one byte payload of at most 32 KiB, which leaves room for the encryption's
+         * [org.ear.watches.session.protocol.MessageCipher.OVERHEAD_BYTES]), so long histories and
+         * many events are split into several messages instead.
          */
         const val MAX_MESSAGE_BYTES = 30 * 1024
 
@@ -109,13 +129,16 @@ sealed interface SessionMessage {
          */
         fun rosterMessages(version: Long, watches: List<StopwatchItem>, maxBytes: Int = MAX_MESSAGE_BYTES): List<Roster> {
             val budget = maxBytes - ENVELOPE_BYTES
-            val parts = packBySize(watches.flatMap { fragments(it, budget) }, budget, ::encodedSize)
+            val parts = packBySize(SessionLimits.cleaned(watches).flatMap { fragments(it, budget) }, budget, ::encodedSize)
             return parts.mapIndexed { index, part -> Roster(version, part, index, parts.size) }
         }
 
-        /** Events split into messages of at most [maxBytes]. */
+        /**
+         * Events split into messages of at most [maxBytes]. Texts are cut like the receiver does
+         * (see [SessionLimits.cleanText]), so no single event can outgrow a message.
+         */
         fun eventMessages(events: List<SessionEvent>, maxBytes: Int = MAX_MESSAGE_BYTES): List<Events> =
-            packBySize(events, maxBytes - ENVELOPE_BYTES, ::encodedSize).map { Events(it) }
+            packBySize(events.map(SessionLimits::cleaned), maxBytes - ENVELOPE_BYTES, ::encodedSize).map { Events(it) }
 
         /**
          * Puts roster fragments back together: fragments of the same watch (same ID, in order)
@@ -143,10 +166,12 @@ sealed interface SessionMessage {
             return merged.values.toList()
         }
 
-        /** Bytes of [watch], [lap] or [event] in a message (+1 for the separator). */
-        private fun encodedSize(watch: StopwatchItem) = json.encodeToString(StopwatchItem.serializer(), watch).length + 1
-        private fun encodedSize(lap: LapRecord) = json.encodeToString(LapRecord.serializer(), lap).length + 1
-        private fun encodedSize(event: SessionEvent) = json.encodeToString(SessionEvent.serializer(), event).length + 1
+        /** Bytes (UTF-8) of [watch], [lap] or [event] in a message (+1 for the separator). */
+        private fun encodedSize(watch: StopwatchItem) = utf8Size(json.encodeToString(StopwatchItem.serializer(), watch)) + 1
+        private fun encodedSize(lap: LapRecord) = utf8Size(json.encodeToString(LapRecord.serializer(), lap)) + 1
+        private fun encodedSize(event: SessionEvent) = utf8Size(json.encodeToString(SessionEvent.serializer(), event)) + 1
+
+        private fun utf8Size(text: String) = text.encodeToByteArray().size
 
         /** [watch] as one piece if it fits into [budget], else split by runs and laps. */
         private fun fragments(watch: StopwatchItem, budget: Int): List<StopwatchItem> {

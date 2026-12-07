@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import org.ear.watches.session.transport.HostEndpoint
 import org.ear.watches.session.transport.HostedSession
 import org.ear.watches.session.transport.IncomingMessage
+import org.ear.watches.session.transport.NearbySessionTransport
 import org.ear.watches.session.transport.PeerLink
 import org.ear.watches.session.transport.SessionTransport
 import org.ear.watches.session.transport.TransportKind
@@ -31,7 +32,7 @@ class FakeNetwork(
 ) {
     private fun endpointFor(sessionId: String, port: Int): HostEndpoint = when (kind) {
         TransportKind.WIFI -> HostEndpoint.Wifi("fake", port)
-        TransportKind.NEARBY -> HostEndpoint.Nearby("cw-$sessionId", port.toString())
+        TransportKind.NEARBY -> HostEndpoint.Nearby(NearbySessionTransport.advertisedName(sessionId), port.toString())
     }
 
     private fun portOf(endpoint: HostEndpoint): Int = when (endpoint) {
