@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -223,7 +224,7 @@ class StopwatchViewModel(
                         if (!isUiVisible || !_uiState.value.anyRunning) {
                             break
                         }
-                        _uiState.value.settings.runningDisplayPrecision.delayRefresh()
+                        delay(_uiState.value.refreshInterval(timeProvider.currentTimeNanos()))
                         _tickerFlow.value = timeProvider.currentTimeNanos()
                     }
                 }
@@ -603,13 +604,6 @@ class StopwatchViewModel(
         _uiState.update { it.withSettings(AppSettings()) }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.resetSettingsToDefault()
-        }
-    }
-
-    fun setRunningDisplayPrecision(precision: AppPrecision) {
-        _uiState.update { it.withSettings { copy(runningDisplayPrecision = precision) } }
-        viewModelScope.launch(dispatcher) {
-            settingsRepository?.setRunningDisplayPrecision(precision)
         }
     }
 

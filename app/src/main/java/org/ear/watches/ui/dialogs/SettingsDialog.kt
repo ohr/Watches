@@ -74,7 +74,6 @@ fun SettingsDialog(
     onClearDiagnostics: () -> Unit = {},
     onToggleDynamicColor: () -> Unit = {},
     onSetPrecision: (AppPrecision) -> Unit,
-    onSetRunningDisplayPrecision: (AppPrecision) -> Unit = {},
     onSetLanguage: (AppLanguage) -> Unit = {},
     onLanguageSelected: (AppLanguage) -> Unit = onSetLanguage,
     onSetThemeMode: (AppThemeMode) -> Unit = {},
@@ -101,16 +100,7 @@ fun SettingsDialog(
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val displayGroup: @Composable () -> Unit = {
                         SettingsGroupTitle(stringResource(R.string.settings_group_display))
-                        // 1. Running Display Precision Dropdown
-                        SettingDropdown(
-                            label = stringResource(R.string.setting_running_display_precision),
-                            selectedLabel = precisionLabel(settings.runningDisplayPrecision),
-                            options = AppPrecision.entries,
-                            optionLabel = { precisionLabel(it) },
-                            onOptionSelected = onSetRunningDisplayPrecision
-                        )
-
-                        // 2. Result & Lap Precision Dropdown
+                        // 1. Result & Lap Precision Dropdown (running times: tenths at most, see AppPrecision.whileRunning)
                         SettingDropdown(
                             label = stringResource(R.string.setting_time_precision),
                             selectedLabel = precisionLabel(settings.timePrecision),
@@ -119,7 +109,7 @@ fun SettingsDialog(
                             onOptionSelected = onSetPrecision
                         )
 
-                        // 3. Theme Mode Dropdown
+                        // 2. Theme Mode Dropdown
                         SettingDropdown(
                             label = stringResource(R.string.setting_theme_mode),
                             selectedLabel = themeModeLabel(settings.themeMode),
@@ -128,7 +118,7 @@ fun SettingsDialog(
                             onOptionSelected = onSetThemeMode
                         )
 
-                        // 4. Font Size Scale Dropdown
+                        // 3. Font Size Scale Dropdown
                         SettingDropdown(
                             label = stringResource(R.string.setting_font_size),
                             selectedLabel = fontSizeLabel(settings.fontSizeScale),
@@ -137,7 +127,7 @@ fun SettingsDialog(
                             onOptionSelected = onSetFontSizeScale
                         )
 
-                        // 5. Language Dropdown
+                        // 4. Language Dropdown
                         SettingDropdown(
                             label = stringResource(R.string.setting_language),
                             selectedLabel = stringResource(settings.language.labelResId),
@@ -469,7 +459,6 @@ fun SettingsDialogPreview() {
             onToggleKeepScreenOn = {},
             onToggleDynamicColor = {},
             onSetPrecision = {},
-            onSetRunningDisplayPrecision = {},
             onSetLanguage = {},
             onSetThemeMode = {},
             onSetFontSizeScale = {},

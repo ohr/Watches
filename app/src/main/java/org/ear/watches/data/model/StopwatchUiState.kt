@@ -1,6 +1,7 @@
 package org.ear.watches.data.model
 
 import androidx.compose.runtime.Stable
+import kotlin.time.Duration
 
 /**
  * The primary UI state holding the entire configuration and data payload for the app.
@@ -31,6 +32,18 @@ data class StopwatchUiState(
     fun watch(id: String): StopwatchItem? = stopwatches.find { it.id == id }
 
     val anyRunning: Boolean get() = stopwatches.any { it.isRunning }
+
+    /**
+     * How often running times must be redrawn: often while one of them still shows tenths (its
+     * time since the last lap is the shortest time shown), else for whole seconds.
+     */
+    fun refreshInterval(nowNanos: Long): Duration {
+        val showsTenths = stopwatches.any { it.isRunning && showsTenthsWhileRunning(it, nowNanos) }
+        return if (showsTenths) AppPrecision.TENTHS.refreshInterval else AppPrecision.SECONDS.refreshInterval
+    }
+
+    private fun showsTenthsWhileRunning(watch: StopwatchItem, nowNanos: Long): Boolean =
+        settings.timePrecision.whileRunning(watch.getMillisSinceLastLap(nowNanos)) != AppPrecision.SECONDS
 
     /** Volume keys and the notification act on visible (not minimized) watches only. */
     val anyVisibleRunning: Boolean get() = visibleStopwatches.any { it.isRunning }

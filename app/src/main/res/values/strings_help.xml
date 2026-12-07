@@ -41,7 +41,7 @@
     <string name="help_offline_desc">Losing the connection is fine: times are recorded on each device and matched up when it reconnects, also after the app was closed. When the host ends the connection, every device keeps its watches.</string>
     <string name="help_section_settings">Settings</string>
     <string name="help_settings_title">Display &amp; behavior</string>
-    <string name="help_settings_desc">Precision of the running time and of results/laps, theme, text size, language, automatic sorting, keeping the screen on, sound, vibration, volume buttons, notification and shared watches.</string>
+    <string name="help_settings_desc">Precision of results and laps (a running time shows tenths at most, and whole seconds from 5 minutes on), theme, text size, language, automatic sorting, keeping the screen on, sound, vibration, volume buttons, notification and shared watches.</string>
     <string name="help_diagnostics_title">Diagnostic log &amp; reports</string>
     <string name="help_diagnostics_desc">For testing: switch on \"Diagnostic log\" in the settings and the app records what it does, without athlete names. After a problem, \"Send report\" packs the log with device information so you can send it by e-mail or messenger. If the app crashed or froze, it offers a report on the next start. Nothing leaves the device unless you send it.</string>
 </resources>

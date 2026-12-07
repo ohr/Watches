@@ -12,6 +12,18 @@ import java.util.concurrent.TimeUnit
 class TimeFormatterTest {
 
     @Test
+    fun formatTime_running_tenthsAtMost_wholeSecondsFromFiveMinutes() {
+        // Digits of the result precision not shown yet are placeholders, the width stays the same.
+        assertEquals("00:05.4–", formatTime(5432L, AppPrecision.HUNDREDTHS, running = true))
+        assertEquals("04:59.9", formatTime(299_999L, AppPrecision.TENTHS, running = true))
+        assertEquals("05:00.–", formatTime(300_000L, AppPrecision.TENTHS, running = true))
+        assertEquals("05:00,––", formatTime(300_000L, AppPrecision.HUNDREDTHS, ",", running = true))
+        assertEquals("00:05", formatTime(5432L, AppPrecision.SECONDS, running = true))
+        assertEquals("05:00", formatTime(300_000L, AppPrecision.SECONDS, running = true))
+        assertEquals("05:00.00", formatTime(300_000L, AppPrecision.HUNDREDTHS))
+    }
+
+    @Test
     fun formatTime_defaultSeparator_usesDot() {
         assertEquals("00:00.0", formatTime(0L, AppPrecision.TENTHS))
         assertEquals("00:05.4", formatTime(5432L, AppPrecision.TENTHS))

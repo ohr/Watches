@@ -12,14 +12,40 @@ import kotlin.math.abs
  */
 object TimeFormatter {
 
-    fun formatTime(millis: Long, precision: AppPrecision, subsecondSeparator: String = "."): String {
+    /**
+     * Stands for a digit of the result precision that a running time does not show yet, e.g.
+     * `05:12.––` with hundredths; one cell wide in the monospaced time font.
+     */
+    const val PLACEHOLDER = '–'
+
+    /**
+     * A time in [precision]; a time that is still [running] at most in tenths and in whole seconds
+     * from five minutes on (see [AppPrecision.whileRunning]), the missing digits as [PLACEHOLDER]s
+     * so the time keeps its width and shows which precision the result will have.
+     */
+    fun formatTime(
+        millis: Long,
+        precision: AppPrecision,
+        subsecondSeparator: String = ".",
+        running: Boolean = false
+    ): String {
         val safeMillis = if (millis < 0) 0L else millis
-        return formatTimeInternal(
-            millis = abs(safeMillis),
-            precision = precision,
-            subsecondSeparator = subsecondSeparator,
-            prefix = ""
-        )
+        if (!running) {
+            return formatTimeInternal(safeMillis, precision, subsecondSeparator)
+        }
+        val shown = precision.whileRunning(safeMillis)
+        return formatTimeInternal(safeMillis, shown, subsecondSeparator) +
+            placeholders(precision, shown, subsecondSeparator)
+    }
+
+    /** The digits of [result] precision that [shown] leaves out, as placeholders. */
+    private fun placeholders(result: AppPrecision, shown: AppPrecision, subsecondSeparator: String): String {
+        val missing = result.decimalDigits - shown.decimalDigits
+        if (missing <= 0) {
+            return ""
+        }
+        val separator = if (shown.decimalDigits == 0) subsecondSeparator else ""
+        return separator + PLACEHOLDER.toString().repeat(missing)
     }
 
     fun formatDeltaTime(

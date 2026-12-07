@@ -150,7 +150,7 @@ internal fun StopwatchTileHeader(
 /** A text that reads its (ticking) value itself, so only it recomposes on each tick. */
 @Composable
 private fun LiveTimeText(text: () -> String, style: TextStyle, modifier: Modifier = Modifier) {
-    Text(text = text(), style = style, maxLines = 1, modifier = modifier)
+    Text(text = text().withDimmedPlaceholders(style.color), style = style, maxLines = 1, modifier = modifier)
 }
 
 @Composable
@@ -302,7 +302,7 @@ private val TimeTextStyle = TextStyle(
 @Composable
 private fun TimeText(formattedTime: () -> String, color: Color) {
     Text(
-        text = formattedTime(),
+        text = formattedTime().withDimmedPlaceholders(color),
         style = TimeTextStyle,
         color = color,
         maxLines = 1

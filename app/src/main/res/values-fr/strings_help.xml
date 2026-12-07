@@ -41,7 +41,7 @@
     <string name="help_offline_desc">Perdre la connexion n\'est pas un problème : chaque appareil enregistre ses temps, qui sont réconciliés à la reconnexion, même après un redémarrage de l\'app. Quand l\'hôte met fin à la connexion, chaque appareil garde ses chronos.</string>
     <string name="help_section_settings">Paramètres</string>
     <string name="help_settings_title">Affichage &amp; comportement</string>
-    <string name="help_settings_desc">Précision du temps en cours et des résultats/tours, thème, taille du texte, langue, tri automatique, écran allumé, son, vibration, boutons de volume, notification et chronos partagés.</string>
+    <string name="help_settings_desc">Précision des résultats et des tours (un temps en cours affiche au plus les dixièmes, puis seulement les secondes à partir de 5 minutes), thème, taille du texte, langue, tri automatique, écran allumé, son, vibration, boutons de volume, notification et chronos partagés.</string>
     <string name="help_diagnostics_title">Journal de diagnostic et rapports</string>
     <string name="help_diagnostics_desc">Pour les tests : activez « Journal de diagnostic » dans les paramètres et l\'application enregistre ce qu\'elle fait, sans noms d\'athlètes. Après un problème, « Envoyer un rapport » regroupe le journal et les informations de l\'appareil pour l\'envoyer par e-mail ou messagerie. Si l\'application a planté ou ne répondait plus, elle propose un rapport au démarrage suivant. Rien ne quitte l\'appareil sans votre envoi.</string>
 </resources>

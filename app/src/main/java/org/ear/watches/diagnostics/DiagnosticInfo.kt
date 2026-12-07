@@ -39,7 +39,7 @@ object DiagnosticInfo {
     /** The settings in one line each, without names. */
     fun settingsLines(s: AppSettings): List<String> = listOf(
         "sound=${s.soundEnabled}, haptics=${s.hapticsEnabled}, volumeKeys=${s.hardwareVolumeKeysEnabled}",
-        "precision=${s.timePrecision}, runningPrecision=${s.runningDisplayPrecision}, autoSort=${s.autoSortOption}",
+        "precision=${s.timePrecision}, autoSort=${s.autoSortOption}",
         "language=${s.language}, theme=${s.themeMode}, fontSize=${s.fontSizeScale}, dynamicColor=${s.useDynamicColor}",
         "keepScreenOn=${s.keepScreenOnWhileRunning}, notification=${s.showRunningNotification}, " +
             "prominentNotification=${s.prominentRunningNotification}",

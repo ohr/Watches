@@ -62,7 +62,6 @@ fun StopwatchTile(
     onSelectFocus: (String) -> Unit,
     modifier: Modifier = Modifier,
     isFocused: Boolean = false,
-    runningDisplayPrecision: AppPrecision = timePrecision,
     onFullReset: (String) -> Unit = onReset,
     onNameRun: ((String) -> Unit)? = {},
     autoSortOption: AppAutoSortOption = AppAutoSortOption.NONE,
@@ -74,8 +73,7 @@ fun StopwatchTile(
     val cardBackgroundColor = remember(watch.pastelColorHex) { Color(watch.pastelColorHex) }
     val darkContentColor = StopwatchTileDefaults.TileContentColor
     val subsecondSeparator = stringResource(R.string.subsecond_separator)
-    val displayPrecision = if (watch.isRunning) runningDisplayPrecision else timePrecision
-    val formattedTime = rememberFormattedTime(watch, tickerFlow, showCurrentLapTime, displayPrecision, subsecondSeparator)
+    val formattedTime = rememberFormattedTime(watch, tickerFlow, showCurrentLapTime, timePrecision, subsecondSeparator)
     val lastLapTime = watch.lastLap?.let {
         TimeFormatter.formatTime(it.lapTimeMillis, timePrecision, subsecondSeparator)
     } ?: "-"
@@ -184,19 +182,14 @@ private fun rememberFormattedTime(
     return remember(watch, showCurrentLapTime, precision, subsecondSeparator) {
         derivedStateOf {
             val nowNanos = if (watch.isRunning) tick.value else 0L
-            TimeFormatter.formatTime(displayedMillis(watch, nowNanos, showCurrentLapTime), precision, subsecondSeparator)
+            val millis = displayedMillis(watch, nowNanos, showCurrentLapTime)
+            TimeFormatter.formatTime(millis, precision, subsecondSeparator, running = watch.isRunning)
         }
     }
 }
 
-private fun displayedMillis(watch: StopwatchItem, nowNanos: Long, sinceLastLap: Boolean): Long {
-    val total = watch.getElapsedMillis(nowNanos)
-    if (!sinceLastLap) {
-        return total
-    }
-    val lastLapTotal = watch.lastLap?.totalTimeMillis ?: 0L
-    return (total - lastLapTotal).coerceAtLeast(0L)
-}
+private fun displayedMillis(watch: StopwatchItem, nowNanos: Long, sinceLastLap: Boolean): Long =
+    if (sinceLastLap) watch.getMillisSinceLastLap(nowNanos) else watch.getElapsedMillis(nowNanos)
 
 /** Border of the tile: thick and blue while focused (animated), thin and gray otherwise. */
 @Composable
@@ -249,7 +242,6 @@ fun StopwatchTilePreview() {
                     )
                 ),
                 timePrecision = AppPrecision.TENTHS,
-                runningDisplayPrecision = AppPrecision.TENTHS,
                 tickerFlow = kotlinx.coroutines.flow.MutableStateFlow(15_000_000_000L),
                 onStart = {},
                 onPause = {},

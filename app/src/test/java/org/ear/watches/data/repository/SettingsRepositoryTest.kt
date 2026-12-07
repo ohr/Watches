@@ -58,7 +58,6 @@ class SettingsRepositoryTest {
         assertTrue(settings.soundEnabled)
         assertTrue(settings.hapticsEnabled)
         assertTrue(settings.hardwareVolumeKeysEnabled)
-        assertEquals(AppPrecision.TENTHS, settings.runningDisplayPrecision)
         assertEquals(AppPrecision.TENTHS, settings.timePrecision)
         assertEquals(AppLanguage.SYSTEM, settings.language)
         assertEquals(AppAutoSortOption.NONE, settings.autoSortOption)
@@ -89,13 +88,6 @@ class SettingsRepositoryTest {
         repository.setHardwareKeysEnabled(false)
         val settings = repository.settingsFlow.first()
         assertFalse(settings.hardwareVolumeKeysEnabled)
-    }
-
-    @Test
-    fun setRunningDisplayPrecision_updatesDataStoreAndFlow() = testScope.runTest {
-        repository.setRunningDisplayPrecision(AppPrecision.SECONDS)
-        val settings = repository.settingsFlow.first()
-        assertEquals(AppPrecision.SECONDS, settings.runningDisplayPrecision)
     }
 
     @Test
@@ -133,7 +125,6 @@ class SettingsRepositoryTest {
                 soundEnabled = false,
                 hapticsEnabled = false,
                 hardwareVolumeKeysEnabled = false,
-                runningDisplayPrecision = AppPrecision.SECONDS,
                 timePrecision = AppPrecision.HUNDREDTHS,
                 language = AppLanguage.GERMAN,
                 autoSortOption = AppAutoSortOption.BY_FASTEST_LAP,
@@ -179,7 +170,6 @@ class SettingsRepositoryTest {
             soundEnabled = false,
             hapticsEnabled = false,
             hardwareVolumeKeysEnabled = false,
-            runningDisplayPrecision = AppPrecision.HUNDREDTHS,
             timePrecision = AppPrecision.SECONDS,
             language = AppLanguage.ENGLISH,
             autoSortOption = AppAutoSortOption.BY_NAME,
@@ -213,7 +203,6 @@ class SettingsRepositoryTest {
         assertFalse(settings.soundEnabled)
         assertFalse(settings.hapticsEnabled)
         assertTrue(settings.hardwareVolumeKeysEnabled)
-        assertEquals(AppPrecision.SECONDS, settings.runningDisplayPrecision)
         assertEquals(AppPrecision.HUNDREDTHS, settings.timePrecision)
         assertEquals(AppAutoSortOption.BY_FASTEST_LAP, settings.autoSortOption)
         assertEquals(AppLanguage.GERMAN, settings.language)

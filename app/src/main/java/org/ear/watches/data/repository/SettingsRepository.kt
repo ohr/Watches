@@ -67,9 +67,6 @@ class SettingsRepository(
     suspend fun setHardwareKeysEnabled(enabled: Boolean) =
         updateSettings { it.copy(hardwareVolumeKeysEnabled = enabled) }
 
-    suspend fun setRunningDisplayPrecision(precision: AppPrecision) =
-        updateSettings { it.copy(runningDisplayPrecision = precision) }
-
     suspend fun setTimePrecision(precision: AppPrecision) = updateSettings { it.copy(timePrecision = precision) }
 
     suspend fun setAutoSortOption(option: AppAutoSortOption) = updateSettings { it.copy(autoSortOption = option) }
@@ -167,6 +164,7 @@ object SettingsLegacyMigration : DataMigration<Preferences> {
     val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
     val LEGACY_SOUND_HAPTICS_ENABLED = booleanPreferencesKey("sound_haptics_enabled")
     val HARDWARE_KEYS_ENABLED = booleanPreferencesKey("hardware_keys_enabled")
+    /** No longer a setting (running times follow [TIME_PRECISION]); only removed by the migration. */
     val RUNNING_DISPLAY_PRECISION = stringPreferencesKey("running_display_precision")
     val TIME_PRECISION = stringPreferencesKey("time_precision")
     val AUTO_SORT_OPTION = stringPreferencesKey("auto_sort_option")
@@ -249,7 +247,6 @@ object SettingsLegacyMigration : DataMigration<Preferences> {
             soundEnabled = preferences[SOUND_ENABLED] ?: legacySoundHaptics ?: defaults.soundEnabled,
             hapticsEnabled = preferences[HAPTICS_ENABLED] ?: legacySoundHaptics ?: defaults.hapticsEnabled,
             hardwareVolumeKeysEnabled = preferences[HARDWARE_KEYS_ENABLED] ?: defaults.hardwareVolumeKeysEnabled,
-            runningDisplayPrecision = preferences[RUNNING_DISPLAY_PRECISION].toPrecision() ?: defaults.runningDisplayPrecision,
             timePrecision = preferences[TIME_PRECISION].toPrecision() ?: defaults.timePrecision,
             autoSortOption = legacyAutoSortOption(preferences) ?: defaults.autoSortOption,
             language = AppLanguage.fromName(preferences[APP_LANGUAGE]) ?: defaults.language,

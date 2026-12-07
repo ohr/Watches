@@ -60,7 +60,6 @@
     <string name="auto_sort_by_name">Nach Stoppuhr-Name (A-Z)</string>
     <string name="setting_keep_screen_on">Bildschirm anlassen</string>
     <string name="setting_keep_screen_on_desc">Bildschirm während aktiver Zeitmessung nicht ausschalten</string>
-    <string name="setting_running_display_precision">Laufende Zeitanzeige</string>
     <string name="setting_time_precision">Ergebnis- &amp; Runden-Genauigkeit</string>
 
     <!-- Precision Options -->

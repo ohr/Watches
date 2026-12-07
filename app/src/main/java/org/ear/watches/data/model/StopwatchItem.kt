@@ -139,6 +139,12 @@ data class StopwatchItem(
     fun getElapsedMillis(nowNanos: Long = 0L): Long =
         getElapsedNanos(nowNanos) / 1_000_000L
 
+    /** The time of the active run since its last lap (the whole run before the first lap). */
+    fun getMillisSinceLastLap(nowNanos: Long = 0L): Long {
+        val lastLapTotal = lastLap?.totalTimeMillis ?: 0L
+        return (getElapsedMillis(nowNanos) - lastLapTotal).coerceAtLeast(0L)
+    }
+
     /**
      * Calculates the predictive timestamp (in nanoseconds) for the next lap completion based on average lap duration.
      *

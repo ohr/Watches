@@ -57,6 +57,32 @@ class ModelQueriesTest {
     }
 
     @Test
+    fun runningTimes_tenthsAtMost_secondsFromFiveMinutes() {
+        val justUnderFive = 5 * 60_000L - 1
+        assertEquals(AppPrecision.TENTHS, AppPrecision.HUNDREDTHS.whileRunning(0L))
+        assertEquals(AppPrecision.TENTHS, AppPrecision.TENTHS.whileRunning(justUnderFive))
+        assertEquals(AppPrecision.SECONDS, AppPrecision.TENTHS.whileRunning(justUnderFive + 1))
+        assertEquals(AppPrecision.SECONDS, AppPrecision.SECONDS.whileRunning(0L))
+    }
+
+    @Test
+    fun uiState_refreshesOftenOnlyWhileARunningTimeShowsTenths() {
+        val minute = 60_000_000_000L
+        val running = StopwatchItem(id = "r", name = "R", pastelColorHex = 1L).start(0L, 1L)
+        val state = StopwatchUiState(stopwatches = listOf(running))
+        val tenths = AppPrecision.TENTHS.refreshInterval
+        val seconds = AppPrecision.SECONDS.refreshInterval
+
+        assertEquals(tenths, state.refreshInterval(4 * minute))
+        assertEquals(seconds, state.refreshInterval(6 * minute))
+        // A lap at 5:30 starts a new lap time that shows tenths again.
+        val afterLap = state.copy(stopwatches = listOf(running.lap(5 * minute + minute / 2)))
+        assertEquals(tenths, afterLap.refreshInterval(6 * minute))
+        assertEquals(seconds, state.copy(settings = AppSettings(timePrecision = AppPrecision.SECONDS)).refreshInterval(minute))
+        assertEquals(seconds, StopwatchUiState().refreshInterval(minute))
+    }
+
+    @Test
     fun enums_fromStoredValues() {
         assertEquals(AppAutoSortOption.BY_NAME, AppAutoSortOption.fromStored("by_name"))
         assertEquals(AppAutoSortOption.BY_NAME, AppAutoSortOption.fromStored("BY_NAME"))

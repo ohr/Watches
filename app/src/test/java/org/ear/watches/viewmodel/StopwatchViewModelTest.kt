@@ -490,9 +490,6 @@ class StopwatchViewModelTest {
         viewModel.setKeepScreenOnWhileRunning(true)
         assertTrue(viewModel.uiState.value.settings.keepScreenOnWhileRunning)
 
-        viewModel.setRunningDisplayPrecision(AppPrecision.SECONDS)
-        assertEquals(AppPrecision.SECONDS, viewModel.uiState.value.settings.runningDisplayPrecision)
-
         viewModel.setPrecision(AppPrecision.HUNDREDTHS)
         assertEquals(AppPrecision.HUNDREDTHS, viewModel.uiState.value.settings.timePrecision)
 
@@ -741,11 +738,7 @@ class StopwatchViewModelTest {
         assertFalse(vm.uiState.value.settings.hardwareVolumeKeysEnabled)
         assertFalse(settingsRepository.settingsFlow.first().hardwareVolumeKeysEnabled)
 
-        // Set running display precision & time precision & language
-        vm.setRunningDisplayPrecision(AppPrecision.SECONDS)
-        assertEquals(AppPrecision.SECONDS, vm.uiState.value.settings.runningDisplayPrecision)
-        assertEquals(AppPrecision.SECONDS, settingsRepository.settingsFlow.first().runningDisplayPrecision)
-
+        // Set time precision & language
         vm.setPrecision(AppPrecision.HUNDREDTHS)
         assertEquals(AppPrecision.HUNDREDTHS, vm.uiState.value.settings.timePrecision)
         assertEquals(AppPrecision.HUNDREDTHS, settingsRepository.settingsFlow.first().timePrecision)
@@ -802,7 +795,6 @@ class StopwatchViewModelTest {
             soundEnabled = false,
             hapticsEnabled = false,
             hardwareVolumeKeysEnabled = false,
-            runningDisplayPrecision = AppPrecision.SECONDS,
             timePrecision = AppPrecision.HUNDREDTHS,
             language = AppLanguage.ENGLISH,
             autoSortOption = AppAutoSortOption.BY_FASTEST_LAP

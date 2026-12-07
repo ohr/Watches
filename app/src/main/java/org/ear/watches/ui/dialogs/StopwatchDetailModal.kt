@@ -31,6 +31,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -47,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
@@ -63,6 +65,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.ear.watches.R
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.AppSettings
+import org.ear.watches.ui.components.withDimmedPlaceholders
 import org.ear.watches.data.model.LapRecord
 import org.ear.watches.data.model.Run
 import org.ear.watches.data.model.StopwatchItem
@@ -100,11 +103,12 @@ fun StopwatchDetailModal(
             tickerFlow.collect { value = it }
         }
     }
-    val totalPrecision = if (watch.isRunning) settings.runningDisplayPrecision else settings.timePrecision
-    val formattedTotal = remember(watch, totalPrecision, subsecondSeparator) {
+    val precision = settings.timePrecision
+    val formattedTotal = remember(watch, precision, subsecondSeparator) {
         derivedStateOf {
             val nowNanos = if (watch.isRunning) tick.value else 0L
-            TimeFormatter.formatTime(watch.getTotalCumulativeMillis(nowNanos), totalPrecision, subsecondSeparator)
+            val totalMillis = watch.getTotalCumulativeMillis(nowNanos)
+            TimeFormatter.formatTime(totalMillis, precision, subsecondSeparator, running = watch.isRunning)
         }
     }
 
@@ -315,12 +319,13 @@ private fun RunCard(
     modifier: Modifier = Modifier
 ) {
     val isLiveRun = watch.isLiveRun(run)
-    val runPrecision = if (watch.isTiming(run)) settings.runningDisplayPrecision else settings.timePrecision
-    val formattedRunDuration = remember(run, watch, isLiveRun, runPrecision, subsecondSeparator) {
+    val precision = settings.timePrecision
+    val running = watch.isTiming(run)
+    val formattedRunDuration = remember(run, watch, isLiveRun, precision, subsecondSeparator) {
         derivedStateOf {
             // Only the live run reads the ticker; finished runs never update.
             val runDurationMillis = if (isLiveRun) watch.getElapsedMillis(tick.value) else run.accumulatedMillis
-            TimeFormatter.formatTime(runDurationMillis, runPrecision, subsecondSeparator)
+            TimeFormatter.formatTime(runDurationMillis, precision, subsecondSeparator, running)
         }
     }
 
@@ -749,7 +754,6 @@ fun StopwatchDetailModalPreview() {
                 )
             ),
             settings = AppSettings(
-                runningDisplayPrecision = AppPrecision.TENTHS,
                 timePrecision = AppPrecision.HUNDREDTHS
             ),
             tickerFlow = MutableStateFlow(1700000045200L),
@@ -769,7 +773,8 @@ private fun LiveText(
     maxLines: Int = 1,
     overflow: TextOverflow = TextOverflow.Clip
 ) {
-    Text(text = text(), style = style, maxLines = maxLines, overflow = overflow)
+    val color = style.color.takeOrElse { LocalContentColor.current }
+    Text(text = text().withDimmedPlaceholders(color), style = style, maxLines = maxLines, overflow = overflow)
 }
 
 /** From this table width on, the station of each lap gets its own column. */

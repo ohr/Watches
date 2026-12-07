@@ -151,8 +151,7 @@ class StopwatchTileLogicTest {
     }
 
     @Test
-    fun runningAndResultPrecisionSeparation_formattingRules() {
-        val runningDisplayPrecision = AppPrecision.SECONDS
+    fun runningTimeShowsTenthsAtMost_stoppedTimeTheResultPrecision() {
         val timePrecision = AppPrecision.HUNDREDTHS
 
         val runningWatch = StopwatchItem(
@@ -193,14 +192,12 @@ class StopwatchTileLogicTest {
         val runningElapsed = runningWatch.getElapsedMillis(nowNanos) // 16000000000 - 1000000000 = 15000ms
         val stoppedElapsed = stoppedWatch.getElapsedMillis(nowNanos) // 15432ms
 
-        // When running: clock precision uses runningDisplayPrecision (SECONDS -> "00:15")
-        val activeRunningPrecision = if (runningWatch.isRunning) runningDisplayPrecision else timePrecision
-        val formattedRunningClock = TimeFormatter.formatTime(runningElapsed, activeRunningPrecision, ".")
-        assertEquals("00:15", formattedRunningClock)
+        // When running: tenths at most, although the result precision is hundredths
+        val formattedRunningClock = TimeFormatter.formatTime(runningElapsed, timePrecision, ".", running = true)
+        assertEquals("00:15.0–", formattedRunningClock)
 
-        // When stopped: clock precision uses timePrecision (HUNDREDTHS -> "00:15.43")
-        val activeStoppedPrecision = if (stoppedWatch.isRunning) runningDisplayPrecision else timePrecision
-        val formattedStoppedClock = TimeFormatter.formatTime(stoppedElapsed, activeStoppedPrecision, ".")
+        // When stopped: the result precision (HUNDREDTHS -> "00:15.43")
+        val formattedStoppedClock = TimeFormatter.formatTime(stoppedElapsed, timePrecision, ".", running = false)
         assertEquals("00:15.43", formattedStoppedClock)
 
         // Last lap always uses timePrecision (HUNDREDTHS -> "00:12.34")
