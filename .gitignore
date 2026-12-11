@@ -27,3 +27,6 @@ Thumbs.db
 .agent/
 .artifacts/
 keystore.properties
+
+# Instruction files of AI coding tools (not part of the app)
+/skills/

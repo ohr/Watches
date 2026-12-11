@@ -479,14 +479,12 @@ private fun TileActionButton(
     text: String,
     icon: ImageVector,
     style: TileButtonStyle,
-    gestureModifier: Modifier,
+    /** Also carries the press handling (see [startStopGesture], [lapGesture], [resetGesture]). */
     modifier: Modifier = Modifier
 ) {
     val colors = style.colors()
     Surface(
-        modifier = modifier
-            .clip(CircleShape)
-            .then(gestureModifier),
+        modifier = modifier.clip(CircleShape),
         color = colors.container,
         contentColor = colors.content,
         shape = CircleShape,
@@ -524,14 +522,14 @@ internal fun TileIconButton(
     icon: ImageVector,
     style: TileButtonStyle,
     size: Dp,
-    gestureModifier: Modifier
+    /** Also carries the press handling (see [startStopGesture], [lapGesture], [resetGesture]). */
+    modifier: Modifier = Modifier
 ) {
     val colors = style.colors()
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .size(size)
-            .clip(CircleShape)
-            .then(gestureModifier),
+            .clip(CircleShape),
         color = colors.container,
         contentColor = colors.content,
         shape = CircleShape,
@@ -549,14 +547,14 @@ internal fun TileIconButton(
 
 /** Start or stop on touch down; a long press on Start names the run (without [onNameRun]: just starts). */
 @Composable
-internal fun startStopGesture(
+internal fun Modifier.startStopGesture(
     watch: StopwatchItem,
     onStart: (String) -> Unit,
     onPause: (String) -> Unit,
     onNameRun: ((String) -> Unit)?
 ): Modifier {
     val haptic = LocalHapticFeedback.current
-    return Modifier.onStartInstantPressWithLongPressNaming(
+    return onStartInstantPressWithLongPressNaming(
         enabled = true,
         isRunning = watch.isRunning,
         onStart = { onStart(watch.id) },
@@ -570,14 +568,14 @@ internal fun startStopGesture(
 
 /** A lap on touch down. */
 @Composable
-internal fun lapGesture(watch: StopwatchItem, onLap: (String) -> Unit): Modifier =
-    Modifier.onInstantPress(enabled = true) { onLap(watch.id) }
+internal fun Modifier.lapGesture(watch: StopwatchItem, onLap: (String) -> Unit): Modifier =
+    onInstantPress(enabled = true) { onLap(watch.id) }
 
 /** Reset on a short press, clearing the whole history on a long press. */
 @Composable
-internal fun resetGesture(watch: StopwatchItem, onReset: (String) -> Unit, onFullReset: (String) -> Unit): Modifier {
+internal fun Modifier.resetGesture(watch: StopwatchItem, onReset: (String) -> Unit, onFullReset: (String) -> Unit): Modifier {
     val haptic = LocalHapticFeedback.current
-    return Modifier.onResetInstantPress(
+    return onResetInstantPress(
         enabled = true,
         onReset = { onReset(watch.id) },
         onFullReset = { onFullReset(watch.id) },
@@ -595,22 +593,20 @@ private fun TileStartStopButton(
     onNameRun: ((String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
-    val gestureModifier = startStopGesture(watch, onStart, onPause, onNameRun)
+    val pressModifier = modifier.startStopGesture(watch, onStart, onPause, onNameRun)
     if (watch.isRunning) {
         TileActionButton(
             text = stringResource(R.string.btn_stop),
             icon = Icons.Default.Pause,
             style = TileButtonStyle.TONAL,
-            gestureModifier = gestureModifier,
-            modifier = modifier
+            modifier = pressModifier
         )
     } else {
         TileActionButton(
             text = stringResource(R.string.btn_start),
             icon = Icons.Default.PlayArrow,
             style = TileButtonStyle.FILLED,
-            gestureModifier = gestureModifier,
-            modifier = modifier
+            modifier = pressModifier
         )
     }
 }
@@ -625,8 +621,7 @@ private fun TileLapButton(
         text = stringResource(R.string.btn_lap),
         icon = Icons.Default.Flag,
         style = TileButtonStyle.FILLED,
-        gestureModifier = lapGesture(watch, onLap),
-        modifier = modifier
+        modifier = modifier.lapGesture(watch, onLap)
     )
 }
 
@@ -641,7 +636,6 @@ private fun TileResetButton(
         text = stringResource(R.string.btn_reset),
         icon = Icons.Default.Refresh,
         style = TileButtonStyle.OUTLINED,
-        gestureModifier = resetGesture(watch, onReset, onFullReset),
-        modifier = modifier
+        modifier = modifier.resetGesture(watch, onReset, onFullReset)
     )
 }

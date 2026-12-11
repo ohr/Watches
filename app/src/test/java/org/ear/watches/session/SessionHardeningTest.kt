@@ -157,10 +157,17 @@ class SessionHardeningTest {
         val hosted = s.network.transport(s.clock).startHosting(code)
         backgroundScope.launch {
             hosted.peers.collect { link ->
-                launch {
+                this@launch.launch {
                     link.incoming.collect { incoming ->
                         if (SessionMessage.decode(incoming.payload) is SessionMessage.Hello) {
-                            link.send(SessionMessage.encode(SessionMessage.Challenge("n", KeyExchange().publicKey)))
+                            link.send(
+                                SessionMessage.encode(
+                                    SessionMessage.Challenge(
+                                        "n",
+                                        KeyExchange().publicKey
+                                    )
+                                )
+                            )
                         } else {
                             link.send(SessionMessage.encode(SessionMessage.Ended("Fake")))
                         }

@@ -141,7 +141,6 @@ private class MainMenuActions(
     val onOpenAbout: () -> Unit
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppBar(
     compactTiles: Boolean,
@@ -304,7 +303,7 @@ private fun GlobalStartStopButton(
     onNameAllRuns: (() -> Unit)?
 ) {
     val haptic = LocalHapticFeedback.current
-    val gestureModifier = Modifier.onStartInstantPressWithLongPressNaming(
+    val pressModifier = Modifier.onStartInstantPressWithLongPressNaming(
         enabled = true,
         isRunning = anyRunning,
         onStart = onStartAll,
@@ -320,7 +319,7 @@ private fun GlobalStartStopButton(
             icon = Icons.Default.Pause,
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            gestureModifier = gestureModifier
+            modifier = pressModifier
         )
     } else {
         BarButton(
@@ -328,7 +327,7 @@ private fun GlobalStartStopButton(
             icon = Icons.Default.PlayArrow,
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            gestureModifier = gestureModifier
+            modifier = pressModifier
         )
     }
 }
@@ -353,7 +352,7 @@ private fun GlobalResetButton(onResetAll: () -> Unit, onFullResetAll: () -> Unit
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            gestureModifier = Modifier.onResetInstantPress(
+            modifier = Modifier.onResetInstantPress(
                 enabled = true,
                 onReset = onResetAll,
                 onFullReset = onFullResetAll,
@@ -365,20 +364,18 @@ private fun GlobalResetButton(onResetAll: () -> Unit, onFullResetAll: () -> Unit
     }
 }
 
-/** A pill button whose press handling comes from [gestureModifier] (instant press, long press). */
+/** A pill button whose press handling (instant press, long press) comes with [modifier]. */
 @Composable
 private fun BarButton(
     text: String,
     icon: ImageVector,
     containerColor: Color,
     contentColor: Color,
-    gestureModifier: Modifier,
+    modifier: Modifier = Modifier,
     border: BorderStroke? = null
 ) {
     Surface(
-        modifier = Modifier
-            .clip(CircleShape)
-            .then(gestureModifier),
+        modifier = modifier.clip(CircleShape),
         shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,

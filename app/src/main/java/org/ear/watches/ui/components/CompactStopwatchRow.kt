@@ -188,21 +188,21 @@ private fun CompactButtons(watch: StopwatchItem, timing: TimingActions) {
         horizontalArrangement = Arrangement.spacedBy(StopwatchTileDefaults.ElementSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val startStop = startStopGesture(watch, timing.onStart, timing.onPause, timing.onNameRun)
+        val startStop = Modifier.startStopGesture(watch, timing.onStart, timing.onPause, timing.onNameRun)
         if (watch.isRunning) {
             TileIconButton(
                 label = stringResource(R.string.btn_stop),
                 icon = Icons.Default.Pause,
                 style = TileButtonStyle.TONAL,
                 size = CompactRowDefaults.SecondaryButtonSize,
-                gestureModifier = startStop
+                modifier = startStop
             )
             TileIconButton(
                 label = stringResource(R.string.btn_lap),
                 icon = Icons.Default.Flag,
                 style = TileButtonStyle.FILLED,
                 size = CompactRowDefaults.MainButtonSize,
-                gestureModifier = lapGesture(watch, timing.onLap)
+                modifier = Modifier.lapGesture(watch, timing.onLap)
             )
         } else {
             TileIconButton(
@@ -210,14 +210,14 @@ private fun CompactButtons(watch: StopwatchItem, timing: TimingActions) {
                 icon = Icons.Default.Refresh,
                 style = TileButtonStyle.OUTLINED,
                 size = CompactRowDefaults.SecondaryButtonSize,
-                gestureModifier = resetGesture(watch, timing.onReset, timing.onFullReset)
+                modifier = Modifier.resetGesture(watch, timing.onReset, timing.onFullReset)
             )
             TileIconButton(
                 label = stringResource(R.string.btn_start),
                 icon = Icons.Default.PlayArrow,
                 style = TileButtonStyle.FILLED,
                 size = CompactRowDefaults.MainButtonSize,
-                gestureModifier = startStop
+                modifier = startStop
             )
         }
     }

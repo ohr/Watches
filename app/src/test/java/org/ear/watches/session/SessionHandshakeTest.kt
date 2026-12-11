@@ -89,7 +89,13 @@ class SessionHandshakeTest {
         val s = setup()
         // A fake host under the advertised tag: answers like a real one but cannot prove the code.
         val hosted = s.network.transport(s.clock).startHosting(code)
-        backgroundScope.launch { hosted.peers.collect { link -> launch { actAsFakeHost(link) } } }
+        backgroundScope.launch { hosted.peers.collect { link ->
+            this@launch.launch {
+                actAsFakeHost(
+                    link
+                )
+            }
+        } }
 
         val syncClient = SyncClient(connect(s), client, code, s.clock, backgroundScope)
 
