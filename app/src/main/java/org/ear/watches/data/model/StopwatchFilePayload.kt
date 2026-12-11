@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
  */
 @Stable
 @Serializable
-data class StopwatchBackupPayload(
+data class StopwatchFilePayload(
     val version: Int = CURRENT_VERSION,
     val exportedAtMillis: Long = System.currentTimeMillis(),
     val appVersion: String? = null,

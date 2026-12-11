@@ -13,7 +13,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.ui.viewmodel.StopwatchViewModel
-import org.ear.watches.util.StopwatchBackupHelper
+import org.ear.watches.util.StopwatchFileHelper
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,7 +117,7 @@ class MainActivityIntegrationTest {
 
     @Test
     fun openingBackupFile_importsWatches() {
-        val backup = StopwatchBackupHelper.createBackupJson(
+        val backup = StopwatchFileHelper.createFileJson(
             listOf(
                 StopwatchItem(name = "Imported A", pastelColorHex = 0xFF90CAF9),
                 StopwatchItem(name = "Imported B", pastelColorHex = 0xFFA5D6A7)

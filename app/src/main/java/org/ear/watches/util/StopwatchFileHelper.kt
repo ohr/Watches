@@ -2,21 +2,22 @@ package org.ear.watches.util
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import kotlinx.serialization.json.Json
 import org.ear.watches.data.model.LapRecord
 import org.ear.watches.data.model.Run
-import org.ear.watches.data.model.StopwatchBackupPayload
+import org.ear.watches.data.model.StopwatchFilePayload
 import org.ear.watches.data.model.StopwatchItem
 import java.io.InputStream
 import java.util.UUID
 
 /**
- * Utility helper for serializing and deserializing stopwatch backup payloads
+ * Utility helper for serializing and deserializing stopwatch file payloads
  * to and from JSON format, ensuring all stopwatches are sanitized and normalized to stopped states.
  */
-object StopwatchBackupHelper {
+object StopwatchFileHelper {
 
-    const val MAX_BACKUP_SIZE_BYTES = 5 * 1024 * 1024 // 5 MB
+    const val MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024 // 5 MB
     const val MAX_STOPWATCH_COUNT = 100
     const val MAX_RUNS_PER_WATCH = 100
     const val MAX_LAPS_PER_RUN = 1_000
@@ -32,58 +33,46 @@ object StopwatchBackupHelper {
     }
 
     /**
-     * Serializes a list of [StopwatchItem]s into a formatted JSON string backup payload.
+     * Serializes a list of [StopwatchItem]s into a formatted JSON string file payload.
      * Guarantees that any stopwatches or active runs are marked as stopped.
      */
-    fun createBackupJson(
+    fun createFileJson(
         stopwatches: List<StopwatchItem>,
         appVersion: String? = null,
         exportedAtMillis: Long = System.currentTimeMillis(),
+        nowNanos: Long = SystemClock.elapsedRealtimeNanos(),
     ): String {
-        val normalized = stopwatches.map { watch ->
-            watch.copy(
-                isRunning = false,
-                runs = watch.runs.map { run ->
-                    if (run.isRunning) {
-                        run.copy(
-                            endTimeNanos = run.accumulatedNanos.coerceAtLeast(1L),
-                            accumulatedNanos = run.accumulatedNanos,
-                        )
-                    } else {
-                        run
-                    }
-                },
-            )
-        }
+        // Running watches are stopped with their time up to now; monotonic timestamps mean nothing in a file.
+        val normalized = stopwatches.map { it.pause(nowNanos) }
 
-        val payload = StopwatchBackupPayload(
-            version = StopwatchBackupPayload.CURRENT_VERSION,
+        val payload = StopwatchFilePayload(
+            version = StopwatchFilePayload.CURRENT_VERSION,
             exportedAtMillis = exportedAtMillis,
             appVersion = appVersion?.take(MAX_APP_VERSION_LENGTH)?.sanitizeText(),
             stopwatches = normalized,
         )
 
-        return json.encodeToString(StopwatchBackupPayload.serializer(), payload)
+        return json.encodeToString(StopwatchFilePayload.serializer(), payload)
     }
 
     /**
-     * Deserializes, sanitizes, and validates a JSON string backup payload into a [StopwatchBackupPayload].
+     * Deserializes, sanitizes, and validates a JSON string file payload into a [StopwatchFilePayload].
      *
      * @return [Result.success] with the sanitized payload if valid, or [Result.failure] if corrupt,
      * unsupported version, or containing malicious/out-of-bounds parameters.
      */
-    fun parseBackupJson(jsonString: String): Result<StopwatchBackupPayload> {
+    fun parseFileJson(jsonString: String): Result<StopwatchFilePayload> {
         return runCatching {
             if (!jsonString.contains("\"stopwatches\"")) {
-                throw IllegalArgumentException("Invalid Watches backup: missing stopwatches definition")
+                throw IllegalArgumentException("Invalid Watches file: missing stopwatches definition")
             }
-            val payload = json.decodeFromString(StopwatchBackupPayload.serializer(), jsonString)
-            if (payload.version <= 0 || payload.version > StopwatchBackupPayload.CURRENT_VERSION) {
-                throw IllegalArgumentException("Unsupported backup version: ${payload.version}")
+            val payload = json.decodeFromString(StopwatchFilePayload.serializer(), jsonString)
+            if (payload.version <= 0 || payload.version > StopwatchFilePayload.CURRENT_VERSION) {
+                throw IllegalArgumentException("Unsupported file version: ${payload.version}")
             }
             if (payload.stopwatches.size > MAX_STOPWATCH_COUNT) {
                 throw IllegalArgumentException(
-                    "Backup contains too many stopwatches (${payload.stopwatches.size} > $MAX_STOPWATCH_COUNT)",
+                    "File contains too many stopwatches (${payload.stopwatches.size} > $MAX_STOPWATCH_COUNT)",
                 )
             }
 
@@ -164,9 +153,9 @@ object StopwatchBackupHelper {
     }
 
     /**
-     * Reads and parses a backup payload from an Android content or file [Uri] with a 5 MB maximum size limit.
+     * Reads and parses a file payload from an Android content or file [Uri] with a 5 MB maximum size limit.
      */
-    fun parseBackupFromUri(context: Context, uri: Uri): Result<StopwatchBackupPayload> {
+    fun parseFileFromUri(context: Context, uri: Uri): Result<StopwatchFilePayload> {
         return runCatching {
             val inputStream: InputStream = context.contentResolver.openInputStream(uri)
                 ?: throw IllegalArgumentException("Cannot open URI: $uri")
@@ -177,14 +166,14 @@ object StopwatchBackupHelper {
                 var read: Int
                 while (stream.read(buffer).also { read = it } != -1) {
                     totalBytes += read
-                    if (totalBytes > MAX_BACKUP_SIZE_BYTES) {
-                        throw IllegalArgumentException("File exceeds maximum allowed backup size")
+                    if (totalBytes > MAX_FILE_SIZE_BYTES) {
+                        throw IllegalArgumentException("File exceeds maximum allowed file size")
                     }
                     out.write(buffer, 0, read)
                 }
                 out.toString(Charsets.UTF_8.name())
             }
-            parseBackupJson(jsonContent).getOrThrow()
+            parseFileJson(jsonContent).getOrThrow()
         }
     }
 

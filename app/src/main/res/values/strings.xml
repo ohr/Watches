@@ -85,9 +85,11 @@
 
     <!-- Font Size Options -->
     <string name="setting_font_size">Text Size</string>
+    <string name="font_size_extra_small">Very small (70%)</string>
     <string name="font_size_small">Small (85%)</string>
     <string name="font_size_normal">Normal (100%)</string>
     <string name="font_size_large">Large (115%)</string>
+    <string name="font_size_extra_large">Very large (130%)</string>
 
     <!-- Stopwatch Tile & Focus Badge -->
     <string name="badge_focus">FOCUS</string>

@@ -66,7 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ear.watches.R
 import org.ear.watches.WatchesApplication
 import org.ear.watches.data.model.AppSettings
-import org.ear.watches.data.model.StopwatchBackupPayload
+import org.ear.watches.data.model.StopwatchFilePayload
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.model.StopwatchUiState
 import org.ear.watches.session.SharedSessionController
@@ -759,7 +759,7 @@ private fun ShareResultsDialog(uiState: StopwatchUiState, onDone: () -> Unit) {
 
 /** A backup file was opened: replace the watches or add to them. */
 @Composable
-private fun ImportDialog(payload: StopwatchBackupPayload, hasExistingWatches: Boolean, viewModel: StopwatchViewModel) {
+private fun ImportDialog(payload: StopwatchFilePayload, hasExistingWatches: Boolean, viewModel: StopwatchViewModel) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val count = payload.stopwatches.size

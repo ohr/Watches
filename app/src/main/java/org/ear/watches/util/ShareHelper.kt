@@ -7,7 +7,7 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import org.ear.watches.R
 import org.ear.watches.data.model.AppPrecision
-import org.ear.watches.data.model.StopwatchBackupPayload
+import org.ear.watches.data.model.StopwatchFilePayload
 import org.ear.watches.data.model.StopwatchItem
 import java.io.File
 
@@ -128,18 +128,18 @@ object ShareHelper {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
             }.getOrNull()
 
-            val jsonText = StopwatchBackupHelper.createBackupJson(
+            val jsonText = StopwatchFileHelper.createFileJson(
                 stopwatches = stopwatches,
                 appVersion = appVersion
             )
 
             // Purge previously generated backup cache files
             context.cacheDir.listFiles { file ->
-                file.name.startsWith("watches_") && file.name.endsWith(StopwatchBackupPayload.FILE_SUFFIX)
+                file.name.startsWith("watches_") && file.name.endsWith(StopwatchFilePayload.FILE_SUFFIX)
             }?.forEach { it.delete() }
 
             val timestamp = System.currentTimeMillis()
-            val cacheFile = File(context.cacheDir, "watches_$timestamp${StopwatchBackupPayload.FILE_SUFFIX}")
+            val cacheFile = File(context.cacheDir, "watches_$timestamp${StopwatchFilePayload.FILE_SUFFIX}")
             cacheFile.writeText(jsonText)
 
             val contentUri = FileProvider.getUriForFile(
@@ -172,7 +172,7 @@ object ShareHelper {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
             }.getOrNull()
 
-            val jsonText = StopwatchBackupHelper.createBackupJson(
+            val jsonText = StopwatchFileHelper.createFileJson(
                 stopwatches = stopwatches,
                 appVersion = appVersion
             )

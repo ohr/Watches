@@ -2,7 +2,7 @@ package org.ear.watches.util
 
 import org.ear.watches.data.model.LapRecord
 import org.ear.watches.data.model.Run
-import org.ear.watches.data.model.StopwatchBackupPayload
+import org.ear.watches.data.model.StopwatchFilePayload
 import org.ear.watches.data.model.StopwatchItem
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -12,10 +12,10 @@ import org.junit.jupiter.api.Timeout
 import java.util.concurrent.TimeUnit
 
 @Timeout(value = 10, unit = TimeUnit.SECONDS)
-class StopwatchBackupHelperTest {
+class StopwatchFileHelperTest {
 
     @Test
-    fun createBackupJson_serializesNormalizedStoppedStopwatches() {
+    fun createFileJson_serializesNormalizedStoppedStopwatches() {
         val watch = StopwatchItem(
             name = "Runner Alpha",
             pastelColorHex = 0xFFEF9A9AL,
@@ -39,10 +39,11 @@ class StopwatchBackupHelperTest {
             )
         )
 
-        val jsonString = StopwatchBackupHelper.createBackupJson(
+        val jsonString = StopwatchFileHelper.createFileJson(
             stopwatches = listOf(watch),
             appVersion = "1.0.0",
-            exportedAtMillis = 1700000005000L
+            exportedAtMillis = 1700000005000L,
+            nowNanos = 8_000_000_000L
         )
 
         assertTrue(jsonString.contains("Runner Alpha"))
@@ -50,7 +51,7 @@ class StopwatchBackupHelperTest {
         assertTrue(jsonString.contains("\"version\": 1"))
         assertTrue(jsonString.contains("\"appVersion\": \"1.0.0\""))
 
-        val parseResult = StopwatchBackupHelper.parseBackupJson(jsonString)
+        val parseResult = StopwatchFileHelper.parseFileJson(jsonString)
         assertTrue(parseResult.isSuccess)
         val payload = parseResult.getOrThrow()
 
@@ -68,7 +69,8 @@ class StopwatchBackupHelperTest {
         assertEquals(1, restoredRun.runIndex)
         assertEquals("Heat 1", restoredRun.name)
         assertEquals(1700000000000L, restoredRun.startTimeMillis)
-        assertEquals(5_000_000_000L, restoredRun.accumulatedNanos)
+        // Running since 1 s, exported at 8 s: the time up to the export, not the stale accumulatedNanos.
+        assertEquals(7_000_000_000L, restoredRun.accumulatedNanos)
         assertFalse(restoredRun.isRunning)
         assertEquals(1, restoredRun.laps.size)
         assertEquals(1, restoredRun.laps[0].lapNumber)
@@ -76,7 +78,7 @@ class StopwatchBackupHelperTest {
     }
 
     @Test
-    fun parseBackupJson_unsupportedVersion_fails() {
+    fun parseFileJson_unsupportedVersion_fails() {
         val futureJson = """
             {
                 "version": 999,
@@ -86,29 +88,29 @@ class StopwatchBackupHelperTest {
             }
         """.trimIndent()
 
-        val result = StopwatchBackupHelper.parseBackupJson(futureJson)
+        val result = StopwatchFileHelper.parseFileJson(futureJson)
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertTrue(result.exceptionOrNull()?.message?.contains("Unsupported backup version") == true)
+        assertTrue(result.exceptionOrNull()?.message?.contains("Unsupported file version") == true)
     }
 
     @Test
-    fun parseBackupJson_missingStopwatchesField_fails() {
+    fun parseFileJson_missingStopwatchesField_fails() {
         val arbitraryJson = """
             {
                 "user": "alice",
                 "settings": { "darkTheme": true }
             }
         """.trimIndent()
-        val result = StopwatchBackupHelper.parseBackupJson(arbitraryJson)
+        val result = StopwatchFileHelper.parseFileJson(arbitraryJson)
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull()?.message?.contains("missing stopwatches definition") == true)
     }
 
     @Test
-    fun parseBackupJson_malformedJson_fails() {
+    fun parseFileJson_malformedJson_fails() {
         val badJson = "{ invalid json content }"
-        val result = StopwatchBackupHelper.parseBackupJson(badJson)
+        val result = StopwatchFileHelper.parseFileJson(badJson)
         assertTrue(result.isFailure)
     }
 
@@ -135,8 +137,8 @@ class StopwatchBackupHelperTest {
             runs = emptyList()
         )
 
-        val json = StopwatchBackupHelper.createBackupJson(listOf(watch1, watch2))
-        val parsed = StopwatchBackupHelper.parseBackupJson(json).getOrThrow()
+        val json = StopwatchFileHelper.createFileJson(listOf(watch1, watch2))
+        val parsed = StopwatchFileHelper.parseFileJson(json).getOrThrow()
 
         assertEquals(2, parsed.stopwatches.size)
         assertEquals("Athlete 1", parsed.stopwatches[0].name)
@@ -147,22 +149,22 @@ class StopwatchBackupHelperTest {
     }
 
     @Test
-    fun parseBackupJson_excessiveStopwatchCount_fails() {
+    fun parseFileJson_excessiveStopwatchCount_fails() {
         val manyWatches = (1..501).map {
             StopwatchItem(name = "Runner $it", pastelColorHex = 0xFFEF9A9AL)
         }
-        val payload = StopwatchBackupPayload(stopwatches = manyWatches)
-        val json = StopwatchBackupHelper.json.encodeToString(StopwatchBackupPayload.serializer(), payload)
+        val payload = StopwatchFilePayload(stopwatches = manyWatches)
+        val json = StopwatchFileHelper.json.encodeToString(StopwatchFilePayload.serializer(), payload)
 
-        val result = StopwatchBackupHelper.parseBackupJson(json)
+        val result = StopwatchFileHelper.parseFileJson(json)
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull()?.message?.contains("too many stopwatches") == true)
     }
 
     @Test
-    fun parseBackupJson_sanitizesControlCharactersAndTruncatesExcessiveLength() {
+    fun parseFileJson_sanitizesControlCharactersAndTruncatesExcessiveLength() {
         val longName = "A".repeat(200) + "\u0000\u0007\u001B"
-        val payload = StopwatchBackupPayload(
+        val payload = StopwatchFilePayload(
             stopwatches = listOf(
                 StopwatchItem(
                     name = longName,
@@ -186,8 +188,8 @@ class StopwatchBackupHelperTest {
                 )
             )
         )
-        val json = StopwatchBackupHelper.json.encodeToString(StopwatchBackupPayload.serializer(), payload)
-        val parsed = StopwatchBackupHelper.parseBackupJson(json).getOrThrow()
+        val json = StopwatchFileHelper.json.encodeToString(StopwatchFilePayload.serializer(), payload)
+        val parsed = StopwatchFileHelper.parseFileJson(json).getOrThrow()
         val watch = parsed.stopwatches[0]
 
         // 1. Name truncated to MAX_STRING_LENGTH (120) and stripped of control characters
@@ -213,14 +215,14 @@ class StopwatchBackupHelperTest {
     }
 
     @Test
-    fun parseBackupJson_blankName_fallsBackToAthlete() {
-        val payload = StopwatchBackupPayload(
+    fun parseFileJson_blankName_fallsBackToAthlete() {
+        val payload = StopwatchFilePayload(
             stopwatches = listOf(
                 StopwatchItem(name = "   \n\t  ", pastelColorHex = 0xFFEF9A9AL)
             )
         )
-        val json = StopwatchBackupHelper.json.encodeToString(StopwatchBackupPayload.serializer(), payload)
-        val parsed = StopwatchBackupHelper.parseBackupJson(json).getOrThrow()
+        val json = StopwatchFileHelper.json.encodeToString(StopwatchFilePayload.serializer(), payload)
+        val parsed = StopwatchFileHelper.parseFileJson(json).getOrThrow()
 
         assertEquals("Athlete 1", parsed.stopwatches[0].name)
     }

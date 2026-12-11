@@ -7,7 +7,7 @@ import org.ear.watches.data.model.AppLanguage
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.AppSettings
 import org.ear.watches.data.model.AppThemeMode
-import org.ear.watches.data.model.StopwatchBackupPayload
+import org.ear.watches.data.model.StopwatchFilePayload
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.repository.SettingsRepository
 import org.ear.watches.data.util.TimeProvider
@@ -1049,7 +1049,7 @@ class StopwatchViewModelTest {
 
     @Test
     fun pendingImport_setAndDismiss() {
-        val payload = StopwatchBackupPayload(
+        val payload = StopwatchFilePayload(
             stopwatches = listOf(
                 StopwatchItem(name = "Imported 1", pastelColorHex = 0xFFEF9A9AL)
             )
@@ -1067,7 +1067,7 @@ class StopwatchViewModelTest {
         viewModel.batchAddStopwatches(3, "Existing")
         assertEquals(3, viewModel.uiState.value.stopwatches.size)
 
-        val payload = StopwatchBackupPayload(
+        val payload = StopwatchFilePayload(
             stopwatches = listOf(
                 StopwatchItem(name = "Replacement 1", pastelColorHex = 0xFFEF9A9AL),
                 StopwatchItem(name = "Replacement 2", pastelColorHex = 0xFF90CAF9L)
@@ -1092,7 +1092,7 @@ class StopwatchViewModelTest {
         assertEquals(2, existingIds.size)
 
         val importedId = "fixed-original-id"
-        val payload = StopwatchBackupPayload(
+        val payload = StopwatchFilePayload(
             stopwatches = listOf(
                 StopwatchItem(id = importedId, name = "Appended 1", pastelColorHex = 0xFFA5D6A7L)
             )
@@ -1117,7 +1117,7 @@ class StopwatchViewModelTest {
     @Test
     fun confirmImportReplace_whenPayloadHasDuplicateIds_ensuresDistinctIds() {
         val sameId = "duplicate-id-123"
-        val payload = StopwatchBackupPayload(
+        val payload = StopwatchFilePayload(
             stopwatches = listOf(
                 StopwatchItem(id = sameId, name = "Watch A", pastelColorHex = 0xFFEF9A9AL),
                 StopwatchItem(id = sameId, name = "Watch B", pastelColorHex = 0xFF90CAF9L)

@@ -18,7 +18,7 @@ import kotlinx.serialization.Serializable
  * @property minimizedWatchIds Watches shown minimized on this device.
  */
 @Serializable
-data class PersistedStopwatchState(
+data class PersistedAppState(
     val version: Int = CURRENT_VERSION,
     val bootCount: Int? = null,
     val savedAtMillis: Long = 0L,
@@ -37,36 +37,16 @@ data class PersistedStopwatchState(
      * @param currentBootCount The current `Settings.Global.BOOT_COUNT`, or `null` if unknown.
      * @param nowMillis Current wall-clock time in milliseconds.
      */
-    fun reconcile(currentBootCount: Int?, nowMillis: Long): PersistedStopwatchState {
+    fun reconcile(currentBootCount: Int?, nowMillis: Long): PersistedAppState {
         val rebooted = bootCount != null && currentBootCount != null && bootCount != currentBootCount
         if (!rebooted) return this
         return copy(
             bootCount = currentBootCount,
-            stopwatches = stopwatches.map { it.stopAfterReboot(nowMillis) }
+            stopwatches = stopwatches.map { it.stoppedAfterReboot(nowMillis) }
         )
     }
 
     companion object {
         const val CURRENT_VERSION = 1
-
-        private fun StopwatchItem.stopAfterReboot(nowMillis: Long): StopwatchItem {
-            val run = activeRun
-            if (!isRunning || run == null || !run.isRunning) {
-                return copy(isRunning = false)
-            }
-            val wallClockNanos = if (run.startTimeMillis > 0L) {
-                (nowMillis - run.startTimeMillis).coerceAtLeast(0L) * 1_000_000L
-            } else {
-                0L
-            }
-            val minimumNanos = run.laps.lastOrNull()?.totalTimeNanos ?: 0L
-            val duration = maxOf(wallClockNanos, minimumNanos)
-            val stoppedRun = run.copy(
-                // Any positive end marks the run as finished; old-boot nanos are only kept for consistency.
-                endTimeNanos = (run.startTimeNanos + duration).coerceAtLeast(1L),
-                accumulatedNanos = duration
-            )
-            return copy(isRunning = false, runs = runs.dropLast(1) + stoppedRun)
-        }
     }
 }

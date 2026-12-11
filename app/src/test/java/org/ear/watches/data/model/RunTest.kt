@@ -14,7 +14,6 @@ class RunTest {
     fun domainHelpers_defaultUnstartedSession() {
         val run = Run(runIndex = 1)
 
-        assertTrue(run.isUnstarted)
         assertFalse(run.isStarted)
         assertFalse(run.isRunning)
         assertFalse(run.isFinished)
@@ -29,7 +28,6 @@ class RunTest {
             startTimeMillis = 1_000L,
         )
 
-        assertFalse(run.isUnstarted)
         assertTrue(run.isStarted)
         assertTrue(run.isRunning)
         assertFalse(run.isFinished)
@@ -45,7 +43,6 @@ class RunTest {
             startTimeMillis = 1_000L
         )
 
-        assertFalse(run.isUnstarted)
         assertTrue(run.isStarted)
         assertFalse(run.isRunning)
         assertTrue(run.isFinished)

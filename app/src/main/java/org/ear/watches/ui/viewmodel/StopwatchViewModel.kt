@@ -29,7 +29,7 @@ import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.AppSettings
 import org.ear.watches.data.model.AppThemeMode
 import org.ear.watches.data.model.SessionUiInfo
-import org.ear.watches.data.model.StopwatchBackupPayload
+import org.ear.watches.data.model.StopwatchFilePayload
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.model.StopwatchUiState
 import org.ear.watches.data.repository.SettingsRepository
@@ -39,7 +39,7 @@ import org.ear.watches.data.util.TimeProvider
 import org.ear.watches.session.SessionTiming
 import org.ear.watches.session.timeline.SessionEvent
 import org.ear.watches.util.LocaleController
-import org.ear.watches.util.StopwatchBackupHelper
+import org.ear.watches.util.StopwatchFileHelper
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration
@@ -698,7 +698,7 @@ class StopwatchViewModel(
         _uiState.update { it.arranged() }
     }
 
-    fun setPendingImport(payload: StopwatchBackupPayload) {
+    fun setPendingImport(payload: StopwatchFilePayload) {
         _uiState.update { it.copy(pendingImportPayload = payload) }
     }
 
@@ -743,7 +743,7 @@ class StopwatchViewModel(
                 withContext(dispatcher) { onError(context.getString(R.string.import_blocked_in_session)) }
                 return@launch
             }
-            val result = StopwatchBackupHelper.parseBackupFromUri(context, uri)
+            val result = StopwatchFileHelper.parseFileFromUri(context, uri)
             result.onSuccess { payload ->
                 withContext(dispatcher) {
                     if (payload.stopwatches.isEmpty()) {

@@ -51,11 +51,6 @@ data class Run(
     fun getDisplayName(fallback: String): String = name?.takeIf { it.isNotBlank() } ?: fallback
 
     /**
-     * `true` if this run has not been started yet ([startTimeNanos] is 0L).
-     */
-    val isUnstarted: Boolean get() = startTimeNanos == 0L
-
-    /**
      * `true` if this run has been started ([startTimeNanos] != 0L).
      */
     val isStarted: Boolean get() = startTimeNanos != 0L

@@ -10,7 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
-import org.ear.watches.data.model.PersistedStopwatchState
+import org.ear.watches.data.model.PersistedAppState
 import org.ear.watches.data.util.SystemTimeProvider
 import org.ear.watches.data.util.TimeProvider
 
@@ -19,10 +19,10 @@ import org.ear.watches.data.util.TimeProvider
  */
 interface StopwatchStateStore {
     /** Loads the last saved state, already reconciled for the current boot, or `null` if none exists. */
-    suspend fun load(): PersistedStopwatchState?
+    suspend fun load(): PersistedAppState?
 
     /** Persists the given state, replacing any previous one. */
-    suspend fun save(state: PersistedStopwatchState)
+    suspend fun save(state: PersistedAppState)
 }
 
 private val Context.stopwatchStateDataStore: DataStore<Preferences> by preferencesDataStore(name = "stopwatch_state")
@@ -47,22 +47,22 @@ class StopwatchStateRepository(
         encodeDefaults = true
     }
 
-    override suspend fun load(): PersistedStopwatchState? {
+    override suspend fun load(): PersistedAppState? {
         val raw = runCatching { dataStore.data.first()[STATE_JSON] }
             .onFailure { Diag.w(TAG, "Failed to read stopwatch state", it) }
             .getOrNull() ?: return null
-        val decoded = runCatching { json.decodeFromString<PersistedStopwatchState>(raw) }
+        val decoded = runCatching { json.decodeFromString<PersistedAppState>(raw) }
             .onFailure { Diag.w(TAG, "Discarding unreadable stopwatch state", it) }
             .getOrNull() ?: return null
         return decoded.reconcile(bootCountProvider(), timeProvider.currentTimeMillis())
     }
 
-    override suspend fun save(state: PersistedStopwatchState) {
+    override suspend fun save(state: PersistedAppState) {
         val stamped = state.copy(
             bootCount = bootCountProvider(),
             savedAtMillis = timeProvider.currentTimeMillis()
         )
-        val encoded = json.encodeToString(PersistedStopwatchState.serializer(), stamped)
+        val encoded = json.encodeToString(PersistedAppState.serializer(), stamped)
         runCatching { dataStore.edit { it[STATE_JSON] = encoded } }
             .onFailure { Diag.w(TAG, "Failed to save stopwatch state", it) }
     }

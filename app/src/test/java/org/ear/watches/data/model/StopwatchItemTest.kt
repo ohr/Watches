@@ -87,7 +87,7 @@ class StopwatchItemTest {
 
         assertFalse(resetWatch.isRunning)
         assertEquals(2, resetWatch.runs.size)
-        assertTrue(resetWatch.runs.last().isUnstarted)
+        assertFalse(resetWatch.runs.last().isStarted)
 
         val restarted = resetWatch.start(nowNanos = 8_000_000_000L, nowMillis = 8_000L)
 
@@ -156,7 +156,7 @@ class StopwatchItemTest {
         assertFalse(resetWatch.isRunning)
         assertEquals(2, resetWatch.runs.size)
         assertEquals(4_000_000_000L, resetWatch.runs[0].accumulatedNanos)
-        assertTrue(resetWatch.runs[1].isUnstarted)
+        assertFalse(resetWatch.runs[1].isStarted)
 
         assertEquals(0L, resetWatch.getElapsedMillis(nowNanos = 5_000_000_000L))
         assertEquals(4000L, resetWatch.getTotalCumulativeMillis(nowNanos = 5_000_000_000L))
@@ -284,7 +284,7 @@ class StopwatchItemTest {
 
         // One finished run plus a single prepared (unstarted) run, regardless of how often reset is pressed.
         assertEquals(2, watch.runs.size)
-        assertTrue(watch.runs.last().isUnstarted)
+        assertFalse(watch.runs.last().isStarted)
 
         // Starting reuses the prepared run instead of appending another one.
         watch = watch.start(4_000_000_000L, 2L)

@@ -10,7 +10,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.ear.watches.data.model.AppAutoSortOption
-import org.ear.watches.data.model.PersistedStopwatchState
+import org.ear.watches.data.model.PersistedAppState
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.repository.StopwatchStateRepository
 import org.ear.watches.data.repository.StopwatchStateStore
@@ -28,17 +28,17 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 
-private class FakeStateStore(initial: PersistedStopwatchState? = null) : StopwatchStateStore {
-    var stored: PersistedStopwatchState? = initial
+private class FakeStateStore(initial: PersistedAppState? = null) : StopwatchStateStore {
+    var stored: PersistedAppState? = initial
     var saveCount = 0
     var loadGate: CompletableDeferred<Unit>? = null
 
-    override suspend fun load(): PersistedStopwatchState? {
+    override suspend fun load(): PersistedAppState? {
         loadGate?.await()
         return stored
     }
 
-    override suspend fun save(state: PersistedStopwatchState) {
+    override suspend fun save(state: PersistedAppState) {
         saveCount++
         stored = state
     }
@@ -122,7 +122,7 @@ class StopwatchPersistenceTest {
 
     @Test
     fun nothingIsSavedBeforeRestoreCompletes_andWatchesAddedMeanwhileAreKept() {
-        val persisted = PersistedStopwatchState(
+        val persisted = PersistedAppState(
             stopwatches = listOf(StopwatchItem(name = "Saved", pastelColorHex = 1L))
         )
         val store = FakeStateStore(persisted).apply { loadGate = CompletableDeferred() }
@@ -146,7 +146,7 @@ class StopwatchPersistenceTest {
     @Test
     fun reconcile_sameBoot_keepsRunningWatchesUntouched() {
         val running = StopwatchItem(name = "A", pastelColorHex = 1L).start(1_000L, 10_000L)
-        val state = PersistedStopwatchState(bootCount = 7, stopwatches = listOf(running))
+        val state = PersistedAppState(bootCount = 7, stopwatches = listOf(running))
 
         assertEquals(state, state.reconcile(currentBootCount = 7, nowMillis = 99_000L))
         assertEquals(state, state.reconcile(currentBootCount = null, nowMillis = 99_000L))
@@ -160,7 +160,7 @@ class StopwatchPersistenceTest {
         val paused = StopwatchItem(name = "B", pastelColorHex = 2L)
             .start(500_000_000L, 10_000L)
             .pause(2_500_000_000L)
-        val state = PersistedStopwatchState(bootCount = 7, stopwatches = listOf(running, paused))
+        val state = PersistedAppState(bootCount = 7, stopwatches = listOf(running, paused))
 
         val reconciled = state.reconcile(currentBootCount = 8, nowMillis = 70_000L)
 
@@ -179,7 +179,7 @@ class StopwatchPersistenceTest {
         val running = StopwatchItem(name = "A", pastelColorHex = 1L)
             .start(nowNanos = 500_000_000L, nowMillis = 100_000L)
             .lap(nowNanos = 4_500_000_000L)
-        val state = PersistedStopwatchState(bootCount = 1, stopwatches = listOf(running))
+        val state = PersistedAppState(bootCount = 1, stopwatches = listOf(running))
 
         val reconciled = state.reconcile(currentBootCount = 2, nowMillis = 50_000L)
 
@@ -199,7 +199,7 @@ class StopwatchPersistenceTest {
         assertNull(repository.load())
 
         val running = StopwatchItem(name = "A", pastelColorHex = 1L).start(1_000_000_000L, 1_000L)
-        repository.save(PersistedStopwatchState(focusedWatchId = running.id, stopwatches = listOf(running)))
+        repository.save(PersistedAppState(focusedWatchId = running.id, stopwatches = listOf(running)))
 
         val sameBoot = repository.load()!!
         assertEquals(3, sameBoot.bootCount)

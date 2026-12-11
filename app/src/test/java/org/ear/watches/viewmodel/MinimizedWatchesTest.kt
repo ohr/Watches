@@ -8,7 +8,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.ear.watches.data.model.AppAutoSortOption
-import org.ear.watches.data.model.PersistedStopwatchState
+import org.ear.watches.data.model.PersistedAppState
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.model.StopwatchUiState
 import org.ear.watches.data.repository.StopwatchStateStore
@@ -109,10 +109,10 @@ class MinimizedWatchesTest {
 
     @Test
     fun minimizedState_isSavedAndRestored() {
-        var saved: PersistedStopwatchState? = null
+        var saved: PersistedAppState? = null
         val store = object : StopwatchStateStore {
             override suspend fun load() = saved
-            override suspend fun save(state: PersistedStopwatchState) { saved = state }
+            override suspend fun save(state: PersistedAppState) { saved = state }
         }
         val vm = viewModel(store).apply { batchAddStopwatchesWithNames(listOf("A", "B")) }
         val b = vm.idOf("B")

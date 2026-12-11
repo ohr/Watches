@@ -434,9 +434,11 @@ private fun themeModeLabel(themeMode: AppThemeMode): String = when (themeMode) {
 
 @Composable
 private fun fontSizeLabel(fontSize: AppFontSize): String = when (fontSize) {
+    AppFontSize.EXTRA_SMALL -> stringResource(R.string.font_size_extra_small)
     AppFontSize.SMALL -> stringResource(R.string.font_size_small)
     AppFontSize.NORMAL -> stringResource(R.string.font_size_normal)
     AppFontSize.LARGE -> stringResource(R.string.font_size_large)
+    AppFontSize.EXTRA_LARGE -> stringResource(R.string.font_size_extra_large)
 }
 
 @Composable

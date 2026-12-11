@@ -51,7 +51,7 @@ class StopwatchUiStateTransitionsTest {
     @Test
     fun mergedWithSavedState_keepsWatchesCreatedMeanwhile_andTheSavedFocusIfItExists() {
         val created = StopwatchUiState(stopwatches = listOf(watch("new")), activeFocusedWatchId = "new")
-        val saved = PersistedStopwatchState(focusedWatchId = "b", stopwatches = listOf(watch("a"), watch("b")), minimizedWatchIds = listOf("a"))
+        val saved = PersistedAppState(focusedWatchId = "b", stopwatches = listOf(watch("a"), watch("b")), minimizedWatchIds = listOf("a"))
 
         val merged = created.mergedWith(saved)
 
@@ -63,7 +63,7 @@ class StopwatchUiStateTransitionsTest {
 
     @Test
     fun imports_replaceOrAppend_andClearThePendingImport() {
-        val pending = abc.copy(pendingImportPayload = StopwatchBackupPayload(stopwatches = emptyList()), minimizedWatchIds = setOf("b"))
+        val pending = abc.copy(pendingImportPayload = StopwatchFilePayload(stopwatches = emptyList()), minimizedWatchIds = setOf("b"))
         val replaced = pending.withImportReplacing(listOf(watch("x")))
         assertEquals(listOf("x"), replaced.stopwatches.map { it.id })
         assertTrue(replaced.minimizedWatchIds.isEmpty())

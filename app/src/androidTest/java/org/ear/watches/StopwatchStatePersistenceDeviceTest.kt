@@ -8,7 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import org.ear.watches.data.model.PersistedStopwatchState
+import org.ear.watches.data.model.PersistedAppState
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.repository.StopwatchStateRepository
 import org.ear.watches.data.util.SystemTimeProvider
@@ -43,7 +43,7 @@ class StopwatchStatePersistenceDeviceTest {
             val running = StopwatchItem(name = "A", pastelColorHex = 1L)
                 .start(clock.currentTimeNanos(), clock.currentTimeMillis())
 
-            repository.save(PersistedStopwatchState(stopwatches = listOf(running)))
+            repository.save(PersistedAppState(stopwatches = listOf(running)))
             val restored = repository.load()!!.stopwatches.single()
 
             assertTrue(restored.isRunning)

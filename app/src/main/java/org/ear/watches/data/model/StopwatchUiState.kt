@@ -19,7 +19,7 @@ data class StopwatchUiState(
     val activeFocusedWatchId: String? = null,
     val showHelpDialog: Boolean = false,
     val showAboutDialog: Boolean = false,
-    val pendingImportPayload: StopwatchBackupPayload? = null,
+    val pendingImportPayload: StopwatchFilePayload? = null,
     val session: SessionUiInfo? = null,
     val minimizedWatchIds: Set<String> = emptySet()
 ) {
@@ -169,7 +169,7 @@ data class StopwatchUiState(
      * The saved state put back after a restart. Watches the user created while it was loading
      * are kept; the saved focus applies only if that watch still exists.
      */
-    fun mergedWith(saved: PersistedStopwatchState): StopwatchUiState {
+    fun mergedWith(saved: PersistedAppState): StopwatchUiState {
         val savedIds = saved.stopwatches.mapTo(HashSet()) { it.id }
         val combined = saved.stopwatches + stopwatches.filterNot { it.id in savedIds }
         val focus = saved.focusedWatchId?.takeIf { id -> combined.any { it.id == id } } ?: activeFocusedWatchId
@@ -199,7 +199,7 @@ data class StopwatchUiState(
     }
 
     /** What is saved to survive a restart. */
-    fun toPersistedState(): PersistedStopwatchState = PersistedStopwatchState(
+    fun toPersistedState(): PersistedAppState = PersistedAppState(
         focusedWatchId = activeFocusedWatchId,
         stopwatches = stopwatches,
         minimizedWatchIds = minimizedWatchIds.toList()

@@ -364,7 +364,7 @@ data class StopwatchItem(
         }
 
         val preparedRuns = if (finalizedRuns.isNotEmpty() &&
-            finalizedRuns.last().isUnstarted &&
+            !finalizedRuns.last().isStarted &&
             !finalizedRuns.last().isFinished
         ) {
             finalizedRuns
@@ -388,6 +388,33 @@ data class StopwatchItem(
     /** This watch with all absolute run times moved by [deltaNanos] (see [Run.shiftedBy]). */
     fun shiftedBy(deltaNanos: Long): StopwatchItem =
         if (deltaNanos == 0L) this else copy(runs = runs.map { it.shiftedBy(deltaNanos) })
+
+    /**
+     * This watch stopped after a device reboot, when its monotonic timestamps are no longer
+     * meaningful. The duration of the active run is estimated from wall-clock time
+     * ([Run.startTimeMillis]), never shorter than the last recorded lap.
+     *
+     * @param nowMillis Current wall-clock time in milliseconds.
+     */
+    fun stoppedAfterReboot(nowMillis: Long): StopwatchItem {
+        val run = activeRun
+        if (!isRunning || run == null || !run.isRunning) {
+            return copy(isRunning = false)
+        }
+        val wallClockNanos = if (run.startTimeMillis > 0L) {
+            (nowMillis - run.startTimeMillis).coerceAtLeast(0L) * 1_000_000L
+        } else {
+            0L
+        }
+        val minimumNanos = run.laps.lastOrNull()?.totalTimeNanos ?: 0L
+        val duration = maxOf(wallClockNanos, minimumNanos)
+        val stoppedRun = run.copy(
+            // Any positive end marks the run as finished; old-boot nanos are only kept for consistency.
+            endTimeNanos = (run.startTimeNanos + duration).coerceAtLeast(1L),
+            accumulatedNanos = duration
+        )
+        return copy(isRunning = false, runs = runs.dropLast(1) + stoppedRun)
+    }
 
     /**
      * Performs full reset behavior by clearing all runs and laps completely.
