@@ -84,4 +84,26 @@ class StopwatchUiStateTransitionsTest {
             unsorted.withSettings { copy(autoSortOption = AppAutoSortOption.BY_NAME) }.stopwatches.map { it.id }
         )
     }
+
+    @Test
+    fun allRunQueries_followTheWatches() {
+        val fresh = StopwatchItem(id = "a", name = "A", pastelColorHex = 0xFF90CAF9)
+        val running = fresh.start(1_000_000_000L, 1L)
+        val stopped = running.pause(3_000_000_000L)
+
+        val none = StopwatchUiState(stopwatches = listOf(fresh))
+        assertFalse(none.hasRunData)
+        assertFalse(none.canDeleteAllRuns)
+
+        // A run that has just started (no laps yet) has nothing recorded, and runs cannot be
+        // deleted while a watch is running.
+        val whileRunning = StopwatchUiState(stopwatches = listOf(running))
+        assertFalse(whileRunning.hasRunData)
+        assertFalse(whileRunning.canDeleteAllRuns)
+        assertTrue(StopwatchUiState(stopwatches = listOf(running.lap(2_000_000_000L))).hasRunData)
+
+        val afterStop = StopwatchUiState(stopwatches = listOf(stopped, fresh))
+        assertTrue(afterStop.hasRunData)
+        assertTrue(afterStop.canDeleteAllRuns)
+    }
 }

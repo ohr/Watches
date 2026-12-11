@@ -50,6 +50,12 @@ data class StopwatchUiState(
 
     val runningCount: Int get() = stopwatches.count { it.isRunning }
 
+    /** Some watch has recorded time or laps (something to share). */
+    val hasRunData: Boolean get() = stopwatches.any { it.hasRunData }
+
+    /** The runs of all watches can be deleted: none is running, and there are runs. */
+    val canDeleteAllRuns: Boolean get() = !anyRunning && stopwatches.any { it.runs.isNotEmpty() }
+
     val runningWatchIds: List<String> get() = stopwatches.filter { it.isRunning }.map { it.id }
 
     val stoppedWatchIds: List<String> get() = stopwatches.filterNot { it.isRunning }.map { it.id }

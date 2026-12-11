@@ -64,9 +64,8 @@ class ClearAllStopwatchesDisplayTest {
                 onStopAll = {},
                 onResetAll = {},
                 onFullResetAll = {},
-                onAddWatch = {},
                 onBatchAdd = {},
-                onShareResults = {},
+                onOpenDetails = {},
                 onOpenSettings = {},
                 onOpenHelp = {},
                 onOpenAbout = {},
@@ -74,9 +73,8 @@ class ClearAllStopwatchesDisplayTest {
             )
         }
 
-        val clearAllCd = context.getString(R.string.action_clear_all)
-        compose.onNodeWithContentDescription(clearAllCd).assertExists()
-        compose.onNodeWithContentDescription(clearAllCd).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.cd_more_actions)).performClick()
+        compose.onNodeWithText(context.getString(R.string.action_clear_all)).performClick()
 
         assertTrue(clearAllClicked)
     }

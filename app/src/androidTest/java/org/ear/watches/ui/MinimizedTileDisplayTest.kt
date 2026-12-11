@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,8 +31,13 @@ class MinimizedTileDisplayTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val separator get() = context.getString(R.string.subsecond_separator)
 
-    private fun countDescription(res: Int) =
-        compose.onAllNodesWithContentDescription(context.getString(res)).fetchSemanticsNodes().size
+    private fun countText(res: Int) =
+        compose.onAllNodesWithText(context.getString(res)).fetchSemanticsNodes().size
+
+    /** Opens the ⋮ menu of the watch [name]. */
+    private fun openMenuOf(name: String) {
+        compose.onNodeWithContentDescription(context.getString(R.string.cd_more_options, name)).performClick()
+    }
 
     /** Timer buttons, found like in StopwatchTileGestureTest: clickable, label ignoring case. */
     private fun countButtons(res: Int) =
@@ -57,9 +62,12 @@ class MinimizedTileDisplayTest {
 
         compose.onNodeWithText("Anna").assertExists()
         compose.onNodeWithText("00:12${separator}3").assertExists()
-        assertEquals(0, countDescription(R.string.cd_delete_watch))
         assertEquals(0, countButtons(R.string.btn_stop))
-        assertEquals(1, countDescription(R.string.cd_stopwatch_details))
+        openMenuOf("Anna")
+        assertEquals(1, countText(R.string.menu_details))
+        assertEquals(0, countText(R.string.menu_delete))
+        assertEquals(0, countText(R.string.menu_minimize))
+        compose.onNodeWithText(context.getString(R.string.menu_details)).performClick()
 
         compose.onNodeWithContentDescription(context.getString(R.string.cd_expand_watch)).performClick()
         assertEquals("1", toggled)
@@ -100,7 +108,8 @@ class MinimizedTileDisplayTest {
                 onToggleMinimized = {}
             )
         }
-        assertEquals(1, countDescription(R.string.cd_minimize_watch))
         assertEquals(1, countButtons(R.string.btn_start))
+        openMenuOf("Ben")
+        assertEquals(1, countText(R.string.menu_minimize))
     }
 }

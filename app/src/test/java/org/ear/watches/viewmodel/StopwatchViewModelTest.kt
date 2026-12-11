@@ -766,6 +766,10 @@ class StopwatchViewModelTest {
         assertEquals(AppFontSize.LARGE, vm.uiState.value.settings.fontSizeScale)
         assertEquals(AppFontSize.LARGE, settingsRepository.settingsFlow.first().fontSizeScale)
 
+        vm.toggleCompactTiles()
+        assertTrue(vm.uiState.value.settings.compactTiles)
+        assertTrue(settingsRepository.settingsFlow.first().compactTiles)
+
         // Dynamic color & reset to default
         vm.toggleDynamicColor()
         assertFalse(vm.uiState.value.settings.useDynamicColor)

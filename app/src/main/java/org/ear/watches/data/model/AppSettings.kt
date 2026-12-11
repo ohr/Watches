@@ -22,6 +22,8 @@ data class AppSettings(
     val autoSortOption: AppAutoSortOption = AppAutoSortOption.NONE,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM_DEFAULT,
     val fontSizeScale: AppFontSize = AppFontSize.NORMAL,
+    /** Watches as compact rows instead of wide tiles (more watches fit on the screen). */
+    val compactTiles: Boolean = false,
     val keepScreenOnWhileRunning: Boolean = true,
     val useDynamicColor: Boolean = true,
     val showRunningNotification: Boolean = true,

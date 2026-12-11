@@ -40,7 +40,7 @@ object DiagnosticInfo {
     fun settingsLines(s: AppSettings): List<String> = listOf(
         "sound=${s.soundEnabled}, haptics=${s.hapticsEnabled}, volumeKeys=${s.hardwareVolumeKeysEnabled}",
         "precision=${s.timePrecision}, autoSort=${s.autoSortOption}",
-        "language=${s.language}, theme=${s.themeMode}, fontSize=${s.fontSizeScale}, dynamicColor=${s.useDynamicColor}",
+        "language=${s.language}, theme=${s.themeMode}, fontSize=${s.fontSizeScale}, compact=${s.compactTiles}, dynamicColor=${s.useDynamicColor}",
         "keepScreenOn=${s.keepScreenOnWhileRunning}, notification=${s.showRunningNotification}, " +
             "prominentNotification=${s.prominentRunningNotification}",
         "sharedWatches=${s.sharedWatchesEnabled}, diagnosticLog=${s.diagnosticLogEnabled}"

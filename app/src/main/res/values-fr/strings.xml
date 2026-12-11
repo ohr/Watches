@@ -92,12 +92,17 @@
     <string name="font_size_extra_large">Très grande (130%)</string>
 
     <!-- Stopwatch Tile & Focus Badge -->
-    <string name="badge_focus">FOCUS</string>
-    <string name="label_last_lap_format">Dernier tour : %1$s (%2$d)</string>
+    <string name="badge_focus">Focus</string>
     <string name="status_running">EN COURS</string>
     <string name="status_stopped">ARRÊTÉ</string>
     <string name="cd_toggle_time_display">Basculer entre Tour actuel / Temps total</string>
-    <string name="label_lap_tag">TOUR</string>
+    <string name="label_lap_in_progress">Tour %1$d</string>
+    <string name="label_total_time">Total</string>
+    <string name="cd_more_options">Plus d\u2019options pour %1$s</string>
+    <string name="menu_edit_watch">Modifier</string>
+    <string name="menu_details">Détails</string>
+    <string name="menu_minimize">Réduire</string>
+    <string name="menu_delete">Supprimer</string>
 
     <!-- Race Results Exporter Text Labels -->
     <string name="report_header_banner">RÉSULTATS COACH CHRONOMÈTRE</string>
@@ -144,7 +149,6 @@
     <string name="header_lap_num">Tour</string>
     <string name="header_lap_time">Temps au tour</string>
     <string name="header_total_time">Temps total</string>
-    <string name="cd_stopwatch_details">Afficher les détails du chronomètre</string>
     <string name="cd_close_details">Fermer les détails</string>
     <string name="cd_delete_runs">Supprimer toutes les courses</string>
 
@@ -153,10 +157,7 @@
     <string name="cd_increase_count">Augmenter le nombre</string>
     <string name="cd_batch_count">Nombre de chronomètres à ajouter</string>
     <string name="cd_edit_watch">Modifier le nom du chronomètre</string>
-    <string name="cd_delete_watch">Supprimer le chronomètre</string>
-    <string name="cd_minimize_watch">Réduire le chronomètre</string>
     <string name="cd_expand_watch">Afficher le chronomètre</string>
-    <string name="cd_drag_handle">Poignée de glissement</string>
     <string name="cd_selected">Sélectionné</string>
     <string name="default_athlete_prefix">Athlète</string>
 
@@ -248,4 +249,16 @@
         <item quantity="many">Voulez-vous vraiment supprimer tous les %1$d chronomètres ? Tous les temps enregistrés et l\'historique seront définitivement perdus.</item>
         <item quantity="other">Voulez-vous vraiment supprimer tous les %1$d chronomètres ? Tous les temps enregistrés et l\'historique seront définitivement perdus.</item>
     </plurals>
+    <string name="cd_more_actions">Plus d\u2019actions</string>
+    <string name="summary_running_count">%1$d en cours</string>
+    <plurals name="summary_watch_count">
+        <item quantity="one">%d chronomètre</item>
+        <item quantity="other">%d chronomètres</item>
+    </plurals>
+    <string name="cd_compact_view">Vue compacte</string>
+    <string name="cd_wide_view">Vue large</string>
+    <string name="details_all_title">Tous les chronomètres</string>
+    <string name="btn_delete_all_runs">Supprimer</string>
+    <string name="dialog_delete_all_runs_title">Supprimer toutes les courses\u00A0?</string>
+    <string name="dialog_delete_all_runs_message">Les courses et les tours de tous les chronomètres seront supprimés. Les chronomètres eux-mêmes sont conservés.</string>
 </resources>

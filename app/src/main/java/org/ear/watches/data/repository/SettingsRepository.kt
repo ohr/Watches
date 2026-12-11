@@ -113,6 +113,8 @@ class SettingsRepository(
     suspend fun setFontSizeScale(fontSizeScale: AppFontSize) =
         updateSettings { it.copy(fontSizeScale = fontSizeScale) }
 
+    suspend fun setCompactTiles(compact: Boolean) = updateSettings { it.copy(compactTiles = compact) }
+
     suspend fun addProposedAthleteName(name: String) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) return

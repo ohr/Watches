@@ -636,6 +636,15 @@ class StopwatchViewModel(
         }
     }
 
+    /** Switches between wide tiles and compact rows. */
+    fun toggleCompactTiles() {
+        val compact = !_uiState.value.settings.compactTiles
+        _uiState.update { it.withSettings { copy(compactTiles = compact) } }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository?.setCompactTiles(compact)
+        }
+    }
+
     fun addProposedAthleteName(name: String) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) return

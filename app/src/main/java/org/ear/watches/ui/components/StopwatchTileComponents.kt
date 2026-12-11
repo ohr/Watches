@@ -1,10 +1,11 @@
 package org.ear.watches.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,92 +13,80 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.UnfoldMore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.ear.watches.R
-import org.ear.watches.data.model.AppAutoSortOption
 import org.ear.watches.data.model.AppPrecision
+import org.ear.watches.data.model.LapRecord
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.util.TimeFormatter
-import androidx.compose.material.icons.filled.UnfoldLess
-import androidx.compose.material.icons.filled.UnfoldMore
+import org.ear.watches.ui.theme.LocalWatchesColors
+import org.ear.watches.ui.theme.TimeTypography
 
 internal object StopwatchTileDefaults {
-    val CardShape = RoundedCornerShape(20.dp)
-    val CardElevation = 2.dp
-    val FocusBorderWidth = 3.5.dp
-    val FocusBorderColor = Color(0xFF1976D2)
-    val TimeDisplayShape = RoundedCornerShape(12.dp)
-    val TimeDisplayPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-    val ActionButtonShape = RoundedCornerShape(12.dp)
-    val ActionButtonContentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+    val CardShape = RoundedCornerShape(24.dp)
+    val FocusBorderWidth = 2.dp
+    val TilePadding = 16.dp
+    val HeaderHeight = 40.dp
+    val ColorDotSize = 10.dp
+    val ElementSpacing = 8.dp
+    val ActionButtonHeight = 48.dp
     val ActionButtonIconSize = 18.dp
-    val ActionButtonHeight = 40.dp
-    val StartButtonColor = Color(0xFF2E7D32)
-    val StopButtonColor = Color(0xFFD32F2F)
-    val LapButtonColor = Color(0xFF00796B)
-    // Colors drawn on the pastel tile background are dark enough for WCAG AA (>= 4.5:1) on every
-    // palette color; button colors keep >= 4.5:1 against their white labels (see TileContrastTest).
-    val ResetButtonColor = Color(0xFFBF360C)
-    val DisabledButtonContainerColor = Color(0xFFB0BEC5)
-    val DisabledButtonContentColor = Color(0xFF546E7A)
-    val TileContentColor = Color(0xFF1F1F1F)
-    val PaceFasterColor = Color(0xFF0B3D0E)
-    val PaceSlowerColor = Color(0xFF7A0A0A)
-    val DeleteIconColor = PaceSlowerColor
-    val SmallIconSize = 16.dp
-    val TilePaddingValues = PaddingValues(start = 14.dp, top = 10.dp, end = 14.dp, bottom = 12.dp)
-    val SectionSpacing = 8.dp
-    val ElementSpacing = 6.dp
-    val TimeTextFontSize = 36.sp
-
-    val ActionButtonTextStyle: TextStyle
-        @Composable get() = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+    const val RECENT_LAP_COUNT = 3
 }
+
+/** The tile's background: the surface with a little of the watch's own color mixed in. */
+@Composable
+internal fun tileContainerColor(watchColorHex: Long): Color =
+    lerp(MaterialTheme.colorScheme.surface, Color(watchColorHex), LocalWatchesColors.current.tileTint)
 
 @Composable
 internal fun StopwatchTileHeader(
     watch: StopwatchItem,
     isFocused: Boolean,
-    darkContentColor: Color,
-    autoSortOption: AppAutoSortOption,
     onEdit: ((StopwatchItem) -> Unit)?,
     onOpenDetails: (StopwatchItem) -> Unit,
     onDelete: ((String) -> Unit)?,
@@ -108,377 +97,342 @@ internal fun StopwatchTileHeader(
     time: (() -> String)? = null
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        modifier = modifier
+            .fillMaxWidth()
+            .height(StopwatchTileDefaults.HeaderHeight),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        TileTitleGroup(
-            watch = watch,
-            darkContentColor = darkContentColor,
-            // Only when the list is ordered by hand and may be changed here; minimized watches
-            // cannot be moved at all.
-            showDragHandle = autoSortOption.isManualOrder && onEdit != null && !minimized,
-            onEdit = onEdit,
-            modifier = Modifier.weight(1f)
-        )
+        TileTitle(watch = watch, onEdit = onEdit, modifier = Modifier.weight(1f))
 
         if (time != null) {
             LiveTimeText(
                 text = time,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = darkContentColor
-                ),
+                style = TimeTypography.medium,
                 modifier = Modifier.padding(horizontal = StopwatchTileDefaults.ElementSpacing)
             )
         }
-
-        TileHeaderActionGroup(
-            watch = watch,
-            isFocused = isFocused && !minimized,
-            darkContentColor = darkContentColor,
-            onOpenDetails = onOpenDetails,
-            // Minimized: only details and "show again" (space), no deleting from the title row.
-            onDelete = onDelete.takeUnless { minimized },
-            minimized = minimized,
-            onToggleMinimized = onToggleMinimized
+        if (isFocused) {
+            FocusLabel()
+        }
+        if (minimized && onToggleMinimized != null) {
+            IconButton(onClick = onToggleMinimized) {
+                Icon(
+                    imageVector = Icons.Default.UnfoldMore,
+                    contentDescription = stringResource(R.string.cd_expand_watch)
+                )
+            }
+        }
+        WatchMenu(
+            WatchMenuActions(
+                watch = watch,
+                onEdit = onEdit,
+                onOpenDetails = onOpenDetails,
+                // Minimized: no deleting from the title row, and it is already minimized.
+                onDelete = onDelete.takeUnless { minimized },
+                onMinimize = onToggleMinimized.takeUnless { minimized }
+            )
         )
     }
 }
 
 /** A text that reads its (ticking) value itself, so only it recomposes on each tick. */
 @Composable
-private fun LiveTimeText(text: () -> String, style: TextStyle, modifier: Modifier = Modifier) {
-    Text(text = text().withDimmedPlaceholders(style.color), style = style, maxLines = 1, modifier = modifier)
+internal fun LiveTimeText(
+    text: () -> String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = LocalContentColor.current
+) {
+    Text(text = text().withDimmedPlaceholders(color), style = style, color = color, maxLines = 1, modifier = modifier)
 }
 
+/** Color dot, name and (when there are several runs or it is named) the current run. */
 @Composable
-private fun TileTitleGroup(
-    watch: StopwatchItem,
-    darkContentColor: Color,
-    showDragHandle: Boolean,
-    onEdit: ((StopwatchItem) -> Unit)?,
-    modifier: Modifier = Modifier
-) {
-    // Without onEdit (shared watches on a client) the list cannot be changed: no rename, no
-    // reordering, so neither the edit icon nor the drag handle is shown.
+private fun TileTitle(watch: StopwatchItem, onEdit: ((StopwatchItem) -> Unit)?, modifier: Modifier = Modifier) {
+    // Without onEdit (shared watches on a client) the watch cannot be renamed.
+    val clickModifier = if (onEdit != null) {
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClickLabel = stringResource(R.string.cd_edit_watch)) { onEdit(watch) }
+    } else {
+        Modifier
+    }
     Row(
-        modifier = if (onEdit != null) modifier.clickable { onEdit(watch) } else modifier,
-        verticalAlignment = Alignment.CenterVertically
+        modifier = modifier.then(clickModifier),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(StopwatchTileDefaults.ElementSpacing)
     ) {
-        if (showDragHandle) {
-            Icon(
-                imageVector = Icons.Default.DragHandle,
-                contentDescription = stringResource(R.string.cd_drag_handle),
-                tint = darkContentColor.copy(alpha = 0.5f),
-                modifier = Modifier.size(StopwatchTileDefaults.SmallIconSize)
-            )
-            Spacer(modifier = Modifier.width(StopwatchTileDefaults.ElementSpacing))
-        }
+        Box(
+            modifier = Modifier
+                .size(StopwatchTileDefaults.ColorDotSize)
+                .clip(CircleShape)
+                .background(Color(watch.pastelColorHex))
+        )
         Text(
             text = watch.name,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-                color = darkContentColor
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (onEdit != null) {
-            Spacer(modifier = Modifier.width(StopwatchTileDefaults.ElementSpacing))
-            Icon(
-                imageVector = Icons.Default.Edit,
-                contentDescription = stringResource(R.string.cd_edit_watch),
-                tint = darkContentColor.copy(alpha = 0.6f),
-                modifier = Modifier.size(StopwatchTileDefaults.SmallIconSize)
-            )
-        }
-    }
-}
-
-@Composable
-private fun TileHeaderActionGroup(
-    watch: StopwatchItem,
-    isFocused: Boolean,
-    darkContentColor: Color,
-    onOpenDetails: (StopwatchItem) -> Unit,
-    onDelete: ((String) -> Unit)?,
-    minimized: Boolean = false,
-    onToggleMinimized: (() -> Unit)? = null
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (isFocused) {
-            FocusBadge()
-            Spacer(modifier = Modifier.width(4.dp))
-        }
-
-        if (onToggleMinimized != null) {
-            IconButton(
-                onClick = onToggleMinimized,
-                colors = IconButtonDefaults.iconButtonColors(
-                    contentColor = darkContentColor.copy(alpha = 0.7f)
-                ),
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    imageVector = if (minimized) Icons.Default.UnfoldMore else Icons.Default.UnfoldLess,
-                    contentDescription = stringResource(if (minimized) R.string.cd_expand_watch else R.string.cd_minimize_watch),
-                    modifier = Modifier.size(StopwatchTileDefaults.ActionButtonIconSize)
-                )
-            }
-        }
-
-        IconButton(
-            onClick = { onOpenDetails(watch) },
-            colors = IconButtonDefaults.iconButtonColors(
-                contentColor = darkContentColor.copy(alpha = 0.7f)
-            ),
-            modifier = Modifier.size(32.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = stringResource(R.string.cd_stopwatch_details),
-                modifier = Modifier.size(StopwatchTileDefaults.ActionButtonIconSize)
-            )
-        }
-
-        if (onDelete != null) {
-            IconButton(
-                onClick = { onDelete(watch.id) },
-                colors = IconButtonDefaults.iconButtonColors(
-                    contentColor = StopwatchTileDefaults.DeleteIconColor
-                ),
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.cd_delete_watch),
-                    modifier = Modifier.size(StopwatchTileDefaults.ActionButtonIconSize)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FocusBadge() {
-    Surface(
-        color = StopwatchTileDefaults.FocusBorderColor,
-        contentColor = Color.White,
-        shape = StopwatchTileDefaults.ActionButtonShape
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                contentDescription = null,
-                modifier = Modifier.size(12.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = stringResource(R.string.badge_focus),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 10.sp
-                )
-            )
-        }
-    }
-}
-
-private val TimeTextStyle = TextStyle(
-    fontFamily = FontFamily.Monospace,
-    fontWeight = FontWeight.Bold,
-    fontSize = StopwatchTileDefaults.TimeTextFontSize
-)
-
-/**
- * The running time. Kept as its own composable so that reading [formattedTime] (which changes
- * up to 100x/s) only recomposes this Text, not the surrounding time display or tile.
- */
-@Composable
-private fun TimeText(formattedTime: () -> String, color: Color) {
-    Text(
-        text = formattedTime().withDimmedPlaceholders(color),
-        style = TimeTextStyle,
-        color = color,
-        maxLines = 1
-    )
-}
-
-@Composable
-internal fun StopwatchTimeDisplay(
-    formattedTime: () -> String,
-    darkContentColor: Color,
-    showCurrentLapTime: Boolean,
-    onToggleLapDisplay: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(StopwatchTileDefaults.TimeDisplayShape)
-            .background(Color.White.copy(alpha = 0.65f))
-            .padding(StopwatchTileDefaults.TimeDisplayPadding),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            if (showCurrentLapTime) {
-                LapTagBadge()
-            }
-
-            TimeText(formattedTime = formattedTime, color = darkContentColor)
-        }
-
-        IconButton(
-            onClick = onToggleLapDisplay,
-            colors = IconButtonDefaults.iconButtonColors(
-                containerColor = if (showCurrentLapTime) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    Color.Transparent
-                },
-                contentColor = if (showCurrentLapTime) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            ),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .size(36.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.SwapVert,
-                contentDescription = stringResource(R.string.cd_toggle_time_display),
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun LapTagBadge() {
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = RoundedCornerShape(4.dp),
-        modifier = Modifier.padding(end = 6.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.label_lap_tag),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 10.sp
-            ),
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-        )
-    }
-}
-
-@Composable
-internal fun StopwatchStatusAndPaceRow(
-    watch: StopwatchItem,
-    lastLapTime: String,
-    darkContentColor: Color,
-    timePrecision: AppPrecision,
-    subsecondSeparator: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        StopwatchStatusBadge(isRunning = watch.isRunning)
-
-        StopwatchLastLapAndPace(
-            watch = watch,
-            lastLapTime = lastLapTime,
-            darkContentColor = darkContentColor,
-            timePrecision = timePrecision,
-            subsecondSeparator = subsecondSeparator
-        )
-    }
-}
-
-/** Running/stopped as a colored dot only (saves width); the text is read out by screen readers. */
-@Composable
-private fun StopwatchStatusBadge(isRunning: Boolean) {
-    val statusText = stringResource(if (isRunning) R.string.status_running else R.string.status_stopped)
-    Box(
-        modifier = Modifier
-            .padding(end = StopwatchTileDefaults.ElementSpacing)
-            .size(10.dp)
-            .clip(CircleShape)
-            .background(if (isRunning) StopwatchTileDefaults.StartButtonColor else Color.Gray)
-            .semantics { contentDescription = statusText }
-    )
-}
-
-@Composable
-private fun StopwatchLastLapAndPace(
-    watch: StopwatchItem,
-    lastLapTime: String,
-    darkContentColor: Color,
-    timePrecision: AppPrecision,
-    subsecondSeparator: String
-) {
-    val lastLap = watch.lastLap
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = stringResource(R.string.label_last_lap_format, lastLapTime, watch.currentRunLaps.size),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = darkContentColor.copy(alpha = 0.8f),
-                fontWeight = FontWeight.Medium
-            ),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )
+        if (watch.namesCurrentRunInTitle) {
+            CurrentRunLabel(watch)
+        }
+    }
+}
 
-        lastLap?.lapDeltaMillis?.let { delta ->
-            Spacer(modifier = Modifier.width(StopwatchTileDefaults.ElementSpacing))
-            val [indicatorText, color, cdRes] = when {
-                delta < 0 -> Triple(
-                    "▼ ${TimeFormatter.formatDeltaTime(delta, timePrecision, subsecondSeparator)}",
-                    StopwatchTileDefaults.PaceFasterColor,
-                    R.string.cd_pace_faster
-                )
-                delta > 0 -> Triple(
-                    "▲ ${TimeFormatter.formatDeltaTime(delta, timePrecision, subsecondSeparator)}",
-                    StopwatchTileDefaults.PaceSlowerColor,
-                    R.string.cd_pace_slower
-                )
-                else -> Triple(
-                    TimeFormatter.formatDeltaTime(delta, timePrecision, subsecondSeparator),
-                    Color.Gray,
-                    null
-                )
-            }
-            val cdText = cdRes?.let { stringResource(it) }
-            Text(
-                text = indicatorText,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = color
-                ),
-                modifier = if (cdText != null) {
-                    Modifier.semantics { contentDescription = cdText }
-                } else {
-                    Modifier
-                }
+@Composable
+private fun CurrentRunLabel(watch: StopwatchItem) {
+    val run = watch.activeRun ?: return
+    val fallback = stringResource(R.string.label_run, run.runIndex)
+    Text(
+        text = "· ${run.getDisplayName(fallback)}",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+/** The watch with the focus is the one the volume keys control. */
+@Composable
+internal fun FocusLabel() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.padding(start = StopwatchTileDefaults.ElementSpacing)
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = stringResource(R.string.badge_focus),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+/** The watch's less frequent actions; an action without callback is left out. */
+internal class WatchMenuActions(
+    val watch: StopwatchItem,
+    val onEdit: ((StopwatchItem) -> Unit)?,
+    val onOpenDetails: (StopwatchItem) -> Unit,
+    val onDelete: ((String) -> Unit)?,
+    val onMinimize: (() -> Unit)?
+)
+
+/** The menu behind ⋮ (wide tiles). */
+@Composable
+private fun WatchMenu(actions: WatchMenuActions) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.cd_more_options, actions.watch.name),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        WatchMenuDropdown(expanded = expanded, onDismiss = { expanded = false }, actions = actions)
+    }
+}
+
+/** The watch's menu, anchored at the composable around it. */
+@Composable
+internal fun WatchMenuDropdown(expanded: Boolean, onDismiss: () -> Unit, actions: WatchMenuActions) {
+    val watch = actions.watch
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        fun close(action: () -> Unit): () -> Unit = {
+            onDismiss()
+            action()
+        }
+        actions.onEdit?.let { onEdit ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.menu_edit_watch)) },
+                onClick = close { onEdit(watch) }
+            )
+        }
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.menu_details)) },
+            onClick = close { actions.onOpenDetails(watch) }
+        )
+        actions.onMinimize?.let { onMinimize ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.menu_minimize)) },
+                onClick = close(onMinimize)
+            )
+        }
+        actions.onDelete?.let { onDelete ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.menu_delete), color = MaterialTheme.colorScheme.error) },
+                onClick = close { onDelete(watch.id) }
             )
         }
     }
 }
 
+/**
+ * The time area: the big time with a second line below it, and the last laps on the right. The
+ * lap list always keeps its width (also before the first lap), and the time grows to fill the
+ * rest, so there is no gap in between and the time does not change size when the first lap comes.
+ */
+@Composable
+internal fun StopwatchTimeDisplay(
+    formattedTime: () -> String,
+    secondLine: SecondTimeLine?,
+    recentLaps: List<LapRecord>,
+    timePrecision: AppPrecision,
+    subsecondSeparator: String,
+    onToggleLapDisplay: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(StopwatchTileDefaults.ElementSpacing),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClickLabel = stringResource(R.string.cd_toggle_time_display), onClick = onToggleLapDisplay),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            FillingTimeText(text = formattedTime)
+            if (secondLine != null) {
+                SecondTimeLineText(secondLine)
+            } else {
+                // Keeps the line's height, so the tile does not grow when the first lap is taken.
+                Text(text = "", style = TimeTypography.small)
+            }
+        }
+        Box(
+            modifier = Modifier.widthIn(min = lapListWidth(timePrecision, subsecondSeparator)),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            if (recentLaps.isNotEmpty()) {
+                RecentLapList(laps = recentLaps, precision = timePrecision, subsecondSeparator = subsecondSeparator)
+            }
+        }
+    }
+}
+
+/**
+ * The big time, as large as the width allows (within [TimeTypography.largeMin] and
+ * [TimeTypography.largeMax]); reads its ticking value itself, so only it recomposes on each tick.
+ */
+@Composable
+private fun FillingTimeText(text: () -> String) {
+    val color = LocalContentColor.current
+    BasicText(
+        text = text().withDimmedPlaceholders(color),
+        style = TimeTypography.large.copy(color = color),
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = TimeTypography.largeMin,
+            maxFontSize = TimeTypography.largeMax,
+            stepSize = 1.sp
+        )
+    )
+}
+
+/** The width of a full lap list (two-digit lap numbers, a lap over a minute, a delta in seconds). */
+@Composable
+private fun lapListWidth(precision: AppPrecision, subsecondSeparator: String): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = TimeTypography.lapList.copy(fontWeight = FontWeight.SemiBold)
+    val samples = listOf(
+        "00",
+        TimeFormatter.formatCompactTime(SAMPLE_LAP_MILLIS, precision, subsecondSeparator),
+        TimeFormatter.formatDeltaTime(SAMPLE_DELTA_MILLIS, precision, subsecondSeparator)
+    )
+    val textWidth = samples.sumOf { measurer.measure(it, style).size.width }
+    return with(density) { textWidth.toDp() } + StopwatchTileDefaults.ElementSpacing * (samples.size - 1)
+}
+
+private const val SAMPLE_LAP_MILLIS = 65_000L
+private const val SAMPLE_DELTA_MILLIS = 9_990L
+
+/** The time not shown big: the lap in progress, or the total while the lap time is big. */
+internal class SecondTimeLine(val label: String, val time: () -> String)
+
+@Composable
+private fun SecondTimeLineText(line: SecondTimeLine) {
+    Row {
+        Text(
+            text = "${line.label} · ",
+            style = TimeTypography.small,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        LiveTimeText(text = line.time, style = TimeTypography.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * The last laps, newest first: number, lap time and the difference to the lap before. Laid out
+ * as three right-aligned columns so the numbers line up at any text size.
+ */
+@Composable
+private fun RecentLapList(laps: List<LapRecord>, precision: AppPrecision, subsecondSeparator: String) {
+    val style = TimeTypography.lapList
+    Row(horizontalArrangement = Arrangement.spacedBy(StopwatchTileDefaults.ElementSpacing)) {
+        Column(horizontalAlignment = Alignment.End) {
+            laps.forEach { lap ->
+                Text(text = lap.lapNumber.toString(), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            laps.forEachIndexed { index, lap ->
+                Text(
+                    text = TimeFormatter.formatCompactTime(lap.lapTimeMillis, precision, subsecondSeparator),
+                    style = if (index == 0) style.copy(fontWeight = FontWeight.SemiBold) else style
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            laps.forEachIndexed { index, lap ->
+                LapDeltaText(lap = lap, bold = index == 0, precision = precision, subsecondSeparator = subsecondSeparator)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LapDeltaText(lap: LapRecord, bold: Boolean, precision: AppPrecision, subsecondSeparator: String) {
+    val style = if (bold) TimeTypography.lapList.copy(fontWeight = FontWeight.SemiBold) else TimeTypography.lapList
+    val delta = lap.lapDeltaMillis
+    if (delta == null) {
+        // The first lap has nothing to compare with; keep the row height.
+        Text(text = "", style = style)
+        return
+    }
+    val paceColors = LocalWatchesColors.current
+    val [color, description] = when {
+        delta < 0 -> paceColors.paceFaster to stringResource(R.string.cd_pace_faster)
+        delta > 0 -> paceColors.paceSlower to stringResource(R.string.cd_pace_slower)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant to null
+    }
+    val text = TimeFormatter.formatDeltaTime(delta, precision, subsecondSeparator)
+    Text(
+        text = text,
+        style = style,
+        color = color,
+        modifier = if (description != null) {
+            Modifier.semantics { contentDescription = "$description $text" }
+        } else {
+            Modifier
+        }
+    )
+}
+
+/**
+ * The buttons that apply right now: Stop and Lap while running, Reset and Start while stopped.
+ * Start continues the current run; a new run comes only after Reset.
+ */
 @Composable
 internal fun StopwatchActionControls(
     watch: StopwatchItem,
@@ -492,29 +446,31 @@ internal fun StopwatchActionControls(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(StopwatchTileDefaults.ElementSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TileStartStopButton(
-            watch = watch,
-            onStart = onStart,
-            onPause = onPause,
-            onNameRun = onNameRun,
-            modifier = Modifier.weight(1.2f)
-        )
+        if (watch.isRunning) {
+            TileStartStopButton(watch, onStart, onPause, onNameRun, Modifier.weight(1f))
+            TileLapButton(watch, onLap, Modifier.weight(2f))
+        } else {
+            TileResetButton(watch, onReset, onFullReset, Modifier.weight(1f))
+            TileStartStopButton(watch, onStart, onPause, onNameRun, Modifier.weight(2f))
+        }
+    }
+}
 
-        TileLapButton(
-            watch = watch,
-            onLap = onLap,
-            modifier = Modifier.weight(1f)
-        )
+/** How strongly a tile button stands out: the main action filled, the other one quieter. */
+internal enum class TileButtonStyle { FILLED, TONAL, OUTLINED }
 
-        TileResetButton(
-            watch = watch,
-            onReset = onReset,
-            onFullReset = onFullReset,
-            modifier = Modifier.weight(1f)
-        )
+private class TileButtonColors(val container: Color, val content: Color, val border: BorderStroke?)
+
+@Composable
+private fun TileButtonStyle.colors(): TileButtonColors {
+    val scheme = MaterialTheme.colorScheme
+    return when (this) {
+        TileButtonStyle.FILLED -> TileButtonColors(scheme.primary, scheme.onPrimary, null)
+        TileButtonStyle.TONAL -> TileButtonColors(scheme.secondaryContainer, scheme.onSecondaryContainer, null)
+        TileButtonStyle.OUTLINED -> TileButtonColors(Color.Transparent, scheme.onSurfaceVariant, BorderStroke(1.dp, scheme.outline))
     }
 }
 
@@ -522,51 +478,113 @@ internal fun StopwatchActionControls(
 private fun TileActionButton(
     text: String,
     icon: ImageVector,
-    containerColor: Color,
-    contentColor: Color,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    gestureModifier: Modifier = Modifier,
-    contentDescription: String? = null
+    style: TileButtonStyle,
+    gestureModifier: Modifier,
+    modifier: Modifier = Modifier
 ) {
-    val effectiveContainerColor = if (enabled) containerColor else StopwatchTileDefaults.DisabledButtonContainerColor
-    val effectiveContentColor = if (enabled) contentColor else StopwatchTileDefaults.DisabledButtonContentColor
-
+    val colors = style.colors()
     Surface(
         modifier = modifier
-            .clip(StopwatchTileDefaults.ActionButtonShape)
-            // Disabled buttons still announce themselves ("Lap, button, disabled").
-            .then(
-                if (enabled) gestureModifier
-                else Modifier.semantics(mergeDescendants = true) { role = Role.Button; disabled() }
-            ),
-        color = effectiveContainerColor,
-        contentColor = effectiveContentColor,
-        shape = StopwatchTileDefaults.ActionButtonShape
+            .clip(CircleShape)
+            .then(gestureModifier),
+        color = colors.container,
+        contentColor = colors.content,
+        shape = CircleShape,
+        border = colors.border
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(StopwatchTileDefaults.ActionButtonHeight)
-                .padding(StopwatchTileDefaults.ActionButtonContentPadding),
+                .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // The visible text labels the button.
             Icon(
                 imageVector = icon,
-                // The visible text already labels the button; only describe the icon if there is none.
-                contentDescription = contentDescription.takeIf { text.isBlank() },
+                contentDescription = null,
                 modifier = Modifier.size(StopwatchTileDefaults.ActionButtonIconSize)
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(StopwatchTileDefaults.ElementSpacing))
             Text(
-                text = text.uppercase(),
-                style = StopwatchTileDefaults.ActionButtonTextStyle,
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
     }
+}
+
+/** A round button with only an icon ([label] is read out), for compact rows. */
+@Composable
+internal fun TileIconButton(
+    label: String,
+    icon: ImageVector,
+    style: TileButtonStyle,
+    size: Dp,
+    gestureModifier: Modifier
+) {
+    val colors = style.colors()
+    Surface(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .then(gestureModifier),
+        color = colors.container,
+        contentColor = colors.content,
+        shape = CircleShape,
+        border = colors.border
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                modifier = Modifier.size(StopwatchTileDefaults.ActionButtonIconSize)
+            )
+        }
+    }
+}
+
+/** Start or stop on touch down; a long press on Start names the run (without [onNameRun]: just starts). */
+@Composable
+internal fun startStopGesture(
+    watch: StopwatchItem,
+    onStart: (String) -> Unit,
+    onPause: (String) -> Unit,
+    onNameRun: ((String) -> Unit)?
+): Modifier {
+    val haptic = LocalHapticFeedback.current
+    return Modifier.onStartInstantPressWithLongPressNaming(
+        enabled = true,
+        isRunning = watch.isRunning,
+        onStart = { onStart(watch.id) },
+        onPause = { onPause(watch.id) },
+        onLongPressNameRun = onNameRun?.let { name -> { name(watch.id) } },
+        onLongPressHaptic = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    )
+}
+
+/** A lap on touch down. */
+@Composable
+internal fun lapGesture(watch: StopwatchItem, onLap: (String) -> Unit): Modifier =
+    Modifier.onInstantPress(enabled = true) { onLap(watch.id) }
+
+/** Reset on a short press, clearing the whole history on a long press. */
+@Composable
+internal fun resetGesture(watch: StopwatchItem, onReset: (String) -> Unit, onFullReset: (String) -> Unit): Modifier {
+    val haptic = LocalHapticFeedback.current
+    return Modifier.onResetInstantPress(
+        enabled = true,
+        onReset = { onReset(watch.id) },
+        onFullReset = { onFullReset(watch.id) },
+        onLongPressHaptic = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    )
 }
 
 @Composable
@@ -577,38 +595,21 @@ private fun TileStartStopButton(
     onNameRun: ((String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
-    val gestureModifier = Modifier.onStartInstantPressWithLongPressNaming(
-        enabled = true,
-        isRunning = watch.isRunning,
-        onStart = { onStart(watch.id) },
-        onPause = { onPause(watch.id) },
-        onLongPressNameRun = onNameRun?.let { name -> { name(watch.id) } },
-        onLongPressHaptic = {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        }
-    )
-
+    val gestureModifier = startStopGesture(watch, onStart, onPause, onNameRun)
     if (watch.isRunning) {
         TileActionButton(
             text = stringResource(R.string.btn_stop),
             icon = Icons.Default.Pause,
-            containerColor = StopwatchTileDefaults.StopButtonColor,
-            contentColor = Color.White,
-            enabled = true,
+            style = TileButtonStyle.TONAL,
             gestureModifier = gestureModifier,
-            contentDescription = stringResource(R.string.btn_stop),
             modifier = modifier
         )
     } else {
         TileActionButton(
             text = stringResource(R.string.btn_start),
             icon = Icons.Default.PlayArrow,
-            containerColor = StopwatchTileDefaults.StartButtonColor,
-            contentColor = Color.White,
-            enabled = true,
+            style = TileButtonStyle.FILLED,
             gestureModifier = gestureModifier,
-            contentDescription = stringResource(R.string.btn_start),
             modifier = modifier
         )
     }
@@ -620,18 +621,11 @@ private fun TileLapButton(
     onLap: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val gestureModifier = Modifier.onInstantPress(enabled = watch.isRunning) {
-        onLap(watch.id)
-    }
-
     TileActionButton(
         text = stringResource(R.string.btn_lap),
         icon = Icons.Default.Flag,
-        containerColor = StopwatchTileDefaults.LapButtonColor,
-        contentColor = Color.White,
-        enabled = watch.isRunning,
-        gestureModifier = gestureModifier,
-        contentDescription = stringResource(R.string.btn_lap),
+        style = TileButtonStyle.FILLED,
+        gestureModifier = lapGesture(watch, onLap),
         modifier = modifier
     )
 }
@@ -643,24 +637,11 @@ private fun TileResetButton(
     onFullReset: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
-    val gestureModifier = Modifier.onResetInstantPress(
-        enabled = !watch.isRunning,
-        onReset = { onReset(watch.id) },
-        onFullReset = { onFullReset(watch.id) },
-        onLongPressHaptic = {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        }
-    )
-
     TileActionButton(
         text = stringResource(R.string.btn_reset),
         icon = Icons.Default.Refresh,
-        containerColor = StopwatchTileDefaults.ResetButtonColor,
-        contentColor = Color.White,
-        enabled = !watch.isRunning,
-        gestureModifier = gestureModifier,
-        contentDescription = stringResource(R.string.btn_reset),
+        style = TileButtonStyle.OUTLINED,
+        gestureModifier = resetGesture(watch, onReset, onFullReset),
         modifier = modifier
     )
 }

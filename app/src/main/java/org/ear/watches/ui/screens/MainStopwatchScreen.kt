@@ -11,6 +11,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Surface
+import org.ear.watches.ui.theme.WatchesTheme
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,14 +33,10 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.GroupAdd
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +63,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -70,6 +74,8 @@ import org.ear.watches.data.model.StopwatchFilePayload
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.model.StopwatchUiState
 import org.ear.watches.session.SharedSessionController
+import org.ear.watches.ui.components.AddWatchButton
+import org.ear.watches.ui.dialogs.AllStopwatchesDetailModal
 import org.ear.watches.ui.components.GlobalControlBar
 import org.ear.watches.ui.components.SharedWatchesBanner
 import org.ear.watches.ui.components.StopwatchTile
@@ -121,10 +127,10 @@ fun MainStopwatchScreen(
                 viewModel = viewModel,
                 feedback = feedback,
                 dialogs = dialogs,
-                onAddWatch = onAddWatch,
                 onImport = { importLauncher.launch(IMPORT_MIME_TYPES) }
             )
-        }
+        },
+        floatingActionButton = { AddWatchButton(uiState, onAddWatch) }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -162,6 +168,7 @@ private class ScreenDialogs {
     var help by mutableStateOf(false)
     var about by mutableStateOf(false)
     var shareFormat by mutableStateOf(false)
+    var allDetails by mutableStateOf(false)
 }
 
 /** Sound and vibration for timing actions, with the current settings. */
@@ -215,7 +222,6 @@ private fun TopBar(
     viewModel: StopwatchViewModel,
     feedback: Feedback,
     dialogs: ScreenDialogs,
-    onAddWatch: () -> Unit,
     onImport: () -> Unit
 ) {
     Column {
@@ -238,14 +244,14 @@ private fun TopBar(
                 viewModel.resetAllFull()
                 feedback.reset()
             },
-            onAddWatch = onAddWatch,
             onBatchAdd = { dialogs.batchAdd = true },
-            onShareResults = { dialogs.shareFormat = true },
+            onOpenDetails = { dialogs.allDetails = true },
             onClearAll = { dialogs.clearAll = true },
             onImportWatches = onImport,
             onOpenSettings = { dialogs.settings = true },
             onOpenHelp = { dialogs.help = true },
-            onOpenAbout = { dialogs.about = true }
+            onOpenAbout = { dialogs.about = true },
+            onToggleCompactTiles = viewModel::toggleCompactTiles
         )
         // Shared watches: code, role and connection at a glance; tap for details.
         if (uiState.session != null) {
@@ -267,48 +273,71 @@ private fun EmptyState(canEditWatches: Boolean, onAddWatch: () -> Unit, onBatchA
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(0.9f),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        Column(
+            modifier = Modifier.widthIn(max = 400.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Timer,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(64.dp)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.empty_state_title),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                // Shared watches on a client: the host manages the list.
-                val message = if (canEditWatches) R.string.empty_state_message else R.string.shared_waiting_for_host
-                Text(
-                    text = stringResource(message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (canEditWatches) {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    AddWatchButtons(onAddWatch, onBatchAdd)
-                }
+            AppIconBadge()
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = stringResource(R.string.empty_state_title),
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            // Shared watches on a client: the host manages the list.
+            val message = if (canEditWatches) R.string.empty_state_message else R.string.shared_waiting_for_host
+            Text(
+                text = stringResource(message),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (canEditWatches) {
+                Spacer(modifier = Modifier.height(32.dp))
+                AddWatchButtons(onAddWatch, onBatchAdd)
             }
         }
+    }
+}
+
+@Preview(name = "Start screen", widthDp = 390, heightDp = 700, showBackground = true)
+@Preview(
+    name = "Start screen, dark",
+    widthDp = 390,
+    heightDp = 700,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun EmptyStatePreview() {
+    WatchesTheme(dynamicColor = false) {
+        Surface {
+            EmptyState(canEditWatches = true, onAddWatch = {}, onBatchAdd = {})
+        }
+    }
+}
+
+/** The app icon's stopwatch on a circle in the primary color. */
+@Composable
+private fun AppIconBadge() {
+    Box(
+        modifier = Modifier
+            .size(96.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_launcher_watches),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(96.dp)
+        )
     }
 }
 
@@ -316,22 +345,21 @@ private fun EmptyState(canEditWatches: Boolean, onAddWatch: () -> Unit, onBatchA
 private fun AddWatchButtons(onAddWatch: () -> Unit, onBatchAdd: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Button(
             onClick = onAddWatch,
-            modifier = Modifier.fillMaxWidth(0.85f),
-            shape = RoundedCornerShape(12.dp),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
         ) {
             ButtonLabel(Icons.Default.Add, stringResource(R.string.action_add_watch))
         }
         FilledTonalButton(
             onClick = onBatchAdd,
-            modifier = Modifier.fillMaxWidth(0.85f),
-            shape = RoundedCornerShape(12.dp),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
         ) {
             ButtonLabel(Icons.Default.GroupAdd, stringResource(R.string.action_batch_add))
         }
@@ -341,7 +369,7 @@ private fun AddWatchButtons(onAddWatch: () -> Unit, onBatchAdd: () -> Unit) {
 @Composable
 private fun ButtonLabel(icon: ImageVector, text: String) {
     Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
-    Spacer(modifier = Modifier.width(6.dp))
+    Spacer(modifier = Modifier.width(8.dp))
     Text(text = text, maxLines = 1)
 }
 
@@ -411,9 +439,10 @@ private fun StopwatchGrid(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Adaptive(minSize = 340.dp),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        // At the bottom room for the floating "Add watch" button, so it never covers a tile.
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
+        horizontalArrangement = Arrangement.spacedBy(tileSpacing(settings)),
+        verticalArrangement = Arrangement.spacedBy(tileSpacing(settings)),
         modifier = Modifier
             .fillMaxSize()
             .then(if (uiState.canReorderWatches) reorderModifier else Modifier)
@@ -432,6 +461,7 @@ private fun StopwatchGrid(
                 onStart = actions.onStart,
                 onNameRun = actions.onNameRun.takeIf { uiState.canNameRuns },
                 minimized = uiState.isMinimized(watch.id),
+                compact = settings.compactTiles,
                 onToggleMinimized = actions.onToggleMinimized,
                 onPause = actions.onPause,
                 onLap = actions.onLap,
@@ -488,6 +518,9 @@ private fun LazyGridItemInfo.center() = topLeft() + Offset(size.width / 2f, size
 private fun LazyGridItemInfo.contains(point: Offset): Boolean =
     point.x >= offset.x && point.x <= offset.x + size.width &&
         point.y >= offset.y && point.y <= offset.y + size.height
+
+/** Space between the watches: less between compact rows. */
+private fun tileSpacing(settings: AppSettings) = if (settings.compactTiles) 8.dp else 16.dp
 
 /** Long press on a visible tile picks it up; dragging it over another tile reorders them. */
 private fun Modifier.reorderByLongPressDrag(
@@ -579,6 +612,21 @@ private fun WatchDialogs(uiState: StopwatchUiState, viewModel: StopwatchViewMode
             canRenameRuns = uiState.canNameRuns,
             onRemoveProposedRunName = { viewModel.removeProposedRunName(it) },
             onDismiss = { dialogs.detailWatch = null }
+        )
+    }
+    if (dialogs.allDetails) {
+        AllStopwatchesDetailModal(
+            stopwatches = uiState.stopwatches,
+            settings = uiState.settings,
+            tickerFlow = viewModel.tickerFlow,
+            hasRunData = uiState.hasRunData,
+            canDeleteAllRuns = uiState.canDeleteAllRuns,
+            onDeleteAllRuns = viewModel::resetAllFull,
+            onShare = { dialogs.shareFormat = true },
+            onUpdateRunName = { watchId, runIndex, newName -> viewModel.updateRunName(watchId, runIndex, newName) },
+            canRenameRuns = uiState.canNameRuns,
+            onRemoveProposedRunName = { viewModel.removeProposedRunName(it) },
+            onDismiss = { dialogs.allDetails = false }
         )
     }
     dialogs.editingWatch?.let { watch ->

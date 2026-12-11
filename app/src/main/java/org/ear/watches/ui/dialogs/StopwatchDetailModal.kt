@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -36,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -74,6 +76,7 @@ import org.ear.watches.ui.theme.WatchesTheme
 import org.ear.watches.util.ShareHelper
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 /**
  * A detailed modal view for a single stopwatch, showing its full history of runs and laps.
@@ -92,8 +95,7 @@ fun StopwatchDetailModal(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val locale = LocalLocale.current.platformLocale
-    val timeFormatter = remember(locale) { SimpleDateFormat("HH:mm:ss", locale) }
+    val timeFormatter = rememberClockTimeFormat(settings.timePrecision)
     val subsecondSeparator = stringResource(R.string.subsecond_separator)
 
     // Performance: the ticker is only read inside derivedStateOf blocks below, so a tick only
@@ -222,6 +224,215 @@ fun StopwatchDetailModal(
     }
 }
 
+/**
+ * The details of all watches at once (from the main menu): each watch with its total and its
+ * runs, and at the bottom Close, Delete all (the runs of all watches; the watches stay) and Share.
+ */
+@Composable
+fun AllStopwatchesDetailModal(
+    stopwatches: List<StopwatchItem>,
+    settings: AppSettings,
+    tickerFlow: StateFlow<Long>,
+    hasRunData: Boolean,
+    canDeleteAllRuns: Boolean,
+    onDeleteAllRuns: () -> Unit,
+    onShare: () -> Unit,
+    onUpdateRunName: (watchId: String, runIndex: Int, newName: String) -> Unit,
+    canRenameRuns: Boolean,
+    onRemoveProposedRunName: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val timeFormatter = rememberClockTimeFormat(settings.timePrecision)
+    val subsecondSeparator = stringResource(R.string.subsecond_separator)
+    val anyRunning = stopwatches.any { it.isRunning }
+    val tick = produceState(initialValue = SystemClock.elapsedRealtimeNanos(), anyRunning, tickerFlow) {
+        if (anyRunning) {
+            tickerFlow.collect { value = it }
+        }
+    }
+    var renaming by remember { mutableStateOf<Pair<StopwatchItem, Run>?>(null) }
+    var confirmingDeleteAll by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss, properties = WideDialogProperties) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            modifier = Modifier
+                .wideDialogWidth()
+                .fillMaxHeight(0.85f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                AllStopwatchesDetailHeader(onDismiss = onDismiss)
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    stopwatches.forEach { watch ->
+                        item(key = watch.id) {
+                            WatchSectionHeader(watch, settings.timePrecision, subsecondSeparator, tick)
+                        }
+                        if (watch.effectiveRuns.isEmpty()) {
+                            item(key = "${watch.id}-none") {
+                                NoLapsText()
+                            }
+                        }
+                        items(watch.effectiveRuns, key = { run -> "${watch.id}-${run.runIndex}" }) { run ->
+                            RunCard(
+                                run = run,
+                                watch = watch,
+                                settings = settings,
+                                tick = tick,
+                                timeFormatter = timeFormatter,
+                                subsecondSeparator = subsecondSeparator,
+                                onRenameRun = if (canRenameRuns) ({ renaming = watch to run }) else null
+                            )
+                        }
+                    }
+                }
+                StopwatchDetailFooter(
+                    hasRunData = hasRunData,
+                    canDeleteRuns = canDeleteAllRuns,
+                    onDismiss = onDismiss,
+                    onDeleteRuns = { confirmingDeleteAll = true },
+                    onShare = onShare,
+                    deleteLabel = stringResource(R.string.btn_delete_all_runs)
+                )
+            }
+        }
+    }
+
+    if (confirmingDeleteAll) {
+        DeleteAllRunsDialog(
+            onConfirm = {
+                confirmingDeleteAll = false
+                onDeleteAllRuns()
+            },
+            onDismiss = { confirmingDeleteAll = false }
+        )
+    }
+
+    renaming?.let { [watch, run] ->
+        NameRunDialog(
+            initialName = run.name ?: "",
+            proposedRunNames = settings.proposedRunNames,
+            onConfirm = { newName ->
+                onUpdateRunName(watch.id, run.runIndex, newName)
+                renaming = null
+            },
+            onDismiss = { renaming = null },
+            onRemoveProposedRunName = onRemoveProposedRunName
+        )
+    }
+}
+
+/** Deleting the runs of all watches clears the whole history, so it is confirmed first. */
+@Composable
+private fun DeleteAllRunsDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(imageVector = Icons.Default.Delete, contentDescription = null) },
+        title = { Text(stringResource(R.string.dialog_delete_all_runs_title)) },
+        text = { Text(stringResource(R.string.dialog_delete_all_runs_message)) },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Text(stringResource(R.string.btn_delete_all_runs))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.btn_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun AllStopwatchesDetailHeader(onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.details_all_title),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+            Icon(imageVector = Icons.Default.Close, contentDescription = stringResource(R.string.cd_close_details))
+        }
+    }
+}
+
+/** A watch's name (with its color) and its total over all runs. */
+@Composable
+private fun WatchSectionHeader(
+    watch: StopwatchItem,
+    precision: AppPrecision,
+    subsecondSeparator: String,
+    tick: State<Long>
+) {
+    val formattedTotal = remember(watch, precision, subsecondSeparator) {
+        derivedStateOf {
+            val nowNanos = if (watch.isRunning) tick.value else 0L
+            TimeFormatter.formatTime(watch.getTotalCumulativeMillis(nowNanos), precision, subsecondSeparator, running = watch.isRunning)
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .clip(CircleShape)
+                .background(Color(watch.pastelColorHex))
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = watch.name,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        LiveText(
+            text = { formattedTotal.value },
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        )
+    }
+}
+
+@Composable
+private fun NoLapsText() {
+    Text(
+        text = stringResource(R.string.report_laps_none),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
 @Composable
 private fun StopwatchDetailHeader(
     name: String,
@@ -313,7 +524,7 @@ private fun RunCard(
     watch: StopwatchItem,
     settings: AppSettings,
     tick: State<Long>,
-    timeFormatter: SimpleDateFormat,
+    timeFormatter: ClockTimeFormat,
     subsecondSeparator: String,
     onRenameRun: (() -> Unit)?,
     modifier: Modifier = Modifier
@@ -358,15 +569,29 @@ private fun RunCard(
     }
 }
 
-private fun Run.startTimeText(timeFormatter: SimpleDateFormat): String =
-    startedAtMillis?.let { timeFormatter.format(Date(it)) } ?: "-"
+/** Clock times (a run's start and end) in the precision of the results. */
+private class ClockTimeFormat(locale: Locale, private val precision: AppPrecision, private val subsecondSeparator: String) {
+    private val seconds = SimpleDateFormat("HH:mm:ss", locale)
+
+    fun format(millis: Long): String = seconds.format(Date(millis)) + TimeFormatter.formatFraction(millis, precision, subsecondSeparator)
+}
+
+@Composable
+private fun rememberClockTimeFormat(precision: AppPrecision): ClockTimeFormat {
+    val locale = LocalLocale.current.platformLocale
+    val subsecondSeparator = stringResource(R.string.subsecond_separator)
+    return remember(locale, precision, subsecondSeparator) { ClockTimeFormat(locale, precision, subsecondSeparator) }
+}
+
+private fun Run.startTimeText(timeFormatter: ClockTimeFormat): String =
+    startedAtMillis?.let { timeFormatter.format(it) } ?: "-"
 
 /** The end time of a finished run, "running" for the run in progress, else "-". */
 @Composable
-private fun runEndText(run: Run, timeFormatter: SimpleDateFormat, isLive: Boolean): String {
+private fun runEndText(run: Run, timeFormatter: ClockTimeFormat, isLive: Boolean): String {
     val endedAt = run.endedAtMillis
     return when {
-        endedAt != null -> timeFormatter.format(Date(endedAt))
+        endedAt != null -> timeFormatter.format(endedAt)
         isLive -> stringResource(R.string.status_running)
         else -> "-"
     }
@@ -655,7 +880,8 @@ private fun StopwatchDetailFooter(
     onDismiss: () -> Unit,
     onDeleteRuns: () -> Unit,
     onShare: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    deleteLabel: String = stringResource(R.string.btn_delete_runs)
 ) {
     Row(
         modifier = modifier
@@ -696,7 +922,7 @@ private fun StopwatchDetailFooter(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = stringResource(R.string.btn_delete_runs),
+                    text = deleteLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

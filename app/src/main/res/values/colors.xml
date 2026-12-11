@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The theme's surface (see ui/theme/Color.kt), so the splash screen blends into the app. -->
+    <color name="splash_background">#FAF8FF</color>
+    <!-- The theme's primary color, also the app icon's background. -->
+    <color name="app_icon_background">#4A5C92</color>
+</resources>

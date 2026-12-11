@@ -38,6 +38,17 @@ data class StopwatchItem(
     val effectiveRuns: List<Run>
         get() = runs.filter { it.hasData }
 
+    /** The last [count] laps of the active run, newest first. */
+    fun recentLaps(count: Int): List<LapRecord> = currentRunLaps.takeLast(count).asReversed()
+
+    /** The lap in progress in the active run (one more than the laps taken so far). */
+    val currentLapNumber: Int
+        get() = currentRunLaps.size + 1
+
+    /** The title names the current run: there were earlier runs, or the run has a name. */
+    val namesCurrentRunInTitle: Boolean
+        get() = effectiveRuns.size > 1 || activeRun?.name != null
+
     /** Some run has recorded time or laps (something to share). */
     val hasRunData: Boolean
         get() = runs.any { it.hasRecordedTime }

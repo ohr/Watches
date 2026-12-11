@@ -1,6 +1,7 @@
 package org.ear.watches.data
 
 import org.ear.watches.data.model.AppPrecision
+import org.ear.watches.data.util.TimeFormatter
 import org.ear.watches.data.util.TimeFormatter.formatDeltaTime
 import org.ear.watches.data.util.TimeFormatter.formatTime
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -81,5 +82,20 @@ class TimeFormatterTest {
         assertEquals("-1s", formatDeltaTime(-1200L, AppPrecision.SECONDS, ","))
         assertEquals("+0s", formatDeltaTime(800L, AppPrecision.SECONDS, ","))
         assertEquals("0s", formatDeltaTime(0L, AppPrecision.SECONDS, ","))
+    }
+
+    @Test
+    fun formatFraction_matchesThePrecision_andTruncates() {
+        val millis = 1_700_000_012_349L // ...12.349 s past the minute
+        assertEquals("", TimeFormatter.formatFraction(millis, AppPrecision.SECONDS))
+        assertEquals(".3", TimeFormatter.formatFraction(millis, AppPrecision.TENTHS))
+        assertEquals(",34", TimeFormatter.formatFraction(millis, AppPrecision.HUNDREDTHS, ","))
+        assertEquals(".05", TimeFormatter.formatFraction(1_000L + 59L, AppPrecision.HUNDREDTHS))
+    }
+
+    @Test
+    fun formatCompactTime_hasNoLeadingZeros() {
+        assertEquals("13.25", TimeFormatter.formatCompactTime(13_250L, AppPrecision.HUNDREDTHS))
+        assertEquals("1:02.4", TimeFormatter.formatCompactTime(62_400L, AppPrecision.TENTHS))
     }
 }

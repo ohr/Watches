@@ -92,12 +92,17 @@
     <string name="font_size_extra_large">Sehr groß (130%)</string>
 
     <!-- Stopwatch Tile & Focus Badge -->
-    <string name="badge_focus">FOKUS</string>
-    <string name="label_last_lap_format">Letzte Runde: %1$s (%2$d)</string>
+    <string name="badge_focus">Fokus</string>
     <string name="status_running">LÄUFT</string>
     <string name="status_stopped">GESTOPPT</string>
     <string name="cd_toggle_time_display">Zwischen Rundenzeit und Gesamtzeit umschalten</string>
-    <string name="label_lap_tag">RUNDE</string>
+    <string name="label_lap_in_progress">Runde %1$d</string>
+    <string name="label_total_time">Gesamt</string>
+    <string name="cd_more_options">Weitere Optionen für %1$s</string>
+    <string name="menu_edit_watch">Bearbeiten</string>
+    <string name="menu_details">Details</string>
+    <string name="menu_minimize">Minimieren</string>
+    <string name="menu_delete">Löschen</string>
 
     <!-- Race Results Exporter Text Labels -->
     <string name="report_header_banner">COACH STOPPUHR ERGEBNISSE</string>
@@ -144,7 +149,6 @@
     <string name="header_lap_num">Runde</string>
     <string name="header_lap_time">Rundenzeit</string>
     <string name="header_total_time">Gesamtzeit</string>
-    <string name="cd_stopwatch_details">Stoppuhr-Details anzeigen</string>
     <string name="cd_close_details">Details schließen</string>
     <string name="cd_delete_runs">Alle Läufe löschen</string>
 
@@ -153,10 +157,7 @@
     <string name="cd_increase_count">Anzahl erhöhen</string>
     <string name="cd_batch_count">Anzahl der hinzuzufügenden Stoppuhren</string>
     <string name="cd_edit_watch">Stoppuhr-Namen bearbeiten</string>
-    <string name="cd_delete_watch">Stoppuhr löschen</string>
-    <string name="cd_minimize_watch">Stoppuhr minimieren</string>
     <string name="cd_expand_watch">Stoppuhr einblenden</string>
-    <string name="cd_drag_handle">Ziehpunkte</string>
     <string name="cd_selected">Ausgewählt</string>
     <string name="default_athlete_prefix">Athlet</string>
 
@@ -241,4 +242,16 @@
         <item quantity="one">Möchtest du wirklich %1$d Stoppuhr entfernen? Alle aufgezeichneten Zeiten und Verläufe gehen unwiderruflich verloren.</item>
         <item quantity="other">Möchtest du wirklich alle %1$d Stoppuhren entfernen? Alle aufgezeichneten Zeiten und Verläufe gehen unwiderruflich verloren.</item>
     </plurals>
+    <string name="cd_more_actions">Weitere Aktionen</string>
+    <string name="summary_running_count">%1$d laufen</string>
+    <plurals name="summary_watch_count">
+        <item quantity="one">%d Stoppuhr</item>
+        <item quantity="other">%d Stoppuhren</item>
+    </plurals>
+    <string name="cd_compact_view">Kompakte Ansicht</string>
+    <string name="cd_wide_view">Breite Ansicht</string>
+    <string name="details_all_title">Alle Stoppuhren</string>
+    <string name="btn_delete_all_runs">Löschen</string>
+    <string name="dialog_delete_all_runs_title">Alle Läufe löschen?</string>
+    <string name="dialog_delete_all_runs_message">Die Läufe und Runden aller Stoppuhren werden gelöscht. Die Stoppuhren selbst bleiben erhalten.</string>
 </resources>

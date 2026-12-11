@@ -58,9 +58,30 @@ object TimeFormatter {
             precision = precision,
             subsecondSeparator = subsecondSeparator,
             prefix = if (deltaMillis > 0) "+" else if (deltaMillis < 0) "-" else "",
-            isDelta = true
+            compact = true,
+            unit = "s"
         )
     }
+
+    /**
+     * The fraction of a second of [millis] in [precision], with its separator (".3", ".34"; empty
+     * for whole seconds); truncated like the times themselves. For clock times such as a run's start.
+     */
+    fun formatFraction(millis: Long, precision: AppPrecision, subsecondSeparator: String = "."): String {
+        val remainderMillis = abs(millis) % 1_000
+        return when (precision) {
+            AppPrecision.SECONDS -> ""
+            AppPrecision.TENTHS -> subsecondSeparator + remainderMillis / 100
+            AppPrecision.HUNDREDTHS -> subsecondSeparator + (remainderMillis / 10).toString().padStart(2, '0')
+        }
+    }
+
+    /** A short time without leading zeros, e.g. "13.25" or "1:02.40" (lap times in a list). */
+    fun formatCompactTime(
+        millis: Long,
+        precision: AppPrecision,
+        subsecondSeparator: String = "."
+    ): String = formatTimeInternal(millis, precision, subsecondSeparator, compact = true)
 
     fun formatDeltaTime(
         deltaMillis: Long,
@@ -72,7 +93,8 @@ object TimeFormatter {
         precision: AppPrecision,
         subsecondSeparator: String,
         prefix: String = "",
-        isDelta: Boolean = false
+        compact: Boolean = false,
+        unit: String = ""
     ): String {
         val safeMillis = abs(millis)
 
@@ -86,7 +108,7 @@ object TimeFormatter {
             sb.append(prefix)
         }
 
-        if (isDelta) {
+        if (compact) {
             if (hours > 0) {
                 appendDigits(sb, hours)
                 sb.append(':')
@@ -128,9 +150,7 @@ object TimeFormatter {
             AppPrecision.SECONDS -> {}
         }
 
-        if (isDelta) {
-            sb.append('s')
-        }
+        sb.append(unit)
 
         return sb.toString()
     }

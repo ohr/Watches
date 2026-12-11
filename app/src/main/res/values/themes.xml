@@ -3,10 +3,11 @@
 
     <style name="Theme.Watches" parent="Theme.AppCompat.DayNight.NoActionBar" />
 
-    <!-- Splash Screen Theme using androidx.core:core-splashscreen -->
+    <!-- Splash screen (androidx.core:core-splashscreen): the app icon on the theme's surface. -->
     <style name="Theme.Watches.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#F8F9FA</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_watches</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/app_icon_background</item>
         <item name="postSplashScreenTheme">@style/Theme.Watches</item>
     </style>
 </resources>

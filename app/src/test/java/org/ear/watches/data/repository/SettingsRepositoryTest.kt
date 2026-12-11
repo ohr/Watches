@@ -165,6 +165,13 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun setCompactTiles_updatesDataStoreAndFlow() = testScope.runTest {
+        assertFalse(repository.settingsFlow.first().compactTiles)
+        repository.setCompactTiles(true)
+        assertTrue(repository.settingsFlow.first().compactTiles)
+    }
+
+    @Test
     fun saveSettings_serializesAndDeserializesAllFields() = testScope.runTest {
         val customSettings = AppSettings(
             soundEnabled = false,
@@ -175,6 +182,7 @@ class SettingsRepositoryTest {
             autoSortOption = AppAutoSortOption.BY_NAME,
             themeMode = AppThemeMode.DARK,
             fontSizeScale = AppFontSize.SMALL,
+            compactTiles = true,
             keepScreenOnWhileRunning = false,
             useDynamicColor = false
         )

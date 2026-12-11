@@ -1,11 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monochrome status-bar icon for the running-stopwatch notification (Material "timer"). -->
+<!-- Monochrome status-bar icon for the running-stopwatch notification: the app icon's stopwatch. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M15,1H9v2h6V1zM11,14h2V8h-2V14zM19.03,7.39l1.42,-1.42c-0.43,-0.51 -0.9,-0.99 -1.41,-1.41l-1.42,1.42C16.07,4.74 14.12,4 12,4c-4.97,0 -9,4.03 -9,9s4.02,9 9,9 9,-4.03 9,-9C21,10.88 20.26,8.93 19.03,7.39zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7 7,3.13 7,7S15.87,20 12,20z" />
+    android:viewportWidth="62"
+    android:viewportHeight="62">
+    <group
+        android:translateX="-23"
+        android:translateY="-23">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M49,24h10a2,2 0,0 1,2 2v2a2,2 0,0 1,-2 2h-2.5v5h-5v-5h-2.5a2,2 0,0 1,-2 -2v-2a2,2 0,0 1,2 -2z" />
+        <group
+            android:pivotX="54"
+            android:pivotY="58"
+            android:rotation="45">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M51.5,29.5h5a1.5,1.5 0,0 1,1.5 1.5v4h-8v-4a1.5,1.5 0,0 1,1.5 -1.5z" />
+        </group>
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M30,58a24,24 0,1 0,48 0a24,24 0,1 0,-48 0z M54,58L54,41A17,17 0,0 1,66.02 70.02z" />
+    </group>
 </vector>

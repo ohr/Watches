@@ -3,10 +3,10 @@ package org.ear.watches.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
@@ -38,9 +38,10 @@ class StopwatchTileGestureTest {
     private val events = mutableListOf<String>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun setTile(watch: StopwatchItem, canNameRuns: Boolean = true) {
+    private fun setTile(watch: StopwatchItem, canNameRuns: Boolean = true, compact: Boolean = false) {
         compose.setContent {
             StopwatchTile(
+                compact = compact,
                 watch = watch,
                 timePrecision = AppPrecision.TENTHS,
                 tickerFlow = MutableStateFlow(0L),
@@ -128,14 +129,49 @@ class StopwatchTileGestureTest {
     }
 
     @Test
-    fun disabledLap_isExposedAsDisabled() {
+    fun buttons_showOnlyWhatApplies_lapWhileRunning_resetWhileStopped() {
         setTile(StopwatchItem(name = "A", pastelColorHex = 0xFF90CAF9))
-
-        compose.onNode(
-            hasText(context.getString(R.string.btn_lap), ignoreCase = true) and
-                SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button)
-        ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled))
+        assertEquals(0, buttonCount(R.string.btn_lap))
+        assertEquals(1, buttonCount(R.string.btn_reset))
+        assertEquals(1, buttonCount(R.string.btn_start))
     }
+
+    @Test
+    fun runningTile_offersStopAndLap_butNoReset() {
+        setTile(StopwatchItem(name = "A", pastelColorHex = 0xFF90CAF9).start(1_000L, 1L))
+        assertEquals(1, buttonCount(R.string.btn_lap))
+        assertEquals(1, buttonCount(R.string.btn_stop))
+        assertEquals(0, buttonCount(R.string.btn_reset))
+    }
+
+    private fun buttonCount(labelRes: Int) =
+        compose.onAllNodes(hasClickAction() and hasText(context.getString(labelRes), ignoreCase = true))
+            .fetchSemanticsNodes().size
+
+    @Test
+    fun compactRow_offersTheSameControls_asIconButtons() {
+        setTile(StopwatchItem(name = "A", pastelColorHex = 0xFF90CAF9), compact = true)
+        iconButton(R.string.btn_reset).performTouchInput { down(center); advanceEventTime(600); up() }
+        iconButton(R.string.btn_start).performTouchInput { down(center) }
+        compose.waitForIdle()
+        assertEquals(listOf("fullReset", "start"), events)
+    }
+
+    @Test
+    fun compactRow_whileRunning_lapsOnTouchDown_andTheNameOpensTheMenu() {
+        setTile(StopwatchItem(name = "A", pastelColorHex = 0xFF90CAF9).start(1_000L, 1L), compact = true)
+        assertEquals(0, compose.onAllNodes(hasContentDescription(context.getString(R.string.btn_reset))).fetchSemanticsNodes().size)
+        iconButton(R.string.btn_lap).performTouchInput { down(center) }
+        compose.waitForIdle()
+        assertEquals(listOf("lap"), events)
+        iconButton(R.string.btn_lap).performTouchInput { up() }
+
+        compose.onNode(hasClickAction() and hasText("A")).performClick()
+        compose.onNode(hasText(context.getString(R.string.menu_details))).assertExists()
+    }
+
+    private fun iconButton(labelRes: Int): SemanticsNodeInteraction =
+        compose.onNode(hasClickAction() and hasContentDescription(context.getString(labelRes)))
 
     @Test
     fun everyClickableNode_hasALabel() {

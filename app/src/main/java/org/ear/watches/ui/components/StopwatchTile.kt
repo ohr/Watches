@@ -2,7 +2,7 @@ package org.ear.watches.ui.components
 
 import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -22,12 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -67,16 +63,13 @@ fun StopwatchTile(
     autoSortOption: AppAutoSortOption = AppAutoSortOption.NONE,
     /** Shown as the title row only (with the current time); see [onToggleMinimized]. */
     minimized: Boolean = false,
-    onToggleMinimized: ((String) -> Unit)? = null
+    onToggleMinimized: ((String) -> Unit)? = null,
+    /** A compact row instead of the wide tile (a minimized watch looks the same in both). */
+    compact: Boolean = false
 ) {
     var showCurrentLapTime by rememberSaveable { mutableStateOf(false) }
-    val cardBackgroundColor = remember(watch.pastelColorHex) { Color(watch.pastelColorHex) }
-    val darkContentColor = StopwatchTileDefaults.TileContentColor
     val subsecondSeparator = stringResource(R.string.subsecond_separator)
     val formattedTime = rememberFormattedTime(watch, tickerFlow, showCurrentLapTime, timePrecision, subsecondSeparator)
-    val lastLapTime = watch.lastLap?.let {
-        TimeFormatter.formatTime(it.lapTimeMillis, timePrecision, subsecondSeparator)
-    } ?: "-"
     // Minimized: the time of the current run in the title row, running or stopped (not after a reset).
     val headerTime: (() -> String)? = if (minimized && watch.hasTimeInCurrentRun) {
         { formattedTime.value }
@@ -87,7 +80,6 @@ fun StopwatchTile(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .animatedFocusBorder(isFocused)
             .pointerInput(watch.id, minimized) {
                 // A minimized watch cannot have the focus.
                 if (!minimized) {
@@ -96,66 +88,103 @@ fun StopwatchTile(
                     )
                 }
             },
-        shape = StopwatchTileDefaults.CardShape,
+        shape = if (compact) CompactRowDefaults.Shape else StopwatchTileDefaults.CardShape,
         colors = CardDefaults.cardColors(
-            containerColor = cardBackgroundColor
+            containerColor = tileContainerColor(watch.pastelColorHex),
+            contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isFocused) 6.dp else StopwatchTileDefaults.CardElevation
-        )
+        border = BorderStroke(StopwatchTileDefaults.FocusBorderWidth, animatedFocusBorderColor(isFocused && !minimized))
     ) {
+        if (compact && !minimized) {
+            CompactStopwatchRow(
+                watch = watch,
+                isFocused = isFocused,
+                formattedTime = { formattedTime.value },
+                showCurrentLapTime = showCurrentLapTime,
+                onToggleLapDisplay = { showCurrentLapTime = !showCurrentLapTime },
+                timePrecision = timePrecision,
+                subsecondSeparator = subsecondSeparator,
+                timing = TimingActions(onStart, onPause, onLap, onReset, onFullReset, onNameRun),
+                menu = WatchMenuActions(
+                    watch = watch,
+                    onEdit = onEdit,
+                    onOpenDetails = onOpenDetails,
+                    onDelete = onDelete,
+                    onMinimize = onToggleMinimized?.let { toggle -> { toggle(watch.id) } }
+                )
+            )
+            return@Card
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(StopwatchTileDefaults.TilePaddingValues)
+                .padding(
+                    start = StopwatchTileDefaults.TilePadding,
+                    end = StopwatchTileDefaults.TilePadding / 2,
+                    top = StopwatchTileDefaults.TilePadding / 2,
+                    bottom = if (minimized) StopwatchTileDefaults.TilePadding / 2 else StopwatchTileDefaults.TilePadding
+                )
         ) {
             StopwatchTileHeader(
                 watch = watch,
-                isFocused = isFocused,
-                darkContentColor = darkContentColor,
-                autoSortOption = autoSortOption,
+                isFocused = isFocused && !minimized,
                 onEdit = onEdit,
                 onOpenDetails = onOpenDetails,
                 onDelete = onDelete,
                 minimized = minimized,
                 onToggleMinimized = onToggleMinimized?.let { toggle -> { toggle(watch.id) } },
-                // Minimized: the time of the current run, running or stopped (not after a reset).
                 time = headerTime
             )
             if (minimized) return@Column
 
-            Spacer(modifier = Modifier.height(StopwatchTileDefaults.SectionSpacing))
+            Column(modifier = Modifier.padding(end = StopwatchTileDefaults.TilePadding / 2)) {
+                StopwatchTimeDisplay(
+                    formattedTime = { formattedTime.value },
+                    secondLine = rememberSecondTimeLine(watch, tickerFlow, showCurrentLapTime, timePrecision, subsecondSeparator),
+                    recentLaps = watch.recentLaps(StopwatchTileDefaults.RECENT_LAP_COUNT),
+                    timePrecision = timePrecision,
+                    subsecondSeparator = subsecondSeparator,
+                    onToggleLapDisplay = { showCurrentLapTime = !showCurrentLapTime }
+                )
 
-            StopwatchTimeDisplay(
-                formattedTime = { formattedTime.value },
-                darkContentColor = darkContentColor,
-                showCurrentLapTime = showCurrentLapTime,
-                onToggleLapDisplay = { showCurrentLapTime = !showCurrentLapTime }
-            )
+                Spacer(modifier = Modifier.height(StopwatchTileDefaults.ElementSpacing))
 
-            Spacer(modifier = Modifier.height(StopwatchTileDefaults.SectionSpacing))
-
-            StopwatchStatusAndPaceRow(
-                watch = watch,
-                lastLapTime = lastLapTime,
-                darkContentColor = darkContentColor,
-                timePrecision = timePrecision,
-                subsecondSeparator = subsecondSeparator
-            )
-
-            Spacer(modifier = Modifier.height(StopwatchTileDefaults.SectionSpacing))
-
-            StopwatchActionControls(
-                watch = watch,
-                onStart = onStart,
-                onPause = onPause,
-                onLap = onLap,
-                onReset = onReset,
-                onFullReset = onFullReset,
-                onNameRun = onNameRun
-            )
+                StopwatchActionControls(
+                    watch = watch,
+                    onStart = onStart,
+                    onPause = onPause,
+                    onLap = onLap,
+                    onReset = onReset,
+                    onFullReset = onFullReset,
+                    onNameRun = onNameRun
+                )
+            }
         }
     }
+}
+
+/**
+ * The line under the big time: the lap in progress once there are laps, or the total while the
+ * big time shows the lap ([showCurrentLapTime]); `null` when there is nothing to add.
+ */
+@Composable
+private fun rememberSecondTimeLine(
+    watch: StopwatchItem,
+    tickerFlow: StateFlow<Long>,
+    showCurrentLapTime: Boolean,
+    precision: AppPrecision,
+    subsecondSeparator: String
+): SecondTimeLine? {
+    val otherTime = rememberFormattedTime(watch, tickerFlow, !showCurrentLapTime, precision, subsecondSeparator)
+    val label = if (showCurrentLapTime) {
+        stringResource(R.string.label_total_time)
+    } else {
+        stringResource(R.string.label_lap_in_progress, watch.currentLapNumber)
+    }
+    if (!showCurrentLapTime && watch.currentRunLaps.isEmpty()) {
+        return null
+    }
+    return SecondTimeLine(label) { otherTime.value }
 }
 
 /**
@@ -191,32 +220,14 @@ private fun rememberFormattedTime(
 private fun displayedMillis(watch: StopwatchItem, nowNanos: Long, sinceLastLap: Boolean): Long =
     if (sinceLastLap) watch.getMillisSinceLastLap(nowNanos) else watch.getElapsedMillis(nowNanos)
 
-/** Border of the tile: thick and blue while focused (animated), thin and gray otherwise. */
+/** The focus outline in the primary color, faded in and out; transparent without focus. */
 @Composable
-private fun Modifier.animatedFocusBorder(isFocused: Boolean): Modifier {
-    val width by animateDpAsState(
-        targetValue = if (isFocused) StopwatchTileDefaults.FocusBorderWidth else 1.dp,
-        label = "animatedBorderWidth"
-    )
+private fun animatedFocusBorderColor(isFocused: Boolean): Color {
     val color by animateColorAsState(
-        targetValue = if (isFocused) StopwatchTileDefaults.FocusBorderColor else Color(0x1F000000),
-        label = "animatedBorderColor"
+        targetValue = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+        label = "focusBorderColor"
     )
-    return drawWithCache {
-        val strokePx = width.toPx()
-        val cornerRadiusPx = 20.dp.toPx()
-        val halfStroke = strokePx / 2f
-        onDrawWithContent {
-            drawContent()
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(halfStroke, halfStroke),
-                size = Size(size.width - strokePx, size.height - strokePx),
-                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
-                style = Stroke(width = strokePx)
-            )
-        }
-    }
+    return color
 }
 
 @Preview(showBackground = true)

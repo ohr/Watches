@@ -1,89 +1,78 @@
 package org.ear.watches.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.GroupAdd
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.ear.watches.R
+import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.model.StopwatchUiState
 import org.ear.watches.ui.theme.WatchesTheme
 
 private object GlobalControlBarDefaults {
-    val ButtonShape = RoundedCornerShape(12.dp)
-    val ButtonContentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+    val ButtonHeight = 40.dp
     val ButtonIconSize = 18.dp
-    val ButtonMinHeight = 40.dp
-    val HeaderIconSize = 24.dp
-    val HeaderIconSizeCompact = 20.dp
-    val RowSpacing = 8.dp
-    val RowPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
-    val CompactBreakpoint = 600.dp
-
-    val StartButtonColor = Color(0xFF2E7D32)
-    val StopButtonColor = Color(0xFFD32F2F)
-    val ResetButtonColor = Color(0xFFBF360C) // >= 4.5:1 against the white label
-    val DisabledButtonContainerColor = Color(0xFFB0BEC5)
-    val DisabledButtonContentColor = Color(0xFF546E7A)
-
-    val ButtonTextStyle: TextStyle
-        @Composable get() = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+    val SummaryRowHeight = 52.dp
+    val HorizontalPadding = 16.dp
+    val Spacing = 8.dp
 }
 
 /**
- * A fixed UI bar, typically at the top of the screen, providing macro-level actions
- * that affect all stopwatches simultaneously (e.g., Global Start, Stop, Reset). Also houses
- * the actions for adding new watches, sharing results, and accessing settings.
+ * The top of the main screen: the app bar (settings, and the less frequent actions behind ⋮) and,
+ * when there are watches, a summary line with the actions for all watches (start, stop, reset).
+ * Adding a single watch is the [AddWatchButton] below the list.
  */
 @Composable
 fun GlobalControlBar(
@@ -92,182 +81,91 @@ fun GlobalControlBar(
     onStopAll: () -> Unit,
     onResetAll: () -> Unit,
     onFullResetAll: () -> Unit,
-    onAddWatch: () -> Unit,
     onBatchAdd: () -> Unit,
-    onShareResults: () -> Unit,
+    onOpenDetails: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     onNameAllRuns: () -> Unit = {},
     onImportWatches: () -> Unit = {},
-    onClearAll: () -> Unit = {}
+    onClearAll: () -> Unit = {},
+    onToggleCompactTiles: () -> Unit = {}
 ) {
     val hasWatches = uiState.stopwatches.isNotEmpty()
-    val anyRunning = uiState.anyRunning
     val allStopped = !uiState.anyRunning
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 4.dp
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val isCompact = maxWidth < GlobalControlBarDefaults.CompactBreakpoint
-            val showButtonText = !isCompact
+    Column(modifier = modifier.fillMaxWidth()) {
+        AppBar(
+            compactTiles = uiState.settings.compactTiles,
+            onToggleCompactTiles = onToggleCompactTiles,
+            onOpenSettings = onOpenSettings,
+            menu = MainMenuActions(
+                onOpenDetails = onOpenDetails,
+                detailsEnabled = hasWatches,
+                // Shared watches: clients may not change the list, and an import would replace
+                // the shared watches.
+                onBatchAdd = onBatchAdd.takeIf { uiState.canEditWatches },
+                onImportWatches = onImportWatches.takeIf { uiState.canImport },
+                importEnabled = allStopped,
+                onClearAll = onClearAll.takeIf { uiState.canEditWatches },
+                clearAllEnabled = hasWatches && allStopped,
+                onOpenHelp = onOpenHelp,
+                onOpenAbout = onOpenAbout
+            )
+        )
 
-            Column(modifier = Modifier.fillMaxWidth()) {
-                GlobalControlBarHeader(
-                    onShareResults = onShareResults,
-                    // Shared watches: imports and list changes are not available (clients may not
-                    // change the list; an import would replace the shared watches).
-                    onImportWatches = onImportWatches.takeIf { uiState.canImport },
-                    importEnabled = allStopped,
-                    onClearAll = onClearAll.takeIf { uiState.canEditWatches },
-                    clearAllEnabled = hasWatches && allStopped,
-                    onOpenAbout = onOpenAbout,
-                    onOpenHelp = onOpenHelp,
-                    onOpenSettings = onOpenSettings,
-                    isCompact = isCompact
-                )
-
-                if (hasWatches) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(GlobalControlBarDefaults.RowPadding),
-                        horizontalArrangement = Arrangement.spacedBy(GlobalControlBarDefaults.RowSpacing),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (uiState.canEditWatches) {
-                            AddWatchButton(
-                                modifier = Modifier.weight(1f),
-                                onClick = onAddWatch,
-                                showText = showButtonText
-                            )
-
-                            BatchAddButton(
-                                modifier = Modifier.weight(1f),
-                                onClick = onBatchAdd,
-                                showText = showButtonText
-                            )
-                        }
-
-                        GlobalStartStopButton(
-                            modifier = Modifier.weight(if (showButtonText) 1.2f else 1f),
-                            anyRunning = anyRunning,
-                            onStartAll = onStartAll,
-                            onStopAll = onStopAll,
-                            onNameAllRuns = onNameAllRuns.takeIf { uiState.canNameRuns },
-                            showText = showButtonText
-                        )
-
-                        GlobalResetButton(
-                            modifier = Modifier.weight(if (showButtonText) 1.1f else 1f),
-                            enabled = allStopped,
-                            onResetAll = onResetAll,
-                            onFullResetAll = onFullResetAll,
-                            showText = showButtonText
-                        )
-                    }
-                }
-            }
+        if (hasWatches) {
+            SummaryRow(
+                uiState = uiState,
+                onStartAll = onStartAll,
+                onStopAll = onStopAll,
+                onResetAll = onResetAll,
+                onFullResetAll = onFullResetAll,
+                onNameAllRuns = onNameAllRuns.takeIf { uiState.canNameRuns }
+            )
         }
     }
 }
 
-@Composable
-private fun GlobalControlBarHeader(
-    onShareResults: () -> Unit,
-    onImportWatches: (() -> Unit)?,
-    importEnabled: Boolean,
-    onClearAll: (() -> Unit)?,
-    clearAllEnabled: Boolean,
-    onOpenAbout: () -> Unit,
-    onOpenHelp: () -> Unit,
-    onOpenSettings: () -> Unit,
-    isCompact: Boolean = false
-) {
-    val actionButtonModifier = if (isCompact) Modifier.size(36.dp) else Modifier
+/** The actions behind ⋮; an action without callback is left out. */
+private class MainMenuActions(
+    val onOpenDetails: () -> Unit,
+    val detailsEnabled: Boolean,
+    val onBatchAdd: (() -> Unit)?,
+    val onImportWatches: (() -> Unit)?,
+    val importEnabled: Boolean,
+    val onClearAll: (() -> Unit)?,
+    val clearAllEnabled: Boolean,
+    val onOpenHelp: () -> Unit,
+    val onOpenAbout: () -> Unit
+)
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppBar(
+    compactTiles: Boolean,
+    onToggleCompactTiles: () -> Unit,
+    onOpenSettings: () -> Unit,
+    menu: MainMenuActions
+) {
     TopAppBar(
         title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Timer,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(
-                        if (isCompact) GlobalControlBarDefaults.HeaderIconSizeCompact
-                        else GlobalControlBarDefaults.HeaderIconSize
-                    )
-                )
-                Spacer(modifier = Modifier.width(if (isCompact) 6.dp else 10.dp))
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = if (isCompact) {
-                        MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold
-                        )
-                    } else {
-                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                    },
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = stringResource(R.string.app_name),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         },
         actions = {
-            IconButton(onClick = onShareResults, modifier = actionButtonModifier) {
-                Icon(
-                    imageVector = Icons.Default.Share,
-                    contentDescription = stringResource(R.string.action_share)
-                )
-            }
-            if (onImportWatches != null) {
-                IconButton(
-                    onClick = onImportWatches,
-                    enabled = importEnabled,
-                    modifier = actionButtonModifier
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.FileUpload,
-                        contentDescription = stringResource(R.string.action_import)
-                    )
-                }
-            }
-            if (onClearAll != null) {
-                IconButton(
-                    onClick = onClearAll,
-                    enabled = clearAllEnabled,
-                    modifier = actionButtonModifier
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteSweep,
-                        contentDescription = stringResource(R.string.action_clear_all),
-                        tint = if (clearAllEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                    )
-                }
-            }
-            IconButton(onClick = onOpenAbout, modifier = actionButtonModifier) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = stringResource(R.string.action_about)
-                )
-            }
-            IconButton(onClick = onOpenHelp, modifier = actionButtonModifier) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Default.HelpOutline,
-                    contentDescription = stringResource(R.string.cd_help)
-                )
-            }
-            IconButton(onClick = onOpenSettings, modifier = actionButtonModifier) {
+            LayoutToggleButton(compactTiles = compactTiles, onToggle = onToggleCompactTiles)
+            IconButton(onClick = onOpenSettings) {
                 Icon(
                     imageVector = Icons.Default.Settings,
                     contentDescription = stringResource(R.string.action_settings)
                 )
             }
+            MainMenu(menu)
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.surface
@@ -275,67 +173,127 @@ private fun GlobalControlBarHeader(
     )
 }
 
+/** Switches between wide tiles and compact rows; shows the layout it switches to. */
 @Composable
-private fun AddWatchButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    showText: Boolean = true
-) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = GlobalControlBarDefaults.ButtonMinHeight),
-        shape = GlobalControlBarDefaults.ButtonShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary
-        ),
-        contentPadding = GlobalControlBarDefaults.ButtonContentPadding
-    ) {
-        Icon(
-            imageVector = Icons.Default.Add,
-            contentDescription = if (showText) null else stringResource(R.string.action_add_watch),
-            modifier = Modifier.size(GlobalControlBarDefaults.ButtonIconSize)
-        )
-        if (showText) {
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = stringResource(R.string.action_add_watch),
-                style = GlobalControlBarDefaults.ButtonTextStyle,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
+private fun LayoutToggleButton(compactTiles: Boolean, onToggle: () -> Unit) {
+    IconButton(onClick = onToggle) {
+        if (compactTiles) {
+            Icon(imageVector = Icons.Default.ViewAgenda, contentDescription = stringResource(R.string.cd_wide_view))
+        } else {
+            Icon(imageVector = Icons.AutoMirrored.Filled.ViewList, contentDescription = stringResource(R.string.cd_compact_view))
+        }
+    }
+}
+
+@Composable
+private fun MainMenu(actions: MainMenuActions) {
+    var expanded by remember { mutableStateOf(false) }
+    fun close(action: () -> Unit): () -> Unit = {
+        expanded = false
+        action()
+    }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.cd_more_actions)
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.menu_details)) },
+                onClick = close(actions.onOpenDetails),
+                enabled = actions.detailsEnabled
+            )
+            actions.onBatchAdd?.let { onBatchAdd ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_batch_add)) },
+                    onClick = close(onBatchAdd)
+                )
+            }
+            actions.onImportWatches?.let { onImport ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_import)) },
+                    onClick = close(onImport),
+                    enabled = actions.importEnabled
+                )
+            }
+            actions.onClearAll?.let { onClearAll ->
+                ClearAllMenuItem(enabled = actions.clearAllEnabled, onClick = close(onClearAll))
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.cd_help)) },
+                onClick = close(actions.onOpenHelp)
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_about)) },
+                onClick = close(actions.onOpenAbout)
             )
         }
     }
 }
 
 @Composable
-private fun BatchAddButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    showText: Boolean = true
-) {
-    FilledTonalButton(
+private fun ClearAllMenuItem(enabled: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            val color = if (enabled) MaterialTheme.colorScheme.error else Color.Unspecified
+            Text(stringResource(R.string.action_clear_all), color = color)
+        },
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = GlobalControlBarDefaults.ButtonMinHeight),
-        shape = GlobalControlBarDefaults.ButtonShape,
-        contentPadding = GlobalControlBarDefaults.ButtonContentPadding
+        enabled = enabled
+    )
+}
+
+/**
+ * "3 stopwatches · 2 running" and the buttons for all watches: Stop all while any is running,
+ * otherwise Reset all and Start all.
+ */
+@Composable
+private fun SummaryRow(
+    uiState: StopwatchUiState,
+    onStartAll: () -> Unit,
+    onStopAll: () -> Unit,
+    onResetAll: () -> Unit,
+    onFullResetAll: () -> Unit,
+    onNameAllRuns: (() -> Unit)?
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(GlobalControlBarDefaults.SummaryRowHeight)
+            .padding(horizontal = GlobalControlBarDefaults.HorizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(GlobalControlBarDefaults.Spacing),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = Icons.Default.GroupAdd,
-            contentDescription = if (showText) null else stringResource(R.string.action_batch_add),
-            modifier = Modifier.size(GlobalControlBarDefaults.ButtonIconSize)
+        Text(
+            text = summaryText(uiState),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
-        if (showText) {
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = stringResource(R.string.action_batch_add),
-                style = GlobalControlBarDefaults.ButtonTextStyle,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
+        if (!uiState.anyRunning) {
+            GlobalResetButton(onResetAll = onResetAll, onFullResetAll = onFullResetAll)
         }
+        GlobalStartStopButton(
+            anyRunning = uiState.anyRunning,
+            onStartAll = onStartAll,
+            onStopAll = onStopAll,
+            onNameAllRuns = onNameAllRuns
+        )
     }
+}
+
+@Composable
+private fun summaryText(uiState: StopwatchUiState): String {
+    val count = uiState.stopwatches.size
+    val watches = pluralStringResource(R.plurals.summary_watch_count, count, count)
+    if (!uiState.anyRunning) {
+        return watches
+    }
+    return "$watches · ${stringResource(R.string.summary_running_count, uiState.runningCount)}"
 }
 
 @Composable
@@ -343,158 +301,140 @@ private fun GlobalStartStopButton(
     anyRunning: Boolean,
     onStartAll: () -> Unit,
     onStopAll: () -> Unit,
-    onNameAllRuns: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    showText: Boolean = true
+    onNameAllRuns: (() -> Unit)?
 ) {
     val haptic = LocalHapticFeedback.current
-    val buttonColor = if (anyRunning) {
-        GlobalControlBarDefaults.StopButtonColor
-    } else {
-        GlobalControlBarDefaults.StartButtonColor
-    }
-    val icon = if (anyRunning) Icons.Default.Stop else Icons.Default.PlayArrow
-    val textRes = if (anyRunning) R.string.action_stop_all else R.string.action_start_all
-
-    Box(
-        modifier = modifier
-            .clip(GlobalControlBarDefaults.ButtonShape)
-            .onStartInstantPressWithLongPressNaming(
-                enabled = true,
-                isRunning = anyRunning,
-                onStart = onStartAll,
-                onPause = onStopAll,
-                onLongPressNameRun = onNameAllRuns,
-                onLongPressHaptic = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                }
-            )
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = GlobalControlBarDefaults.ButtonMinHeight),
-            shape = GlobalControlBarDefaults.ButtonShape,
-            color = buttonColor,
-            contentColor = Color.White
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(GlobalControlBarDefaults.ButtonContentPadding),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = if (showText) null else stringResource(textRes),
-                    modifier = Modifier.size(GlobalControlBarDefaults.ButtonIconSize)
-                )
-                if (showText) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(textRes),
-                        style = GlobalControlBarDefaults.ButtonTextStyle,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+    val gestureModifier = Modifier.onStartInstantPressWithLongPressNaming(
+        enabled = true,
+        isRunning = anyRunning,
+        onStart = onStartAll,
+        onPause = onStopAll,
+        onLongPressNameRun = onNameAllRuns,
+        onLongPressHaptic = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
+    )
+    if (anyRunning) {
+        BarButton(
+            text = stringResource(R.string.action_stop_all),
+            icon = Icons.Default.Pause,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            gestureModifier = gestureModifier
+        )
+    } else {
+        BarButton(
+            text = stringResource(R.string.action_start_all),
+            icon = Icons.Default.PlayArrow,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            gestureModifier = gestureModifier
+        )
     }
 }
 
+/** Short press resets all runs; holding it clears the whole history (hinted by a tooltip). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GlobalResetButton(
-    enabled: Boolean,
-    onResetAll: () -> Unit,
-    onFullResetAll: () -> Unit,
-    modifier: Modifier = Modifier,
-    showText: Boolean = true
-) {
+private fun GlobalResetButton(onResetAll: () -> Unit, onFullResetAll: () -> Unit) {
     val haptic = LocalHapticFeedback.current
-    Box(
-        modifier = modifier
-            .clip(GlobalControlBarDefaults.ButtonShape)
-            .onResetInstantPress(
-                enabled = enabled,
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = {
+            PlainTooltip {
+                Text(stringResource(R.string.hint_hold_to_reset_all))
+            }
+        },
+        state = rememberTooltipState()
+    ) {
+        BarButton(
+            text = stringResource(R.string.action_reset_all),
+            icon = Icons.Default.Refresh,
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            gestureModifier = Modifier.onResetInstantPress(
+                enabled = true,
                 onReset = onResetAll,
                 onFullReset = onFullResetAll,
                 onLongPressHaptic = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 }
             )
+        )
+    }
+}
+
+/** A pill button whose press handling comes from [gestureModifier] (instant press, long press). */
+@Composable
+private fun BarButton(
+    text: String,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    gestureModifier: Modifier,
+    border: BorderStroke? = null
+) {
+    Surface(
+        modifier = Modifier
+            .clip(CircleShape)
+            .then(gestureModifier),
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+        border = border
     ) {
-        TooltipBox(
-            modifier = Modifier.fillMaxWidth(),
-            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-            tooltip = {
-                PlainTooltip {
-                    Text(stringResource(R.string.hint_hold_to_reset_all))
-                }
-            },
-            state = rememberTooltipState()
+        Row(
+            modifier = Modifier
+                .height(GlobalControlBarDefaults.ButtonHeight)
+                .padding(start = 12.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = GlobalControlBarDefaults.ButtonMinHeight),
-                color = if (enabled) GlobalControlBarDefaults.ResetButtonColor else GlobalControlBarDefaults.DisabledButtonContainerColor,
-                contentColor = if (enabled) Color.White else GlobalControlBarDefaults.DisabledButtonContentColor,
-                shape = GlobalControlBarDefaults.ButtonShape
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(GlobalControlBarDefaults.ButtonContentPadding),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = if (showText) null else stringResource(R.string.action_reset_all),
-                        modifier = Modifier.size(GlobalControlBarDefaults.ButtonIconSize)
-                    )
-                    if (showText) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.action_reset_all),
-                            style = GlobalControlBarDefaults.ButtonTextStyle,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+            // The visible text labels the button.
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(GlobalControlBarDefaults.ButtonIconSize)
+            )
+            Spacer(modifier = Modifier.width(GlobalControlBarDefaults.Spacing))
+            Text(text = text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }
 
-@Preview(name = "Phone (Compact)", widthDp = 360, showBackground = true)
-@Preview(name = "Tablet (Expanded)", widthDp = 800, showBackground = true)
+/**
+ * "+ Add watch", floating at the bottom of the screen; not shown where the list cannot be changed
+ * (shared watches on a client) or while the list is empty (the empty state has its own buttons).
+ */
+@Composable
+fun AddWatchButton(uiState: StopwatchUiState, onAddWatch: () -> Unit) {
+    if (!uiState.canEditWatches || uiState.stopwatches.isEmpty()) {
+        return
+    }
+    val label = stringResource(R.string.action_add_watch)
+    ExtendedFloatingActionButton(
+        onClick = onAddWatch,
+        icon = { Icon(imageVector = Icons.Default.Add, contentDescription = null) },
+        text = { Text(label) },
+        // The button does not expose its text to accessibility services by itself.
+        modifier = Modifier.semantics { contentDescription = label }
+    )
+}
+
+@Preview(name = "Phone", widthDp = 360, showBackground = true)
 @Composable
 fun GlobalControlBarPreview() {
     WatchesTheme {
         GlobalControlBar(
             uiState = StopwatchUiState(
-                stopwatches = listOf(
-                    org.ear.watches.data.model.StopwatchItem(
-                        id = "1",
-                        name = "Runner 1",
-                        pastelColorHex = 0xFFFFCDD2L
-                    )
-                )
+                stopwatches = listOf(StopwatchItem(id = "1", name = "Runner 1", pastelColorHex = 0xFFFFCDD2L))
             ),
             onStartAll = {},
             onStopAll = {},
             onResetAll = {},
             onFullResetAll = {},
-            onAddWatch = {},
             onBatchAdd = {},
-            onShareResults = {},
+            onOpenDetails = {},
             onOpenSettings = {},
             onOpenHelp = {},
             onOpenAbout = {},
