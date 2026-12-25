@@ -27,6 +27,8 @@ Thumbs.db
 .agent/
 .artifacts/
 keystore.properties
+# Scratch output of the R8 analyzer (report, Python venv)
+/tmp/
 
 # Instruction files of AI coding tools (not part of the app)
 /skills/
