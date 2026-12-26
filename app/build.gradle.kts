@@ -112,6 +112,7 @@ androidComponents {
 }
 
 dependencies {
+    implementation(project(":core"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.aboutlibraries.compose.m3)
     implementation(libs.androidx.activity.compose)
@@ -129,8 +130,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
-    // Shared watches without a common Wi-Fi (Nearby Connections; needs Google Play Services on the device).
-    implementation(libs.play.services.nearby)
     testImplementation(libs.junit.jupiter.api)
     testRuntimeOnly(libs.junit.jupiter.engine)
     testImplementation(libs.junit.jupiter.params)
