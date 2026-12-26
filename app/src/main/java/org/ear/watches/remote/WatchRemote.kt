@@ -1,0 +1,112 @@
+package org.ear.watches.remote
+
+import android.content.Context
+import android.os.SystemClock
+import androidx.core.content.edit
+import com.google.android.gms.wearable.PutDataRequest
+import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.ear.watches.data.repository.StopwatchStateRepository
+import org.ear.watches.diagnostics.Diag
+import org.ear.watches.ui.viewmodel.StopwatchViewModel
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * The paired Wear OS watch as a remote control, over the Wear Data Layer. Until a watch has sent
+ * its first message nothing runs here and Google Play Services is not contacted, so phones without
+ * a watch do not notice it.
+ */
+class WatchRemote(
+    private val context: Context,
+    private val viewModel: StopwatchViewModel,
+    private val scope: CoroutineScope
+) {
+    private val preferences = context.getSharedPreferences("watch_remote", Context.MODE_PRIVATE)
+    private val started = AtomicBoolean(false)
+
+    private val host = RemoteHost(
+        target = { type, watchId, atNanos ->
+            withContext(Dispatchers.Main) { viewModel.applyRemoteAction(type, watchId, atNanos) }
+        },
+        handled = object : RemoteHost.HandledActions {
+            override suspend fun lastSeq(deviceId: String): Long? =
+                if (preferences.contains(seqKey(deviceId))) preferences.getLong(seqKey(deviceId), 0L) else null
+
+            override suspend fun save(deviceId: String, seq: Long) =
+                preferences.edit { putLong(seqKey(deviceId), seq) }
+        },
+        clock = SystemClock::elapsedRealtimeNanos,
+        bootCount = ::bootCount
+    )
+
+    private fun seqKey(deviceId: String) = "last_seq_$deviceId"
+
+    private fun bootCount(): Int? = StopwatchStateRepository.readBootCount(context)
+
+    /** A watch was used with this phone before: keep it up to date from the start. */
+    fun startIfUsedBefore() {
+        if (preferences.getBoolean(KEY_USED, false)) {
+            start()
+        }
+    }
+
+    private fun start() {
+        if (!started.compareAndSet(false, true)) {
+            return
+        }
+        preferences.edit { putBoolean(KEY_USED, true) }
+        scope.launch {
+            viewModel.isRestored.first { it }
+            viewModel.uiState
+                .map { it.toRemoteWatches() }
+                .distinctUntilChanged()
+                .collect(::publish)
+        }
+    }
+
+    /**
+     * Handles one message of the watch; [reply] sends the answer. Returns when it is done, so the
+     * calling service keeps the process alive until then.
+     */
+    suspend fun onMessage(bytes: ByteArray, receivedAtNanos: Long, reply: (ByteArray) -> Unit) {
+        val answer = when (val message = RemoteMessage.decode(bytes)) {
+            is RemoteMessage.SyncRequest -> host.answer(message, receivedAtNanos)
+            is RemoteMessage.Actions -> {
+                viewModel.isRestored.first { it }
+                // Saved at once: the watch does not send a confirmed action again.
+                host.handle(message).also { viewModel.persistNow() }
+            }
+            is RemoteMessage.StateRequest -> {
+                viewModel.isRestored.first { it }
+                state(viewModel.uiState.value.toRemoteWatches())
+            }
+            else -> null
+        }
+        if (answer != null) {
+            reply(RemoteMessage.encode(answer))
+        }
+        start()
+    }
+
+    private fun state(watches: RemoteWatches) = RemoteMessage.State(watches, bootCount())
+
+    /** Replaces the data item with the state; the watch gets it at once or when back in range. */
+    private fun publish(watches: RemoteWatches) {
+        val request = PutDataRequest.create(RemoteMessage.STATE_PATH)
+            .setData(RemoteMessage.encode(state(watches)))
+            .setUrgent()
+        Wearable.getDataClient(context).putDataItem(request)
+            .addOnFailureListener { Diag.w(TAG, "State not sent to the watch", it) }
+    }
+
+    private companion object {
+        const val TAG = "WatchRemote"
+        const val KEY_USED = "used"
+    }
+}

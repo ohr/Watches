@@ -106,6 +106,39 @@ data class Run(
     /** Time or laps were recorded (a run just started at 0 does not count yet). */
     val hasRecordedTime: Boolean get() = isFinished || accumulatedNanos > 0L || laps.isNotEmpty()
 
+    /** [timeNanos] lies within this run (from its start to its end, or until now while it runs). */
+    fun covers(timeNanos: Long): Boolean =
+        isStarted && timeNanos >= startTimeNanos && (isRunning || timeNanos <= endTimeNanos)
+
+    /**
+     * This run with a lap taken at [timeNanos], sorted in by time, so a lap may arrive late; the
+     * laps are numbered and their times calculated again. A lap at exactly the time of an existing
+     * one is the same lap: nothing changes.
+     */
+    fun withLapAt(timeNanos: Long): Run {
+        val total = timeNanos - startTimeNanos
+        if (laps.any { it.totalTimeNanos == total }) {
+            return this
+        }
+        val newLap = LapRecord(lapNumber = 0, lapTimeNanos = 0L, totalTimeNanos = total)
+        return copy(laps = recalculated((laps + newLap).sortedBy { it.totalTimeNanos }))
+    }
+
+    /** [sorted] laps with number, lap time and delta calculated from their total times. */
+    private fun recalculated(sorted: List<LapRecord>): List<LapRecord> {
+        val result = ArrayList<LapRecord>(sorted.size)
+        for (lap in sorted) {
+            val previous = result.lastOrNull()
+            val lapTime = lap.totalTimeNanos - (previous?.totalTimeNanos ?: 0L)
+            result += lap.copy(
+                lapNumber = result.size + 1,
+                lapTimeNanos = lapTime,
+                lapDeltaNanos = previous?.let { lapTime - it.lapTimeNanos }
+            )
+        }
+        return result
+    }
+
     /** This run with all absolute times moved by [deltaNanos] (another device's clock); 0 stays "not set". */
     fun shiftedBy(deltaNanos: Long): Run =
         if (deltaNanos == 0L) this

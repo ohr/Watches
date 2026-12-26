@@ -1,6 +1,7 @@
 package org.ear.watches.data.model
 
 import androidx.compose.runtime.Stable
+import org.ear.watches.remote.RemoteWatches
 import kotlin.time.Duration
 
 /**
@@ -74,6 +75,10 @@ data class StopwatchUiState(
 
     /** An import would replace the shared watches, so it is off during shared watches. */
     val canImport: Boolean get() = session == null
+
+    /** What the Wear OS remote shows: the visible watches, and which one is expected next. */
+    fun toRemoteWatches(): RemoteWatches =
+        RemoteWatches.of(visibleStopwatches, activeFocusedWatchId, settings.timePrecision)
 
     // ---- Transitions: each returns the new state, sorted and with a valid focus ---------------
 

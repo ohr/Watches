@@ -396,6 +396,46 @@ data class StopwatchItem(
         )
     }
 
+    /**
+     * A lap taken at [timeNanos] that may arrive late (from a Wear OS remote): it goes into the run
+     * that was timed then, even if that has been stopped or reset since. Without such a run nothing
+     * changes. Limit: if the run was stopped and resumed after [timeNanos], the pause is missing
+     * from the lap's time, because a resumed run only keeps its shifted start.
+     */
+    fun lapAt(timeNanos: Long): StopwatchItem {
+        val index = runs.indexOfLast { it.covers(timeNanos) }
+        if (index < 0) {
+            return this
+        }
+        return copy(runs = runs.mapIndexed { i, run -> if (i == index) run.withLapAt(timeNanos) else run })
+    }
+
+    /**
+     * Started (or resumed) at [timeNanos], which may be in the past. Outdated, so nothing changes,
+     * if a run has ended since. Run ends after [nowNanos] do not count: they are from before a
+     * reboot, when the clock started again.
+     */
+    fun startAt(timeNanos: Long, timeMillis: Long, nowNanos: Long): StopwatchItem {
+        val endedSince = runs.any { it.isFinished && it.endTimeNanos > timeNanos && it.endTimeNanos <= nowNanos }
+        if (endedSince) {
+            return this
+        }
+        return start(timeNanos, timeMillis)
+    }
+
+    /**
+     * Stopped at [timeNanos], which may be in the past, but never before the last lap. A stop from
+     * before the start of the current run was meant for an earlier one: nothing changes.
+     */
+    fun pauseAt(timeNanos: Long): StopwatchItem {
+        val run = activeRun ?: return this
+        if (timeNanos < run.startTimeNanos) {
+            return this
+        }
+        val lastLapAt = run.startTimeNanos + (lastLap?.totalTimeNanos ?: 0L)
+        return pause(maxOf(timeNanos, lastLapAt))
+    }
+
     /** This watch with all absolute run times moved by [deltaNanos] (see [Run.shiftedBy]). */
     fun shiftedBy(deltaNanos: Long): StopwatchItem =
         if (deltaNanos == 0L) this else copy(runs = runs.map { it.shiftedBy(deltaNanos) })

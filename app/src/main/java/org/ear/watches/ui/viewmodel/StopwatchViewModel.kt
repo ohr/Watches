@@ -43,6 +43,8 @@ import org.ear.watches.util.StopwatchFileHelper
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** Tag of the user actions in the diagnostic log (watch ids only, never names). */
 private const val TAG = "Watches"
@@ -421,6 +423,41 @@ class StopwatchViewModel(
         checkTicker()
     }
 
+    /**
+     * An action from the Wear OS remote, done at [atNanos] (this device's clock); it may arrive
+     * late. The remote offers a reset only for a stopped watch, so while the watch runs (started
+     * again since) a reset is outdated and ignored. The same goes for deleting all runs once it is
+     * older than [MAX_DELETE_AGE]: it could take newer results with it.
+     */
+    fun applyRemoteAction(type: SessionEvent.Type, id: String, atNanos: Long) {
+        val watch = _uiState.value.watch(id) ?: return
+        val age = (timeProvider.currentTimeNanos() - atNanos).nanoseconds
+        if (isOutdated(type, watch, age)) {
+            Diag.i(TAG) { "Remote $type $id ignored, $age old" }
+            return
+        }
+        Diag.i(TAG) { "Remote $type $id, $age old" }
+        val atMillis = timeProvider.currentTimeMillis() - age.inWholeMilliseconds
+        if (!recordInSession(type, listOf(id), atNanos, atMillis)) {
+            updateWatch(id) { it.withRemoteAction(type, atNanos, atMillis) }
+        }
+        checkTicker()
+    }
+
+    private fun isOutdated(type: SessionEvent.Type, watch: StopwatchItem, age: Duration): Boolean = when (type) {
+        SessionEvent.Type.RESET -> watch.isRunning
+        SessionEvent.Type.RESET_FULL -> watch.isRunning || age > MAX_DELETE_AGE
+        else -> false
+    }
+
+    private fun StopwatchItem.withRemoteAction(type: SessionEvent.Type, atNanos: Long, atMillis: Long) = when (type) {
+        SessionEvent.Type.START -> startAt(atNanos, atMillis, timeProvider.currentTimeNanos())
+        SessionEvent.Type.STOP -> pauseAt(atNanos)
+        SessionEvent.Type.LAP -> lapAt(atNanos)
+        SessionEvent.Type.RESET -> reset(atNanos)
+        SessionEvent.Type.RESET_FULL -> resetFull()
+    }
+
     fun setFocusedWatch(id: String) {
         Diag.d(TAG) { "Focus $id" }
         _uiState.update { it.withFocus(id) }
@@ -783,5 +820,8 @@ class StopwatchViewModel(
 
     companion object {
         val PERSIST_DEBOUNCE = 300.milliseconds
+
+        /** See [applyRemoteAction]. */
+        val MAX_DELETE_AGE = 30.seconds
     }
 }

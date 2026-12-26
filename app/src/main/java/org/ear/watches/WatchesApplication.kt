@@ -27,6 +27,7 @@ import org.ear.watches.diagnostics.Diag
 import org.ear.watches.diagnostics.DiagnosticInfo
 import org.ear.watches.diagnostics.Diagnostics
 import org.ear.watches.data.repository.StopwatchStateRepository
+import org.ear.watches.remote.WatchRemote
 import org.ear.watches.service.StopwatchService
 import org.ear.watches.session.DeviceInfo
 import org.ear.watches.session.SharedSessionController
@@ -102,6 +103,9 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
     private val nearbyTransport: NearbySessionTransport? by lazy {
         NearbySessionTransport(this, SystemClock::elapsedRealtimeNanos).takeIf { it.playServicesAvailable }
     }
+
+    /** The paired watch as a remote control; does nothing until a watch has sent a first message. */
+    val watchRemote: WatchRemote by lazy { WatchRemote(this, stopwatchViewModel, sessionScope) }
 
     /** Runtime permissions shared watches ask for when hosting ([joining] = false) or joining. */
     fun sharedWatchesPermissions(joining: Boolean): List<String> =
@@ -220,6 +224,7 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
                 FileSessionStore(this@WatchesApplication).clear()
             }
         }
+        watchRemote.startIfUsedBefore()
         // Switching "Shared watches" off ends any session.
         viewModel.viewModelScope.launch {
             viewModel.uiState
