@@ -1,0 +1,34 @@
+# Build outputs
+build/
+app/build/
+.gradle/
+*.apk
+*.aab
+*.aar
+*.dex
+*.class
+bin/
+gen/
+out/
+
+# IDE & environment settings
+.idea/
+*.iml
+local.properties
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.log
+.agent/
+.artifacts/
+keystore.properties
+# Scratch output of the R8 analyzer (report, Python venv)
+/tmp/
+
+# Instruction files of AI coding tools (not part of the app)
+/skills/

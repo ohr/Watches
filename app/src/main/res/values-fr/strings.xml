@@ -1,0 +1,264 @@
+<resources>
+    <string name="app_name">Coach Chronomètre</string>
+
+    <!-- Buttons -->
+    <string name="btn_start">Démarrer</string>
+    <string name="btn_stop">Arrêter</string>
+    <string name="btn_lap">Tour</string>
+    <string name="btn_reset">Réinitialiser</string>
+    <string name="btn_save">Enregistrer</string>
+    <string name="btn_cancel">Annuler</string>
+    <string name="btn_done">Terminé</string>
+    <string name="btn_share">Partager</string>
+
+    <!-- Global Bar Actions -->
+    <string name="action_start_all">Tout démarrer</string>
+    <string name="action_stop_all">Tout arrêter</string>
+    <string name="action_reset_all">Tout réinitialiser</string>
+    <string name="action_add_watch">Ajouter un chrono</string>
+    <string name="action_batch_add">Ajout par lot</string>
+    <string name="action_share">Partager les résultats</string>
+    <string name="action_clear_all">Supprimer tous les chronomètres</string>
+    <string name="action_settings">Paramètres</string>
+
+    <string name="dialog_clear_all_title">Supprimer tous les chronomètres</string>
+    <string name="dialog_clear_all_confirm">Tout supprimer</string>
+
+    <!-- Dialog Titles & Labels -->
+    <string name="dialog_edit_watch_title">Modifier le chronomètre</string>
+    <string name="dialog_edit_watch_name_label">Nom</string>
+    <string name="dialog_edit_watch_color_label">Couleur</string>
+
+    <string name="dialog_name_run_title">Nommer la course</string>
+    <string name="dialog_name_run_subtitle">Le chronomètre continue de tourner en arrière-plan</string>
+    <string name="dialog_name_run_label">Nom de la course</string>
+    <string name="cd_edit_run_name">Modifier le nom de la course</string>
+    <string name="dialog_name_run_proposed">Noms de course enregistrés</string>
+    <string name="cd_remove_proposed_run_name">Supprimer le nom de course</string>
+
+    <string name="dialog_batch_add_title">Ajouter plusieurs chronomètres</string>
+    <string name="dialog_batch_add_count_label">Nombre</string>
+    <string name="dialog_batch_add_prefix_label">Préfixe de nom</string>
+    <string name="dialog_batch_add_number_athletes">Nombre d\'athlètes (1 – 30)</string>
+    <string name="dialog_batch_add_saved_roster">Athlètes enregistrés</string>
+    <string name="cd_remove_proposed_name">Supprimer de la liste</string>
+    <string name="btn_select_all">Tout sélectionner</string>
+    <string name="btn_deselect_all">Tout désélectionner</string>
+
+    <string name="dialog_settings_title">Paramètres</string>
+    <string name="settings_group_display">Affichage</string>
+    <string name="settings_group_behavior">Commandes</string>
+    <string name="setting_sound">Signaux sonores</string>
+    <string name="setting_sound_desc">Jouer un signal sonore lors des clics</string>
+    <string name="setting_haptics">Vibreur</string>
+    <string name="setting_haptics_desc">Vibrer lors des clics</string>
+    <string name="setting_hardware_keys">Boutons de volume physiques</string>
+    <string name="setting_hardware_keys_desc">Vol + = Démarrer/Tour (Focus), Vol - = Arrêter/Réinitialiser</string>
+    <string name="setting_auto_sort">Tri automatique</string>
+    <string name="auto_sort_none">Aucun (Manuel / Glisser-déplacer)</string>
+    <string name="auto_sort_fastest_lap">Par tour le plus rapide/prochain</string>
+    <string name="auto_sort_by_name">Par nom de chronomètre (A-Z)</string>
+    <string name="setting_keep_screen_on">Garder l\'écran allumé</string>
+    <string name="setting_keep_screen_on_desc">Empêcher la mise en veille pendant le chrono</string>
+    <string name="setting_time_precision">Précision résultat &amp; tour</string>
+
+    <!-- Precision Options -->
+    <string name="precision_tenths">Dixièmes (0,1s)</string>
+    <string name="precision_hundredths">Centièmes (0,01s)</string>
+    <string name="precision_seconds">Secondes (1s)</string>
+
+    <!-- Language Options -->
+    <string name="setting_language">Langue</string>
+    <string name="language_system_default">Par défaut du système</string>
+    <string name="language_english">Anglais</string>
+    <string name="language_german">Allemand</string>
+    <string name="language_french">Français</string>
+
+    <!-- Theme Options -->
+    <string name="setting_theme_mode">Thème</string>
+    <string name="theme_system_default">Par défaut du système</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="setting_dynamic_color">Couleurs dynamiques</string>
+    <string name="setting_dynamic_color_desc">Adapter les couleurs au fond d\'écran (Android 12+)</string>
+    <string name="btn_reset_settings_default">Réinitialiser les paramètres</string>
+
+    <!-- Font Size Options -->
+    <string name="setting_font_size">Taille du texte</string>
+    <string name="font_size_extra_small">Très petite (70%)</string>
+    <string name="font_size_small">Petite (85%)</string>
+    <string name="font_size_normal">Normale (100%)</string>
+    <string name="font_size_large">Grande (115%)</string>
+    <string name="font_size_extra_large">Très grande (130%)</string>
+
+    <!-- Stopwatch Tile & Focus Badge -->
+    <string name="badge_focus">Focus</string>
+    <string name="status_running">EN COURS</string>
+    <string name="status_stopped">ARRÊTÉ</string>
+    <string name="cd_toggle_time_display">Basculer entre Tour actuel / Temps total</string>
+    <string name="label_lap_in_progress">Tour %1$d</string>
+    <string name="label_total_time">Total</string>
+    <string name="cd_more_options">Plus d\u2019options pour %1$s</string>
+    <string name="menu_edit_watch">Modifier</string>
+    <string name="menu_details">Détails</string>
+    <string name="menu_minimize">Réduire</string>
+    <string name="menu_delete">Supprimer</string>
+
+    <!-- Race Results Exporter Text Labels -->
+    <string name="report_header_banner">RÉSULTATS COACH CHRONOMÈTRE</string>
+    <string name="report_total_athletes">Total athlètes/chronomètres : %1$d</string>
+    <string name="report_runner_format">%1$d. Coureur : %2$s</string>
+    <string name="report_status">Statut</string>
+    <string name="report_best_lap_format">Meilleur tour : %1$s (Tour %2$d)</string>
+    <string name="report_best_lap_na">Meilleur tour : N/A</string>
+    <string name="report_lap_entry_format">- Tour %1$d : %2$s | Cumulé : %3$s</string>
+    <string name="label_provisional">provisoire</string>
+    <string name="detail_started_by">Démarré : %1$s</string>
+    <string name="detail_stopped_by">Arrêté : %1$s</string>
+    <string name="report_laps_none">Tours : Aucun enregistré</string>
+    <string name="report_no_data">Rapport Coach Chronomètre\nAucune donnée disponible.</string>
+
+    <!-- Empty State & Share Toast -->
+    <string name="empty_state_title">Aucun chronomètre actif</string>
+    <string name="empty_state_message">Ajoutez des chronomètres individuels pour les athlètes ou utilisez l\'ajout par lot pour configurer toute votre équipe instantanément.</string>
+    <string name="share_subject">Résultats de course Coach Chronomètre</string>
+    <string name="share_chooser_title">Partager les résultats via</string>
+    <string name="share_error_toast">Aucune application disponible pour partager les résultats</string>
+    <string name="share_format_dialog_title">Format d\'exportation</string>
+    <string name="share_as_text">Résumé texte</string>
+    <string name="share_as_text_desc">Format pour SMS et e-mails</string>
+    <string name="share_as_csv">Feuille de calcul CSV</string>
+    <string name="share_as_csv_desc">Format pour Excel et Google Sheets</string>
+    <string name="share_as_backup">Sauvegarde d\'état (.watches.json)</string>
+    <string name="share_as_backup_desc">Exporter l\'état des chronomètres vers un fichier pour partager, enregistrer ou recharger</string>
+    <string name="share_backup_subject">Sauvegarde d\'état Chronomètres</string>
+    <string name="share_backup_chooser_title">Exporter l\'état des chronomètres via</string>
+    <string name="action_import">Importer</string>
+    <string name="import_dialog_title">Importer des chronomètres</string>
+    <string name="btn_replace_all">Tout remplacer</string>
+    <string name="btn_append">Ajouter</string>
+    <string name="import_empty_toast">Le fichier de sauvegarde ne contient aucun chronomètre</string>
+    <string name="import_error_invalid_file">Fichier .watches.json invalide ou corrompu</string>
+    <string name="import_blocked_in_session">Importation impossible lorsque les chronos sont partagés</string>
+
+    <!-- Stopwatch Detail Modal -->
+    <string name="label_start_time">Heure de début</string>
+    <string name="label_end_time">Fin</string>
+    <string name="btn_close">Fermer</string>
+    <string name="btn_delete_runs">Supprimer</string>
+    <string name="header_lap_num">Tour</string>
+    <string name="header_lap_time">Temps au tour</string>
+    <string name="header_total_time">Temps total</string>
+    <string name="cd_close_details">Fermer les détails</string>
+    <string name="cd_delete_runs">Supprimer toutes les courses</string>
+
+    <!-- Accessibility / Content Descriptions -->
+    <string name="cd_decrease_count">Diminuer le nombre</string>
+    <string name="cd_increase_count">Augmenter le nombre</string>
+    <string name="cd_batch_count">Nombre de chronomètres à ajouter</string>
+    <string name="cd_edit_watch">Modifier le nom du chronomètre</string>
+    <string name="cd_expand_watch">Afficher le chronomètre</string>
+    <string name="cd_selected">Sélectionné</string>
+    <string name="default_athlete_prefix">Athlète</string>
+
+    <string name="subsecond_separator">,</string>
+
+    <!-- Multi-Run Strings -->
+    <string name="label_run">Course %1$d</string>
+    <string name="hint_hold_to_reset_all">Maintenir pour réinitialiser toutes les courses pour tous les chronos</string>
+    <string name="label_total_all_runs">Total</string>
+    <string name="label_run_duration">Durée de la course</string>
+
+    <!-- Help Dialog & Tooltips -->
+    <string name="cd_help">Aide</string>
+    <string name="dialog_help_title">Aide &amp; Guide rapide</string>
+
+    <!-- Pace Trend & Delta Strings -->
+    <string name="cd_pace_faster">Plus rapide</string>
+    <string name="cd_pace_slower">Plus lent</string>
+    <string name="header_pace_delta">Écart</string>
+    <string name="header_station">Poste</string>
+
+    <!-- About Dialog -->
+    <string name="action_about">À propos</string>
+    <string name="title_about">À propos de Coach Chronomètre</string>
+    <string name="app_version_label">Version %1$s</string>
+    <string name="about_git_repo">https://github.com/ohr/Watches.git</string>
+    <string name="about_community_note">Développé avec passion pour les entraîneurs. Les rapports de bugs, suggestions et Pull Requests (PRs) sont les bienvenus !</string>
+    <string name="about_licenses_header">Licences open-source tierces</string>
+    <string name="about_licenses_unavailable">Les informations de licence des bibliothèques ne sont pas disponibles.</string>
+    <string name="hint_hold_volume_down_to_reset">Maintenez Volume− pour tout réinitialiser</string>
+    <string name="notification_channel_running">Chronos en cours</string>
+    <string name="notification_channel_running_desc">Affiche les chronos en cours avec les commandes Tour et Arrêt</string>
+    <string name="notification_channel_running_prominent">Chronos en cours (barre d\'état)</string>
+    <string name="notification_last_lap">Tour %1$d : %2$s</string>
+    <string name="notification_action_lap">Tour</string>
+    <string name="notification_action_stop">Arrêt</string>
+    <string name="notification_action_stop_all">Tout arrêter</string>
+    <string name="setting_running_notification">Notification en cours</string>
+    <string name="setting_running_notification_desc">Afficher les chronos en cours avec les commandes Tour/Arrêt dans une notification et maintenir le chronométrage en arrière-plan</string>
+    <string name="setting_prominent_notification">Afficher dans la barre d\'état</string>
+    <string name="setting_prominent_notification_desc">Notification avec une icône dans la barre d\'état et en haut de la liste, toujours sans son</string>
+    <string name="setting_diagnostic_log">Journal de diagnostic</string>
+    <string name="setting_diagnostic_log_desc">Enregistre ce que fait l\'application (sans noms) pour pouvoir envoyer un rapport après un plantage ou un problème. Reste sur cet appareil jusqu\'à ce que vous l\'envoyiez.</string>
+    <string name="diagnostics_send">Envoyer un rapport</string>
+    <string name="diagnostics_clear">Effacer le journal</string>
+    <string name="diagnostics_report_subject">Coach Stopwatch – rapport de diagnostic</string>
+    <string name="diagnostics_cleared">Données de diagnostic effacées</string>
+    <string name="diagnostics_crash_title">L\'application s\'est arrêtée</string>
+    <string name="diagnostics_crash_text">Coach Stopwatch a été fermé par un plantage ou parce qu\'il ne répondait plus. Voulez-vous envoyer un rapport ? Vous choisissez comment l\'envoyer ; il ne contient aucun nom d\'athlète.</string>
+    <string name="diagnostics_crash_send">Envoyer le rapport</string>
+    <string name="diagnostics_crash_dismiss">Plus tard</string>
+    <string name="setting_shared_watches">Chronos partagés</string>
+    <string name="setting_shared_watches_desc">Chronométrer avec d\'autres appareils (par exemple à différents points de la piste). Affiche les commandes pour héberger et rejoindre ; le Wi-Fi ou les appareils à proximité ne sont utilisés que lorsque les chronos sont partagés</string>
+    <string name="btn_shared_host_join">Héberger ou rejoindre…</string>
+    <string name="a11y_action_full_reset">Réinitialisation complète (effacer l\'historique)</string>
+    <string name="a11y_action_start_and_name_run">Démarrer et nommer la course</string>
+    <plurals name="dialog_batch_add_confirm">
+        <item quantity="one">Ajouter %1$d chronomètre</item>
+        <item quantity="many">Ajouter %1$d chronomètres</item>
+        <item quantity="other">Ajouter %1$d chronomètres</item>
+    </plurals>
+    <plurals name="btn_add_selected_count">
+        <item quantity="one">Ajouter %1$d athlète sélectionné</item>
+        <item quantity="many">Ajouter %1$d athlètes sélectionnés</item>
+        <item quantity="other">Ajouter %1$d athlètes sélectionnés</item>
+    </plurals>
+    <plurals name="report_lap_breakdown_format">
+        <item quantity="one">Détail des tours (%1$d tour) :</item>
+        <item quantity="many">Détail des tours (%1$d tours) :</item>
+        <item quantity="other">Détail des tours (%1$d tours) :</item>
+    </plurals>
+    <plurals name="import_dialog_message">
+        <item quantity="one">%1$d chronomètre trouvé dans le fichier. Choisissez comment l\'importer :</item>
+        <item quantity="many">%1$d chronomètres trouvés dans le fichier. Choisissez comment les importer :</item>
+        <item quantity="other">%1$d chronomètres trouvés dans le fichier. Choisissez comment les importer :</item>
+    </plurals>
+    <plurals name="import_success_toast">
+        <item quantity="one">%1$d chronomètre importé</item>
+        <item quantity="many">%1$d chronomètres importés</item>
+        <item quantity="other">%1$d chronomètres importés</item>
+    </plurals>
+    <plurals name="notification_running_count">
+        <item quantity="one">%1$d sur %2$d en cours</item>
+        <item quantity="many">%1$d sur %2$d en cours</item>
+        <item quantity="other">%1$d sur %2$d en cours</item>
+    </plurals>
+    <plurals name="dialog_clear_all_message">
+        <item quantity="one">Voulez-vous vraiment supprimer %1$d chronomètre ? Tous les temps enregistrés et l\'historique seront définitivement perdus.</item>
+        <item quantity="many">Voulez-vous vraiment supprimer tous les %1$d chronomètres ? Tous les temps enregistrés et l\'historique seront définitivement perdus.</item>
+        <item quantity="other">Voulez-vous vraiment supprimer tous les %1$d chronomètres ? Tous les temps enregistrés et l\'historique seront définitivement perdus.</item>
+    </plurals>
+    <string name="cd_more_actions">Plus d\u2019actions</string>
+    <string name="summary_running_count">%1$d en cours</string>
+    <plurals name="summary_watch_count">
+        <item quantity="one">%d chronomètre</item>
+        <item quantity="other">%d chronomètres</item>
+    </plurals>
+    <string name="cd_compact_view">Vue compacte</string>
+    <string name="cd_wide_view">Vue large</string>
+    <string name="details_all_title">Tous les chronomètres</string>
+    <string name="btn_delete_all_runs">Supprimer</string>
+    <string name="dialog_delete_all_runs_title">Supprimer toutes les courses\u00A0?</string>
+    <string name="dialog_delete_all_runs_message">Les courses et les tours de tous les chronomètres seront supprimés. Les chronomètres eux-mêmes sont conservés.</string>
+</resources>

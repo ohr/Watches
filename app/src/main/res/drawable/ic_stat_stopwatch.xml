@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome status-bar icon for the running-stopwatch notification: the app icon's stopwatch. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="62"
+    android:viewportHeight="62">
+    <group
+        android:translateX="-23"
+        android:translateY="-23">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M49,24h10a2,2 0,0 1,2 2v2a2,2 0,0 1,-2 2h-2.5v5h-5v-5h-2.5a2,2 0,0 1,-2 -2v-2a2,2 0,0 1,2 -2z" />
+        <group
+            android:pivotX="54"
+            android:pivotY="58"
+            android:rotation="45">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M51.5,29.5h5a1.5,1.5 0,0 1,1.5 1.5v4h-8v-4a1.5,1.5 0,0 1,1.5 -1.5z" />
+        </group>
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M30,58a24,24 0,1 0,48 0a24,24 0,1 0,-48 0z M54,58L54,41A17,17 0,0 1,66.02 70.02z" />
+    </group>
+</vector>
