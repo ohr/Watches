@@ -93,6 +93,12 @@ dependencies {
     implementation(libs.androidx.wear.compose.material3)
     implementation(libs.androidx.wear.compose.navigation)
     implementation(libs.androidx.wear.ongoing)
+    // Tile
+    implementation(libs.androidx.concurrent.futures)
+    implementation(libs.androidx.wear.protolayout)
+    implementation(libs.androidx.wear.protolayout.expression)
+    implementation(libs.androidx.wear.protolayout.material3)
+    implementation(libs.androidx.wear.tiles)
     implementation(libs.play.services.wearable)
     testImplementation(libs.junit.jupiter.api)
     testRuntimeOnly(libs.junit.jupiter.engine)

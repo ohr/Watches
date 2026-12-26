@@ -27,9 +27,13 @@ import org.ear.watches.remote.WristTiming
 private const val LIST = "list"
 private const val TIMING = "timing"
 
-/** The list of athletes, and one athlete to time; swiping right leads back to the list. */
+/**
+ * The list of athletes, and one athlete to time; swiping right leads back to the list.
+ *
+ * @param requestedId The athlete to open now, if any; [onOpened] is called once that is done.
+ */
 @Composable
-fun WearApp(timing: WristTiming) {
+fun WearApp(timing: WristTiming, requestedId: String?, onOpened: () -> Unit) {
     val state by timing.state.collectAsStateWithLifecycle()
     val navController = rememberSwipeDismissableNavController()
     val context = LocalContext.current
@@ -40,6 +44,14 @@ fun WearApp(timing: WristTiming) {
     fun open(id: String) {
         shownId = id
         navController.navigate(TIMING) { launchSingleTop = true }
+    }
+
+    LaunchedEffect(requestedId, state.isLoaded) {
+        if (requestedId != null && state.isLoaded) {
+            openedOnce = true
+            state.watch(requestedId)?.let { open(it.id) }
+            onOpened()
+        }
     }
 
     // A single athlete needs no list.

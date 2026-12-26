@@ -30,7 +30,20 @@ class WearApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         phoneLink.listen { bytes, receivedAtNanos -> timing.onMessage(bytes, receivedAtNanos) }
+        scope.launch { keepSurfacesUpToDate() }
+    }
+
+    /** The running stopwatch on the watch face and in the tile. */
+    private suspend fun keepSurfacesUpToDate() {
         val notification = RunningNotification(this)
-        scope.launch { timing.state.collect(notification::show) }
+        var shown: TileContent? = null
+        timing.state.collect { state ->
+            val content = TileContent.of(state, shown)
+            if (content != shown) {
+                shown = content
+                StopwatchTileService.requestUpdate(this)
+            }
+            notification.show(content.running)
+        }
     }
 }

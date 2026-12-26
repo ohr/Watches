@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    App icon foreground (also the monochrome layer and the splash icon): a stopwatch whose dial has
+    a cut-out sector for the elapsed time. Drawn within the 66dp safe zone of the adaptive icon.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crown and stem -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M49,24h10a2,2 0,0 1,2 2v2a2,2 0,0 1,-2 2h-2.5v5h-5v-5h-2.5a2,2 0,0 1,-2 -2v-2a2,2 0,0 1,2 -2z" />
+    <!-- Side pusher at 45 degrees -->
+    <group
+        android:pivotX="54"
+        android:pivotY="58"
+        android:rotation="45">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M51.5,29.5h5a1.5,1.5 0,0 1,1.5 1.5v4h-8v-4a1.5,1.5 0,0 1,1.5 -1.5z" />
+    </group>
+    <!-- Dial with the elapsed time (12 to 4:30 o'clock) cut out -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M30,58a24,24 0,1 0,48 0a24,24 0,1 0,-48 0z M54,58L54,41A17,17 0,0 1,66.02 70.02z" />
+</vector>

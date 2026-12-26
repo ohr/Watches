@@ -136,7 +136,7 @@ private suspend fun AwaitPointerEventScope.awaitSwipe(down: PointerInputChange):
     }
 }
 
-private val SwipeDistance = 32.dp
+private val SwipeDistance = 18.dp
 
 /** Up is the next athlete (1), down the previous one (-1), as when scrolling the list; else 0. */
 fun swipeSteps(x: Float, y: Float, minDistance: Float): Int = when {

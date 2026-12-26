@@ -81,7 +81,7 @@ private val EdgeWidth = 4.dp
 private val HoldRingWidth = 12.dp
 
 /** How far the crown scrolls per athlete. */
-private val CrownStep = 48.dp
+private val CrownStep = 32.dp
 
 /** How long the screen stays on for a start. */
 private val ReadyScreenTime = 2.minutes
@@ -94,12 +94,13 @@ object TimeStyles {
 }
 
 /** The time of [watch], or dashes while it is not known. */
+@Composable
 fun timeText(watch: WristWatch, nowNanos: Long, precision: AppPrecision): String {
     if (!watch.isTimeKnown) {
         return "–:––"
     }
     val millis = watch.timing.timeAt(nowNanos) / 1_000_000L
-    return TimeFormatter.formatTime(millis, precision, running = watch.timing.isRunning)
+    return TimeFormatter.formatTime(millis, precision, stringResource(R.string.subsecond_separator), watch.timing.isRunning)
 }
 
 /** One athlete; the whole screen is the button (see [TouchTarget]), the crown and swiping up or down change the athlete. */
@@ -219,7 +220,9 @@ private fun detailText(state: WristState, watch: WristWatch): String {
         watch.timing.phase == Phase.READY -> stringResource(R.string.tap_to_start)
         lapNanos == null -> ""
         else -> stringResource(
-            R.string.lap_result, watch.timing.lapCount, TimeFormatter.formatCompactTime(lapNanos / 1_000_000L, state.precision)
+            R.string.lap_result,
+            watch.timing.lapCount,
+            TimeFormatter.formatCompactTime(lapNanos / 1_000_000L, state.precision, stringResource(R.string.subsecond_separator))
         )
     }
 }

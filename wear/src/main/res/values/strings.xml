@@ -15,4 +15,8 @@
     <string name="phone_not_connected">Phone not connected</string>
     <string name="actions_waiting">Offline · %1$d waiting</string>
     <string name="running_channel">Running stopwatches</string>
+    <string name="tile_description">Shows the running stopwatch and opens the app</string>
+    <string name="tile_running">Running: %1$d</string>
+    <string name="tile_athletes">Athletes: %1$d</string>
+    <string name="subsecond_separator">.</string>
 </resources>
