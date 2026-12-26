@@ -69,6 +69,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Next to the version from Google Play, with its own data. Same ID in :wear (Data Layer).
+            applicationIdSuffix = ".debug"
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true

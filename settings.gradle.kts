@@ -26,3 +26,5 @@ rootProject.name = "Watches"
 include(":app")
 // Models, clock sync and shared sessions; also for the Wear OS app.
 include(":core")
+// Wear OS remote for the paired phone.
+include(":wear")

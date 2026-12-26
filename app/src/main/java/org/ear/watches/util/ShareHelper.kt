@@ -81,7 +81,7 @@ object ShareHelper {
 
             val contentUri = FileProvider.getUriForFile(
                 context,
-                "org.ear.watches.fileprovider",
+                "${context.packageName}.fileprovider",
                 cacheFile
             )
 
@@ -144,7 +144,7 @@ object ShareHelper {
 
             val contentUri = FileProvider.getUriForFile(
                 context,
-                "org.ear.watches.fileprovider",
+                "${context.packageName}.fileprovider",
                 cacheFile
             )
 

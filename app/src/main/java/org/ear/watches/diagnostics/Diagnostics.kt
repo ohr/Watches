@@ -72,7 +72,7 @@ class Diagnostics(private val context: Context) {
             // In the cache directory, which the app's FileProvider shares.
             val zip = File(context.cacheDir, "coach-stopwatch-diagnostics.zip")
             DiagnosticReport.write(zip, info, allFiles())
-            val uri = FileProvider.getUriForFile(context, "org.ear.watches.fileprovider", zip)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", zip)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "application/zip"
                 putExtra(Intent.EXTRA_SUBJECT, activityContext.getString(R.string.diagnostics_report_subject))

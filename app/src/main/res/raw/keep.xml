@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- AboutLibraries loads its generated definitions by name (getIdentifier), which the resource
-     shrinker cannot see: keep them so the About dialog lists licenses in release builds. -->
+     shrinker cannot see: keep them so the About dialog lists licenses in release builds.
+     Google Play Services reads the capabilities by name; without them the watch does not find the
+     phone. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/aboutlibraries" />
+    tools:keep="@raw/aboutlibraries,@array/android_wear_capabilities" />

@@ -124,7 +124,7 @@ class MainActivityIntegrationTest {
             )
         )
         val file = File(context.cacheDir, "test.watches.json").apply { writeText(backup) }
-        val uri = FileProvider.getUriForFile(context, "org.ear.watches.fileprovider", file)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_VIEW)
             .setClass(context, MainActivity::class.java)
             .setDataAndType(uri, "application/json")

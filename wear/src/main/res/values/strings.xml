@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Coach Stopwatch</string>
+    <string name="start_all">Start all</string>
+    <string name="tap_to_start">Tap to start</string>
+    <string name="reset">Reset</string>
+    <string name="resume">Resume</string>
+    <string name="start">Start</string>
+    <string name="lap">Lap</string>
+    <string name="stop">Stop</string>
+    <string name="delete_all_runs">Delete all runs</string>
+    <string name="lap_result">Lap %1$d · %2$s</string>
+    <string name="position">%1$d/%2$d</string>
+    <string name="open_phone_app">Open Coach Stopwatch on your phone</string>
+    <string name="no_athletes">No athletes yet. Add them on your phone.</string>
+    <string name="phone_not_connected">Phone not connected</string>
+    <string name="actions_waiting">Offline · %1$d waiting</string>
+    <string name="running_channel">Running stopwatches</string>
+</resources>

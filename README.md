@@ -46,7 +46,7 @@ Off by default; switch on "Shared watches" in the settings. When off, no session
 - **Language**: [Kotlin](https://kotlinlang.org/) with Coroutines and Flow
 - **UI Framework**: [Jetpack Compose](https://developer.android.com/jetpack/compose) with [Material 3](https://m3.material.io/)
 - **Architecture**: MVVM; a single process-wide `StopwatchViewModel` (owned by `WatchesApplication`) shared by the UI and the foreground service
-- **Modules**: `:app` (phone app) and `:core` (stopwatch models, time formatting, clock sync, shared sessions), so a Wear OS app can use the same code
+- **Modules**: `:app` (phone app), `:wear` (Wear OS remote for the paired phone) and `:core` (stopwatch models, time formatting, clock sync, shared sessions, remote protocol), used by both
 - **Persistence**: [Jetpack DataStore](https://developer.android.com/topic/libraries/architecture/datastore) with kotlinx.serialization JSON (separate stores for settings and timing state); the shared session is saved in its own file
 - **Shared watches**: event-sourced timeline (`session/timeline`), clock sync (`session/sync`), JSON protocol (`session/protocol`), TCP/NSD and [Nearby Connections](https://developers.google.com/nearby/connections/overview) transports (`session/transport`)
 - **Testing**: JUnit 5 unit tests (JVM); JUnit 4 + Compose UI instrumented tests (device/emulator)

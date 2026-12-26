@@ -80,11 +80,14 @@ class WatchRemote(
             is RemoteMessage.Actions -> {
                 viewModel.isRestored.first { it }
                 // Saved at once: the watch does not send a confirmed action again.
-                host.handle(message).also { viewModel.persistNow() }
+                host.handle(message)?.let { ack ->
+                    viewModel.persistNow()
+                    ack.copy(state = currentState())
+                }
             }
             is RemoteMessage.StateRequest -> {
                 viewModel.isRestored.first { it }
-                state(viewModel.uiState.value.toRemoteWatches())
+                currentState()
             }
             else -> null
         }
@@ -94,7 +97,12 @@ class WatchRemote(
         start()
     }
 
-    private fun state(watches: RemoteWatches) = RemoteMessage.State(watches, bootCount())
+    /** On the main thread after everything queued there: shared watches update the UI state from it. */
+    private suspend fun currentState(): RemoteMessage.State =
+        withContext(Dispatchers.Main) { state(viewModel.uiState.value.toRemoteWatches()) }
+
+    private fun state(watches: RemoteWatches) =
+        RemoteMessage.State(watches, bootCount(), SystemClock.elapsedRealtimeNanos())
 
     /** Replaces the data item with the state; the watch gets it at once or when back in range. */
     private fun publish(watches: RemoteWatches) {

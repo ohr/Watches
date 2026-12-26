@@ -92,7 +92,7 @@ class RemoteHostTest {
         val running = StopwatchItem(id = "anna", name = "Anna", pastelColorHex = 1).start(100, 1).lap(150).lap(220)
         val content = RemoteWatches(listOf(RemoteWatch.of(running)), "anna", AppPrecision.TENTHS)
         val messages = listOf(
-            RemoteMessage.State(content, 7), RemoteMessage.StateRequest, RemoteMessage.Ack(4), actions(event(1, Type.LAP, 9))
+            RemoteMessage.State(content, 7, 5), RemoteMessage.StateRequest, RemoteMessage.Ack(4), actions(event(1, Type.LAP, 9))
         )
         messages.forEach { assertEquals(it, RemoteMessage.decode(RemoteMessage.encode(it))) }
         assertNull(RemoteMessage.decode(byteArrayOf(1, 2, 3)))
@@ -110,6 +110,6 @@ class RemoteHostTest {
         val content = RemoteWatches.of(watches, watches.last().id, AppPrecision.TENTHS)
         assertEquals(RemoteWatches.MAX_WATCHES, content.watches.size)
         assertNull(content.nextWatchId) // not among the watches sent
-        assertTrue(RemoteMessage.encode(RemoteMessage.State(content, 7)).size < 100 * 1024)
+        assertTrue(RemoteMessage.encode(RemoteMessage.State(content, 7, Long.MAX_VALUE)).size < 100 * 1024)
     }
 }

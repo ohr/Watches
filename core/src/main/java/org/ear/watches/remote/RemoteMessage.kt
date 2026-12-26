@@ -36,20 +36,26 @@ sealed interface RemoteMessage {
     @SerialName("actions")
     data class Actions(val events: List<SessionEvent>, val hostBoot: Int?) : RemoteMessage
 
-    /** Phone → remote: all actions up to [lastSeq] are handled and need not be sent again. */
+    /**
+     * Phone → remote: all actions up to [lastSeq] are handled and need not be sent again. [state]
+     * already contains them, so the remote changes from its own preview to it in one step.
+     */
     @Serializable
     @SerialName("ack")
-    data class Ack(val lastSeq: Long) : RemoteMessage
+    data class Ack(val lastSeq: Long, val state: State? = null) : RemoteMessage
 
     /** Remote → phone: the remote was opened, send the current state. */
     @Serializable
     @SerialName("state_req")
     data object StateRequest : RemoteMessage
 
-    /** Phone → remote: what to show, sent after every change. Times are on the phone's clock. */
+    /**
+     * Phone → remote: what to show, sent after every change. Times are on the phone's clock, also
+     * [createdAtNanos], which tells the newer one of two states.
+     */
     @Serializable
     @SerialName("state")
-    data class State(val content: RemoteWatches, val hostBoot: Int?) : RemoteMessage
+    data class State(val content: RemoteWatches, val hostBoot: Int?, val createdAtNanos: Long) : RemoteMessage
 
     companion object {
         /** Message path of the Data Layer, both directions. */
@@ -113,6 +119,62 @@ data class RemoteWatch(
     val lastLapTotalNanos: Long?,
     val hasRuns: Boolean
 ) {
+    enum class Phase { READY, RUNNING, STOPPED }
+
+    val phase: Phase
+        get() = when {
+            isRunning -> Phase.RUNNING
+            elapsedNanos > 0L -> Phase.STOPPED
+            else -> Phase.READY
+        }
+
+    /** Time of the current run at [nowNanos], on the clock of [startTimeNanos]. */
+    fun timeAt(nowNanos: Long): Long =
+        if (isRunning) (nowNanos - startTimeNanos).coerceAtLeast(0L) else elapsedNanos
+
+    /** The same watch on a clock that is [offsetNanos] behind. */
+    fun shiftedBy(offsetNanos: Long): RemoteWatch =
+        if (isRunning) copy(startTimeNanos = startTimeNanos - offsetNanos) else this
+
+    /**
+     * What the phone will make of [type] done at [atNanos] (see `StopwatchItem`), so the remote
+     * can show it at once.
+     */
+    fun after(type: SessionEvent.Type, atNanos: Long): RemoteWatch = when (type) {
+        SessionEvent.Type.START -> started(atNanos)
+        SessionEvent.Type.LAP -> lapped(atNanos)
+        SessionEvent.Type.STOP -> stopped(atNanos)
+        SessionEvent.Type.RESET -> if (isRunning) this else withoutTime()
+        SessionEvent.Type.RESET_FULL -> if (isRunning) this else withoutTime().copy(hasRuns = false)
+    }
+
+    private fun started(atNanos: Long): RemoteWatch {
+        if (isRunning) {
+            return this
+        }
+        return copy(isRunning = true, startTimeNanos = atNanos - elapsedNanos, elapsedNanos = 0L, hasRuns = true)
+    }
+
+    private fun lapped(atNanos: Long): RemoteWatch {
+        val total = atNanos - startTimeNanos
+        val lapTime = total - (lastLapTotalNanos ?: 0L)
+        if (!isRunning || lapTime <= 0L) {
+            return this
+        }
+        return copy(lapCount = lapCount + 1, lastLapNanos = lapTime, lastLapTotalNanos = total)
+    }
+
+    private fun stopped(atNanos: Long): RemoteWatch {
+        if (!isRunning || atNanos < startTimeNanos) {
+            return this
+        }
+        val time = maxOf(atNanos - startTimeNanos, lastLapTotalNanos ?: 0L)
+        return copy(isRunning = false, startTimeNanos = 0L, elapsedNanos = time)
+    }
+
+    private fun withoutTime(): RemoteWatch =
+        copy(elapsedNanos = 0L, lapCount = 0, lastLapNanos = null, lastLapTotalNanos = null)
+
     companion object {
         private const val MAX_NAME_LENGTH = 40
 
