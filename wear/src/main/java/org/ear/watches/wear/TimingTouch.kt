@@ -14,8 +14,10 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import org.ear.watches.remote.RemoteWatch
 import org.ear.watches.session.timeline.SessionEvent.Type
+import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -53,13 +55,19 @@ class TouchState {
 
 /**
  * Times [watch] by touch, see [TouchTarget]. The time counts from when the finger touched. A touch
- * that moves away (a swipe) does nothing. After a hold nothing more happens until the finger was
+ * that moves away never times anything; a swipe up or down changes the athlete ([onStep]). After a hold nothing more happens until the finger was
  * lifted, so the finger that stopped a watch cannot reset or resume it.
  */
 @Composable
-fun Modifier.timingTouch(watch: RemoteWatch, touch: TouchState, onAction: (Type, id: String, atNanos: Long) -> Unit): Modifier {
+fun Modifier.timingTouch(
+    watch: RemoteWatch,
+    touch: TouchState,
+    onAction: (Type, id: String, atNanos: Long) -> Unit,
+    onStep: (steps: Int) -> Unit
+): Modifier {
     val currentWatch by rememberUpdatedState(watch)
     val currentOnAction by rememberUpdatedState(onAction)
+    val currentOnStep by rememberUpdatedState(onStep)
     return pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -68,9 +76,13 @@ fun Modifier.timingTouch(watch: RemoteWatch, touch: TouchState, onAction: (Type,
             val target = TouchTarget.at(touched.phase, onLeftHalf = down.position.x < size.width / 2)
             touch.begin(target, atNanos)
             try {
-                val action = awaitAction(down, target)
-                if (action != null) {
-                    currentOnAction(action, touched.id, atNanos)
+                when (val result = awaitResult(down, target)) {
+                    is TouchResult.Action -> currentOnAction(result.type, touched.id, atNanos)
+                    TouchResult.Moved -> {
+                        touch.end()
+                        currentOnStep(awaitSwipe(down))
+                    }
+                    TouchResult.Nothing -> Unit
                 }
             } finally {
                 touch.end()
@@ -79,8 +91,14 @@ fun Modifier.timingTouch(watch: RemoteWatch, touch: TouchState, onAction: (Type,
     }
 }
 
-/** What the finger does: its tap, its hold, or nothing (null). */
-private suspend fun AwaitPointerEventScope.awaitAction(down: PointerInputChange, target: TouchTarget): Type? {
+private sealed interface TouchResult {
+    data class Action(val type: Type) : TouchResult
+    data object Moved : TouchResult
+    data object Nothing : TouchResult
+}
+
+/** What the finger does first: a tap, a hold, moving away, or nothing of these. */
+private suspend fun AwaitPointerEventScope.awaitResult(down: PointerInputChange, target: TouchTarget): TouchResult {
     var released: Duration? = null
     var moved = false
     val finished = withTimeoutOrNull(target.holdMillis) {
@@ -95,10 +113,36 @@ private suspend fun AwaitPointerEventScope.awaitAction(down: PointerInputChange,
         }
         true
     }
-    if (finished == null) {
-        return target.hold
+    val action = if (finished == null) target.hold else released?.let(target::released)
+    return when {
+        moved -> TouchResult.Moved
+        action != null -> TouchResult.Action(action)
+        else -> TouchResult.Nothing
     }
-    return released?.let(target::released)
+}
+
+/** Follows a moving finger until it is lifted or has swiped far enough. @return the athletes to move on by. */
+private suspend fun AwaitPointerEventScope.awaitSwipe(down: PointerInputChange): Int {
+    while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Final).changes.find { it.id == down.id }
+        if (change == null || change.isConsumed) {
+            return 0
+        }
+        val moved = change.position - down.position
+        val steps = swipeSteps(moved.x, moved.y, SwipeDistance.toPx())
+        if (steps != 0 || !change.pressed) {
+            return steps
+        }
+    }
+}
+
+private val SwipeDistance = 32.dp
+
+/** Up is the next athlete (1), down the previous one (-1), as when scrolling the list; else 0. */
+fun swipeSteps(x: Float, y: Float, minDistance: Float): Int = when {
+    abs(y) < minDistance || abs(y) <= abs(x) -> 0
+    y < 0f -> 1
+    else -> -1
 }
 
 private val TouchTarget.holdMillis: Long

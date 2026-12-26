@@ -36,6 +36,14 @@ class TouchTargetTest {
     }
 
     @Test
+    fun onlyAClearVerticalSwipe_changesTheAthlete() {
+        assertEquals(1, swipeSteps(x = 10f, y = -80f, minDistance = 64f))
+        assertEquals(-1, swipeSteps(x = -10f, y = 80f, minDistance = 64f))
+        assertEquals(0, swipeSteps(x = 0f, y = -50f, minDistance = 64f))
+        assertEquals(0, swipeSteps(x = 90f, y = 80f, minDistance = 64f))
+    }
+
+    @Test
     fun startAndResume_doNotCareHowLong() {
         assertEquals(Type.START, TouchTarget.START.released(5.seconds))
         assertEquals(Type.START, TouchTarget.RESUME.released(5.seconds))

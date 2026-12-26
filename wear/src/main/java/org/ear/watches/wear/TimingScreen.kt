@@ -3,6 +3,12 @@ package org.ear.watches.wear
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -23,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -51,15 +58,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import kotlinx.coroutines.delay
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.util.TimeFormatter
 import org.ear.watches.remote.RemoteWatch.Phase
 import org.ear.watches.remote.WristState
 import org.ear.watches.remote.WristWatch
 import org.ear.watches.session.timeline.SessionEvent.Type
+import kotlin.time.Duration.Companion.minutes
 
 private val ResetColor = Color(0xFF5C1A1A)
 private val ResumeColor = Color(0xFF1B4D2B)
@@ -70,6 +82,9 @@ private val HoldRingWidth = 12.dp
 
 /** How far the crown scrolls per athlete. */
 private val CrownStep = 48.dp
+
+/** How long the screen stays on for a start. */
+private val ReadyScreenTime = 2.minutes
 
 /** Tabular digits, so a running time does not jump (as `TimeTypography` in the phone app). */
 object TimeStyles {
@@ -87,7 +102,7 @@ fun timeText(watch: WristWatch, nowNanos: Long, precision: AppPrecision): String
     return TimeFormatter.formatTime(millis, precision, running = watch.timing.isRunning)
 }
 
-/** One athlete; the whole screen is the button (see [TouchTarget]), the crown changes the athlete. */
+/** One athlete; the whole screen is the button (see [TouchTarget]), the crown and swiping up or down change the athlete. */
 @Composable
 fun TimingScreen(
     state: WristState,
@@ -96,7 +111,7 @@ fun TimingScreen(
     onStep: (steps: Int) -> Unit
 ) {
     val touch = remember { TouchState() }
-    if (watch.timing.isRunning) {
+    if (watch.timing.isRunning || isWaitingForStart(watch)) {
         KeepScreenOn()
     }
     Box(
@@ -105,13 +120,13 @@ fun TimingScreen(
             .background(Color.Black)
             .crownSteps(onStep)
             .timingActions(watch, onAction)
-            .timingTouch(watch.timing, touch, onAction)
+            .timingTouch(watch.timing, touch, onAction, onStep)
     ) {
         if (watch.timing.phase == Phase.STOPPED) {
             StoppedHalves()
         }
         EdgeRings(Color(watch.timing.colorHex), touch)
-        TimingTexts(state, watch)
+        SlidingTexts(state, watch)
     }
 }
 
@@ -122,6 +137,40 @@ private fun KeepScreenOn() {
     DisposableEffect(window) {
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+}
+
+/** True for the first [ReadyScreenTime] with a watch that is ready, so its start does not find a dark screen. */
+@Composable
+private fun isWaitingForStart(watch: WristWatch): Boolean {
+    val isReady = watch.timing.phase == Phase.READY
+    var isWaiting by remember(watch.id, isReady) { mutableStateOf(isReady) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(watch.id, isReady) {
+        // Again whenever the app comes back to the front.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            isWaiting = isReady
+            delay(ReadyScreenTime)
+            isWaiting = false
+        }
+    }
+    return isWaiting
+}
+
+/** The texts of [watch]; those of another athlete slide in from the side they are on in the list. */
+@Composable
+private fun SlidingTexts(state: WristState, watch: WristWatch) {
+    val currentState by rememberUpdatedState(state)
+    AnimatedContent(
+        targetState = watch.id,
+        transitionSpec = {
+            val ids = currentState.watches.map { it.id }
+            val direction = if (ids.indexOf(targetState) > ids.indexOf(initialState)) 1 else -1
+            (slideInVertically { it * direction } + fadeIn()) togetherWith (slideOutVertically { -it * direction } + fadeOut())
+        },
+        label = "athlete"
+    ) { id ->
+        state.watch(id)?.let { TimingTexts(state, it) }
     }
 }
 
