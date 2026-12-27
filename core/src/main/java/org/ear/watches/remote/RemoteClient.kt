@@ -2,6 +2,7 @@ package org.ear.watches.remote
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -107,6 +108,7 @@ class RemoteClient(
     private val openPings = mutableMapOf<Long, CompletableDeferred<Pong>>()
     private val syncMutex = Mutex()
     private val sendMutex = Mutex()
+    private var retryJob: Job? = null
     private var openAck: CompletableDeferred<RemoteMessage.Ack>? = null
 
     /**
@@ -210,13 +212,35 @@ class RemoteClient(
         }
     }
 
-    /** Sends the waiting actions, if any and if the phone is in range; returns when confirmed. */
-    suspend fun sendWaiting() = sendMutex.withLock {
+    /**
+     * Sends the waiting actions, if any and if the phone is in range; returns when confirmed. If
+     * that fails it is tried again later, also while the app is not visible.
+     */
+    suspend fun sendWaiting() {
+        trySendWaiting()
+        // Starts over with short pauses: a new action must not wait for the long one of an old one.
+        retryJob?.cancel()
+        if (saved.waitingSeqs.isNotEmpty()) {
+            retryJob = scope.launch { retrySending() }
+        }
+    }
+
+    private suspend fun retrySending() {
+        var retryAfter = FIRST_RETRY
+        while (saved.waitingSeqs.isNotEmpty()) {
+            delay(retryAfter)
+            trySendWaiting()
+            retryAfter = minOf(retryAfter * 2, LAST_BACKGROUND_RETRY)
+        }
+    }
+
+    private suspend fun trySendWaiting() = sendMutex.withLock {
         while (saved.waitingSeqs.isNotEmpty()) {
             if (isSyncDue() && !sync()) {
                 return@withLock
             }
-            if (!sendOnce()) {
+            // After a reboot of the phone the clocks have to be compared again, then it works.
+            if (!sendOnce() && !(isConnected && isSyncDue())) {
                 return@withLock
             }
         }
@@ -440,6 +464,7 @@ class RemoteClient(
         private val REFRESH_INTERVAL = 60.seconds
         private val FIRST_RETRY = 5.seconds
         private val LAST_RETRY = 40.seconds
+        private val LAST_BACKGROUND_RETRY = 5.minutes
 
         /** Without a known drift this adds at most 3 ms to the error. */
         private val MIN_SYNC_AGE = 55.seconds

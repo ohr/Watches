@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -105,7 +106,30 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
     }
 
     /** The paired watch as a remote control; does nothing until a watch has sent a first message. */
-    val watchRemote: WatchRemote by lazy { WatchRemote(this, stopwatchViewModel, sessionScope) }
+    val watchRemote: WatchRemote by lazy {
+        val sharedWatches = object : WatchRemote.SharedWatches {
+            override suspend fun awaitRestored() = sharedSessionRestored.await()
+
+            override suspend fun saveNow() {
+                if (stopwatchViewModel.isInSession) {
+                    sharedSession.saveNow()
+                }
+            }
+        }
+        WatchRemote(this, stopwatchViewModel, sessionScope, sharedWatches)
+    }
+
+    private val sharedSessionRestored = CompletableDeferred<Unit>()
+
+    /**
+     * Android may refuse the running notification while the app is in the background, e.g. when the
+     * remote started a stopwatch. Call when a screen shows: then it is allowed.
+     */
+    fun ensureRunningNotification() {
+        if (stopwatchViewModel.uiState.value.wantsRunningNotification) {
+            StopwatchService.start(this)
+        }
+    }
 
     /** Runtime permissions shared watches ask for when hosting ([joining] = false) or joining. */
     fun sharedWatchesPermissions(joining: Boolean): List<String> =
@@ -217,7 +241,11 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
         // are back: restoring them must not overwrite the session's newer state.
         sessionScope.launch {
             viewModel.isRestored.first { it }
-            sharedSession.restore()
+            try {
+                sharedSession.restore()
+            } finally {
+                sharedSessionRestored.complete(Unit)
+            }
         }
         watchRemote.startIfUsedBefore()
     }

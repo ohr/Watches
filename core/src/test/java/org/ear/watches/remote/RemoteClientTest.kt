@@ -2,6 +2,7 @@ package org.ear.watches.remote
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -17,6 +18,10 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** The watch side against the real phone side, with different clocks and a slow connection. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,6 +44,7 @@ class RemoteClientTest {
     private val seqs = mutableMapOf<String, Long>()
     private lateinit var client: RemoteClient
     private var openApp: Job? = null
+    private var clientScope: CoroutineScope? = null
 
     private fun TestScope.watchNow() = 1_000 * second + currentTime * 1_000_000L
     private fun TestScope.phoneNow() = watchNow() + phoneAhead
@@ -61,6 +67,8 @@ class RemoteClientTest {
             override suspend fun remove(watch: RemovedWatch) {
                 phoneWatches = phoneWatches.filterNot { it.id == watch.id && watch.appliesTo(RemoteWatch.of(it)) }
             }
+
+            override suspend fun save() = Unit
         },
         handled = object : RemoteHost.HandledActions {
             override suspend fun lastSeq(deviceId: String) = seqs[deviceId]
@@ -84,6 +92,9 @@ class RemoteClientTest {
         // After a restart the earlier one is gone, with everything it was about to send.
         runCurrent()
         openApp?.cancel()
+        clientScope?.cancel()
+        val ownScope = CoroutineScope(scope.coroutineContext + Job(scope.coroutineContext[Job]))
+        clientScope = ownScope
         val host = host()
         val link = RemoteClient.Link { bytes ->
             if (inRange) {
@@ -97,13 +108,13 @@ class RemoteClientTest {
                 this@RemoteClientTest.saved = saved
             }
         }
-        client = RemoteClient(link, store, scope, { watchNow() }, { 1_000_000L + currentTime }, boot)
+        client = RemoteClient(link, store, ownScope, { watchNow() }, { 1_000_000L + currentTime }, boot)
         return client
     }
 
     /** 40 ms there, 40 ms back. */
     private suspend fun TestScope.answer(host: RemoteHost, bytes: ByteArray) {
-        delay(40)
+        delay(40.milliseconds)
         val answer = when (val message = RemoteMessage.decode(bytes)) {
             is RemoteMessage.SyncRequest -> {
                 pings++
@@ -118,7 +129,7 @@ class RemoteClientTest {
             is RemoteMessage.StateRequest -> phoneState()
             else -> null
         }
-        delay(40)
+        delay(40.milliseconds)
         if (answer != null && !loseAnswers) {
             client.onMessage(RemoteMessage.encode(answer), watchNow())
         }
@@ -126,7 +137,7 @@ class RemoteClientTest {
 
     private fun TestScope.openApp() {
         openApp = backgroundScope.launch { client.keepFresh() }
-        advanceTimeBy(3_000)
+        advanceTimeBy(3.seconds)
         runCurrent()
     }
 
@@ -138,11 +149,11 @@ class RemoteClientTest {
         openApp()
         val start = watchNow()
         client.record(Type.START, listOf("anna"), start)
-        advanceTimeBy(20_000)
+        advanceTimeBy(20.seconds)
         client.record(Type.LAP, listOf("anna"), start + 19 * second)
-        advanceTimeBy(10_000)
+        advanceTimeBy(10.seconds)
         client.record(Type.STOP, listOf("anna"), start + 28 * second)
-        advanceTimeBy(5_000)
+        advanceTimeBy(5.seconds)
 
         val anna = phoneWatches.first()
         assertEquals(28 * second, anna.getElapsedNanos())
@@ -158,13 +169,13 @@ class RemoteClientTest {
         openApp()
         client.record(Type.START, listOf("anna"), watchNow())
         assertTrue(shown().isRunning)
-        advanceTimeBy(5_000)
+        advanceTimeBy(5.seconds)
 
         val lapCounts = mutableListOf<Int>()
         backgroundScope.launch { client.state.collect { lapCounts += it.watch("anna")!!.timing.lapCount } }
         runCurrent()
         client.record(Type.LAP, listOf("anna"), watchNow())
-        advanceTimeBy(5_000)
+        advanceTimeBy(5.seconds)
         assertEquals(listOf(0, 1), lapCounts.distinct())
         assertEquals(lapCounts.sorted(), lapCounts)
     }
@@ -176,9 +187,9 @@ class RemoteClientTest {
         inRange = false
         val start = watchNow()
         client.record(Type.START, listOf("anna", "ben"), start)
-        advanceTimeBy(30_000)
+        advanceTimeBy(30.seconds)
         client.record(Type.LAP, listOf("anna"), start + 25 * second)
-        advanceTimeBy(1_000)
+        advanceTimeBy(1.seconds)
         assertFalse(client.state.value.isConnected)
         assertEquals(3, client.state.value.waitingActions)
         assertFalse(phoneWatches.first().isRunning)
@@ -197,14 +208,14 @@ class RemoteClientTest {
         newClient()
         openApp()
         client.record(Type.START, listOf("anna"), watchNow())
-        advanceTimeBy(2_000)
+        advanceTimeBy(2.seconds)
         loseAnswers = true
         client.record(Type.LAP, listOf("anna"), watchNow())
-        advanceTimeBy(10_000)
+        advanceTimeBy(10.seconds)
         assertEquals(1, phoneWatches.first().currentRunLaps.size)
         assertEquals(1, client.state.value.waitingActions)
         loseAnswers = false
-        advanceTimeBy(80_000)
+        advanceTimeBy(80.seconds)
         assertEquals(1, phoneWatches.first().currentRunLaps.size)
         assertEquals(0, client.state.value.waitingActions)
         assertEquals(1, shown().lapCount)
@@ -218,13 +229,13 @@ class RemoteClientTest {
         phoneAhead = -900 * second
         val start = watchNow()
         client.record(Type.START, listOf("anna"), start)
-        advanceTimeBy(90_000)
+        advanceTimeBy(90.seconds)
         client.record(Type.LAP, listOf("anna"), watchNow())
         val lapAt = watchNow()
-        advanceTimeBy(90_000)
-        // The start was still sent for the old boot and is dropped; no wrong time gets in.
-        val laps = phoneWatches.first().currentRunLaps.map { it.totalTimeNanos }
-        assertTrue(laps.isEmpty() || laps == listOf(lapAt - start), laps.toString())
+        advanceTimeBy(90.seconds)
+        // The start was still sent for the old boot; converted again, it arrives with the right time.
+        assertEquals(listOf(lapAt - start), phoneWatches.first().currentRunLaps.map { it.totalTimeNanos })
+        assertEquals(start + phoneAhead, phoneWatches.first().activeRun!!.startTimeNanos)
         assertEquals(0, client.state.value.waitingActions)
         assertEquals(phoneWatches.first().isRunning, shown().isRunning)
     }
@@ -236,7 +247,7 @@ class RemoteClientTest {
         inRange = false
         val start = watchNow()
         client.record(Type.START, listOf("anna"), start)
-        advanceTimeBy(1_000)
+        advanceTimeBy(1.seconds)
         val phoneStart = start + phoneAhead
 
         phoneAhead += 100 * second // the watch's clock is another one now
@@ -261,7 +272,7 @@ class RemoteClientTest {
     fun olderState_isIgnored() = runTest {
         newClient()
         val old = phoneState()
-        advanceTimeBy(1_000)
+        advanceTimeBy(1.seconds)
         phoneWatches = phoneWatches.take(1)
         client.onMessage(RemoteMessage.encode(phoneState()), watchNow())
         client.onMessage(RemoteMessage.encode(old), watchNow())
@@ -275,7 +286,7 @@ class RemoteClientTest {
         val id = client.addWatch("Athlete")!!
         val shownAtOnce = client.state.value.watches.last().timing
         assertEquals("Athlet 3", shownAtOnce.name)
-        advanceTimeBy(3_000)
+        advanceTimeBy(3.seconds)
         assertEquals(listOf("anna", "ben", id), phoneWatches.map { it.id })
         assertEquals(RemoteWatch.of(phoneWatches.last()), shownAtOnce)
         assertEquals(0, client.state.value.waitingActions)
@@ -291,7 +302,7 @@ class RemoteClientTest {
         val second = client.addWatch("Athlete")!!
         val start = watchNow()
         client.record(Type.START, listOf(first), start)
-        advanceTimeBy(20_000)
+        advanceTimeBy(20.seconds)
         client.record(Type.LAP, listOf(first), start + 12 * this@RemoteClientTest.second)
         assertEquals(listOf("Athlet 3", "Athlet 4"), client.state.value.watches.drop(2).map { it.timing.name })
 
@@ -325,10 +336,10 @@ class RemoteClientTest {
         openApp()
         loseAnswers = true
         client.addWatch("Athlete")
-        advanceTimeBy(10_000)
+        advanceTimeBy(10.seconds)
         assertEquals(3, client.state.value.watches.size)
         loseAnswers = false
-        advanceTimeBy(80_000)
+        advanceTimeBy(80.seconds)
         assertEquals(3, phoneWatches.size)
         assertEquals(0, client.state.value.waitingActions)
     }
@@ -381,18 +392,49 @@ class RemoteClientTest {
         newClient()
         openApp()
         assertEquals(10, pings)
-        advanceTimeBy(3_600_000)
+        advanceTimeBy(1.hours)
         assertEquals(10, pings)
 
         client.record(Type.START, listOf("anna"), watchNow())
         val start = watchNow()
-        advanceTimeBy(3_600_000)
+        advanceTimeBy(1.hours)
         // Every minute would be 600.
         assertTrue(pings in 100..200, "$pings pings")
         client.record(Type.STOP, listOf("anna"), watchNow())
         val stop = watchNow()
-        advanceTimeBy(5_000)
+        advanceTimeBy(5.seconds)
         assertEquals(stop - start, phoneWatches.first().getElapsedNanos())
+    }
+
+    @Test
+    fun failedAction_isSentAgainSoon_alsoWhileTheAppIsNotVisible() = runTest {
+        newClient()
+        openApp()
+        openApp?.cancel()
+        inRange = false
+        val start = watchNow()
+        client.record(Type.START, listOf("anna"), start)
+        advanceTimeBy(1.seconds)
+        inRange = true
+        advanceTimeBy(8.seconds)
+        assertEquals(start + phoneAhead, phoneWatches.first().activeRun?.startTimeNanos)
+        assertEquals(0, client.state.value.waitingActions)
+    }
+
+    @Test
+    fun newAction_afterALongTimeOutOfRange_isRetriedSoon() = runTest {
+        newClient()
+        openApp()
+        openApp?.cancel()
+        inRange = false
+        client.record(Type.START, listOf("anna"), watchNow())
+        advanceTimeBy(20.minutes)
+        client.record(Type.LAP, listOf("anna"), watchNow())
+        advanceTimeBy(1.seconds)
+        inRange = true
+        advanceTimeBy(8.seconds)
+        assertEquals(1, phoneWatches.first().currentRunLaps.size)
+        assertEquals(0, client.state.value.waitingActions)
     }
 
     @Test

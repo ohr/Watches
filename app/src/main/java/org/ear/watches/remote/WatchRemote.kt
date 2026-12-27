@@ -28,8 +28,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 class WatchRemote(
     private val context: Context,
     private val viewModel: StopwatchViewModel,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val sharedWatches: SharedWatches
 ) {
+    interface SharedWatches {
+        /** Returns when a shared session from before the app was closed runs again, if there was one. */
+        suspend fun awaitRestored()
+
+        /** Returns when the running session, if any, is stored. */
+        suspend fun saveNow()
+    }
+
+
     private val preferences = context.getSharedPreferences("watch_remote", Context.MODE_PRIVATE)
     private val started = AtomicBoolean(false)
 
@@ -43,13 +53,19 @@ class WatchRemote(
 
             override suspend fun remove(watch: RemovedWatch) =
                 withContext(Dispatchers.Main) { viewModel.removeRemoteWatch(watch) }
+
+            override suspend fun save() {
+                withContext(Dispatchers.Main) { viewModel.saveNow() }
+                sharedWatches.saveNow()
+            }
         },
         handled = object : RemoteHost.HandledActions {
             override suspend fun lastSeq(deviceId: String): Long? =
                 if (preferences.contains(seqKey(deviceId))) preferences.getLong(seqKey(deviceId), 0L) else null
 
-            override suspend fun save(deviceId: String, seq: Long) =
-                preferences.edit { putLong(seqKey(deviceId), seq) }
+            override suspend fun save(deviceId: String, seq: Long) = withContext(Dispatchers.IO) {
+                preferences.edit(commit = true) { putLong(seqKey(deviceId), seq) }
+            }
         },
         clock = SystemClock::elapsedRealtimeNanos,
         bootCount = ::bootCount
@@ -72,7 +88,7 @@ class WatchRemote(
         }
         preferences.edit { putBoolean(KEY_USED, true) }
         scope.launch {
-            viewModel.isRestored.first { it }
+            awaitRestored()
             viewModel.uiState
                 .map { it.toRemoteWatches(namePrefix()) }
                 .distinctUntilChanged()
@@ -88,15 +104,11 @@ class WatchRemote(
         val answer = when (val message = RemoteMessage.decode(bytes)) {
             is RemoteMessage.SyncRequest -> host.answer(message, receivedAtNanos)
             is RemoteMessage.Actions -> {
-                viewModel.isRestored.first { it }
-                // Saved at once: the watch does not send a confirmed action again.
-                host.handle(message)?.let { ack ->
-                    viewModel.persistNow()
-                    ack.copy(state = currentState())
-                }
+                awaitRestored()
+                host.handle(message)?.copy(state = currentState())
             }
             is RemoteMessage.StateRequest -> {
-                viewModel.isRestored.first { it }
+                awaitRestored()
                 currentState()
             }
             else -> null
@@ -105,6 +117,12 @@ class WatchRemote(
             reply(RemoteMessage.encode(answer))
         }
         start()
+    }
+
+    /** An action on the watches must not be overwritten by the saved ones, or by a shared session's. */
+    private suspend fun awaitRestored() {
+        viewModel.isRestored.first { it }
+        sharedWatches.awaitRestored()
     }
 
     /** On the main thread after everything queued there: shared watches update the UI state from it. */

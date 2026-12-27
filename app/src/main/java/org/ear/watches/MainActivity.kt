@@ -128,6 +128,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         Diag.i("App") { "Activity started" }
         viewModel.onUiStarted()
+        (application as WatchesApplication).ensureRunningNotification()
     }
 
     override fun onStop() {

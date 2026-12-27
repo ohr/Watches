@@ -200,10 +200,15 @@ class StopwatchViewModel(
      * Call when the app goes to the background, where the process may be killed at any time.
      */
     fun persistNow() {
+        viewModelScope.launch(dispatcher) { saveNow() }
+    }
+
+    /** As [persistNow], but returns when it is stored. */
+    suspend fun saveNow() {
         val store = stateStore ?: return
-        if (!_isRestored.value) return
-        val snapshot = _uiState.value.toPersistedState()
-        viewModelScope.launch(dispatcher) { store.save(snapshot) }
+        if (_isRestored.value) {
+            store.save(_uiState.value.toPersistedState())
+        }
     }
 
     private fun observeSettings() {
@@ -435,14 +440,15 @@ class StopwatchViewModel(
     fun applyRemoteAction(type: SessionEvent.Type, id: String, atNanos: Long) {
         val watch = _uiState.value.watch(id) ?: return
         val age = (timeProvider.currentTimeNanos() - atNanos).nanoseconds
-        if (isOutdated(type, watch, age)) {
+        if (isOutdated(type, watch)) {
             Diag.i(TAG) { "Remote $type $id ignored, $age old" }
             return
         }
-        Diag.i(TAG) { "Remote $type $id, $age old" }
+        val applied = if (type == SessionEvent.Type.RESET_FULL && age > MAX_DELETE_AGE) SessionEvent.Type.RESET else type
+        Diag.i(TAG) { "Remote $type $id, $age old, applied as $applied" }
         val atMillis = timeProvider.currentTimeMillis() - age.inWholeMilliseconds
-        if (!recordInSession(type, listOf(id), atNanos, atMillis)) {
-            updateWatch(id) { it.withRemoteAction(type, atNanos, atMillis) }
+        if (!recordInSession(applied, listOf(id), atNanos, atMillis)) {
+            updateWatch(id) { it.withRemoteAction(applied, atNanos, atMillis) }
         }
         checkTicker()
     }
@@ -466,9 +472,8 @@ class StopwatchViewModel(
         }
     }
 
-    private fun isOutdated(type: SessionEvent.Type, watch: StopwatchItem, age: Duration): Boolean = when (type) {
-        SessionEvent.Type.RESET -> watch.isRunning
-        SessionEvent.Type.RESET_FULL -> watch.isRunning || age > MAX_DELETE_AGE
+    private fun isOutdated(type: SessionEvent.Type, watch: StopwatchItem): Boolean = when (type) {
+        SessionEvent.Type.RESET, SessionEvent.Type.RESET_FULL -> watch.isRunning
         else -> false
     }
 

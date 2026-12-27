@@ -26,6 +26,12 @@ class RemoteHost(
         suspend fun add(watch: NewWatch)
 
         suspend fun remove(watch: RemovedWatch)
+
+        /**
+         * Returns when the last change is stored. Only then it counts as handled: the remote does
+         * not send it again.
+         */
+        suspend fun save()
     }
 
     /** The last handled action per remote; must survive an app restart. */
@@ -41,7 +47,14 @@ class RemoteHost(
     fun answer(request: RemoteMessage.SyncRequest, receivedAtNanos: Long) =
         RemoteMessage.SyncResponse(request.seq, request.t1, receivedAtNanos, clock(), bootCount())
 
-    /** Applies the new ones of [message]; null if there is nothing to confirm. */
+    /**
+     * Applies the new ones of [message]; null if there is nothing to confirm. Each is stored before
+     * the next: if the app is killed in between, only the last one is applied again. That is better
+     * than losing it, and a start or stop applied twice changes nothing.
+     *
+     * Times on the clock of another boot of this phone are not confirmed. The remote learns about
+     * the reboot from the state in the answer, converts them again and sends them once more.
+     */
     suspend fun handle(message: RemoteMessage.Actions): RemoteMessage.Ack? = actionMutex.withLock {
         val steps = steps(message)
         val deviceId = steps.firstOrNull()?.deviceId ?: return null
@@ -54,7 +67,12 @@ class RemoteHost(
             if (step is Step.Timing && step.event.hostTimeNanos == null) {
                 break
             }
-            perform(step, isSameBoot = message.hostBoot == bootCount())
+            if (step is Step.Timing && message.hostBoot != bootCount()) {
+                Diag.i(TAG) { "Remote actions from before a reboot, to be converted again" }
+                return RemoteMessage.Ack(lastSeq ?: NOTHING_HANDLED)
+            }
+            perform(step)
+            target.save()
             handled.save(deviceId, step.seq)
             lastSeq = step.seq
         }
@@ -89,22 +107,20 @@ class RemoteHost(
         return (timing + adding + removing).sortedBy { it.seq }
     }
 
-    private suspend fun perform(step: Step, isSameBoot: Boolean) {
+    private suspend fun perform(step: Step) {
         when (step) {
             is Step.Adding -> target.add(step.watch)
             is Step.Removing -> target.remove(step.watch)
-            is Step.Timing -> {
-                val hostTime = step.event.hostTimeNanos
-                if (isSameBoot && hostTime != null) {
-                    target.apply(step.event.type, step.event.watchId, minOf(hostTime, clock()))
-                } else {
-                    Diag.i(TAG) { "Remote ${step.event.type} from before a reboot dropped" }
-                }
+            is Step.Timing -> step.event.hostTimeNanos?.let { hostTime ->
+                target.apply(step.event.type, step.event.watchId, minOf(hostTime, clock()))
             }
         }
     }
 
     private companion object {
         const val TAG = "RemoteHost"
+
+        /** Remotes number their actions from 1. */
+        const val NOTHING_HANDLED = 0L
     }
 }

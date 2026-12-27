@@ -66,9 +66,24 @@ class RemoteActionsTest {
         time.advanceTimeBy(60 * second)
 
         viewModel.applyRemoteAction(Type.RESET_FULL, watch.id, 125 * second) // 55 s ago
-        assertEquals(1, watch.runs.size)
+        assertEquals(1, watch.effectiveRuns.size)
+        assertEquals(0L, watch.getElapsedNanos())
         viewModel.applyRemoteAction(Type.RESET_FULL, watch.id, 175 * second) // 5 s ago
         assertTrue(watch.runs.isEmpty())
+    }
+
+    @Test
+    fun newRunAfterALateDelete_startsAtZero() {
+        viewModel.startStopwatch(watch.id)
+        time.advanceTimeBy(20 * second)
+        viewModel.pauseStopwatch(watch.id)
+        time.advanceTimeBy(100 * second)
+
+        viewModel.applyRemoteAction(Type.RESET_FULL, watch.id, 125 * second)
+        viewModel.applyRemoteAction(Type.START, watch.id, 130 * second)
+        assertTrue(watch.isRunning)
+        assertEquals(130 * second, watch.activeRun!!.startTimeNanos)
+        assertEquals(2, watch.effectiveRuns.size)
     }
 
     @Test

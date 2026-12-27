@@ -23,6 +23,7 @@ class RemoteHostTest {
     private val applied = mutableListOf<Pair<Type, Long>>()
     private val added = mutableListOf<String>()
     private val handled = MemoryHandled()
+    private val handledWhenSaving = mutableListOf<Long?>()
     private var boot = 7
 
     private fun host() = RemoteHost(
@@ -37,6 +38,10 @@ class RemoteHostTest {
 
             override suspend fun remove(watch: RemovedWatch) {
                 added -= watch.id
+            }
+
+            override suspend fun save() {
+                handledWhenSaving += handled.seqs["watch"]
             }
         },
         handled = handled,
@@ -103,10 +108,28 @@ class RemoteHostTest {
     }
 
     @Test
-    fun actionsFromBeforeAPhoneReboot_areDropped_butConfirmed() = runTest {
+    fun actionsFromBeforeAPhoneReboot_areNotConfirmed_untilConvertedAgain() = runTest {
+        host().handle(actions(event(1, Type.START, 100)))
         boot = 8
-        assertEquals(RemoteMessage.Ack(1), host().handle(actions(event(1, Type.LAP, 100))))
+        val lap = event(2, Type.LAP, 200)
+        assertEquals(RemoteMessage.Ack(1), host().handle(actions(lap)))
+        assertEquals(1, applied.size)
+        assertEquals(RemoteMessage.Ack(2), host().handle(RemoteMessage.Actions(listOf(lap), hostBoot = 8)))
+        assertEquals(2, applied.size)
+    }
+
+    @Test
+    fun firstActionFromBeforeAReboot_isAnsweredToo_soTheRemoteLearnsOfIt() = runTest {
+        boot = 8
+        assertEquals(RemoteMessage.Ack(0), host().handle(actions(event(1, Type.START, 100))))
         assertEquals(emptyList<Pair<Type, Long>>(), applied)
+    }
+
+    @Test
+    fun eachAction_isStored_beforeItCountsAsHandled() = runTest {
+        host().handle(actions(event(1, Type.START, 100), event(2, Type.LAP, 200)))
+        assertEquals(listOf(null, 1L), handledWhenSaving)
+        assertEquals(2L, handled.seqs["watch"])
     }
 
     @Test
