@@ -61,6 +61,8 @@
     <string name="setting_keep_screen_on">Bildschirm anlassen</string>
     <string name="setting_keep_screen_on_desc">Bildschirm während aktiver Zeitmessung nicht ausschalten</string>
     <string name="setting_time_precision">Ergebnis- &amp; Runden-Genauigkeit</string>
+    <string name="setting_lap_hold">Rundenzeit stehen lassen</string>
+    <string name="seconds_short">%1$d s</string>
 
     <!-- Precision Options -->
     <string name="precision_tenths">Zehntel (0,1s)</string>
@@ -209,9 +211,6 @@
     <string name="diagnostics_crash_text">Coach Stopwatch wurde durch einen Absturz beendet oder hat nicht mehr reagiert. Möchtest du einen Bericht senden? Du wählst, wie er verschickt wird; er enthält keine Namen von Athleten.</string>
     <string name="diagnostics_crash_send">Bericht senden</string>
     <string name="diagnostics_crash_dismiss">Nicht jetzt</string>
-    <string name="setting_shared_watches">Gemeinsame Stoppuhren</string>
-    <string name="setting_shared_watches_desc">Mit anderen Geräten gemeinsam messen (z. B. an verschiedenen Punkten der Bahn). Zeigt die Bedienung zum Hosten und Beitreten; WLAN oder Geräte in der Nähe werden nur genutzt, solange Stoppuhren geteilt werden</string>
-    <string name="btn_shared_host_join">Verbindung…</string>
     <string name="a11y_action_full_reset">Vollständig zurücksetzen (Verlauf löschen)</string>
     <string name="a11y_action_start_and_name_run">Starten und Lauf benennen</string>
     <plurals name="dialog_batch_add_confirm">

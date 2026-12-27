@@ -160,10 +160,14 @@ fun rememberNow(ticking: Boolean, untilNextChange: (nowNanos: Long) -> Duration)
 }
 
 /**
- * When the times of [timing] look different next. Their digits change at different moments; as long
+ * When the times of [timing] look different next: after a lap at the end of [lapHold]. Their digits change at different moments; as long
  * as the lap shows tenths, its moments are enough for both, instead of redrawing twice as often.
  */
-fun untilNextChange(timing: RemoteWatch, nowNanos: Long, precision: AppPrecision): Duration {
+fun untilNextChange(timing: RemoteWatch, nowNanos: Long, precision: AppPrecision, lapHold: Duration): Duration {
+    val holdLeft = timing.lapHoldLeft(nowNanos, lapHold)
+    if (holdLeft > Duration.ZERO) {
+        return holdLeft + 1.milliseconds
+    }
     val lapNanos = timing.lapTimeAt(nowNanos)
     val untilLapChange = untilNextChange(lapNanos, precision)
     if (precision.whileRunning(lapNanos / 1_000_000L) != AppPrecision.SECONDS) {

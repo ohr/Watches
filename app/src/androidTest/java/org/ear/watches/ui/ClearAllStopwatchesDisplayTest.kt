@@ -64,7 +64,6 @@ class ClearAllStopwatchesDisplayTest {
                 onStopAll = {},
                 onResetAll = {},
                 onFullResetAll = {},
-                onBatchAdd = {},
                 onOpenDetails = {},
                 onOpenSettings = {},
                 onOpenHelp = {},

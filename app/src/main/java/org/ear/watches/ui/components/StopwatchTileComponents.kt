@@ -20,11 +20,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -597,7 +597,7 @@ private fun TileStartStopButton(
     if (watch.isRunning) {
         TileActionButton(
             text = stringResource(R.string.btn_stop),
-            icon = Icons.Default.Pause,
+            icon = Icons.Default.Stop,
             style = TileButtonStyle.TONAL,
             modifier = pressModifier
         )
@@ -619,7 +619,7 @@ private fun TileLapButton(
 ) {
     TileActionButton(
         text = stringResource(R.string.btn_lap),
-        icon = Icons.Default.Flag,
+        icon = Icons.Default.Timer,
         style = TileButtonStyle.FILLED,
         modifier = modifier.lapGesture(watch, onLap)
     )

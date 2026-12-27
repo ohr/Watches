@@ -74,7 +74,7 @@ import org.ear.watches.data.model.StopwatchFilePayload
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.model.StopwatchUiState
 import org.ear.watches.session.SharedSessionController
-import org.ear.watches.ui.components.AddWatchButton
+import org.ear.watches.ui.components.AddWatchButtons
 import org.ear.watches.ui.dialogs.AllStopwatchesDetailModal
 import org.ear.watches.ui.components.GlobalControlBar
 import org.ear.watches.ui.components.SharedWatchesBanner
@@ -95,6 +95,7 @@ import org.ear.watches.ui.viewmodel.StopwatchViewModel
 import org.ear.watches.util.FeedbackManager
 import org.ear.watches.util.RaceResultsFormatter
 import org.ear.watches.util.ShareHelper
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The root Jetpack Compose screen that orchestrates the layout of the application.
@@ -130,7 +131,7 @@ fun MainStopwatchScreen(
                 onImport = { importLauncher.launch(IMPORT_MIME_TYPES) }
             )
         },
-        floatingActionButton = { AddWatchButton(uiState, onAddWatch) }
+        floatingActionButton = { AddWatchButtons(uiState, onAddWatch, onBatchAdd = { dialogs.batchAdd = true }) }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -244,10 +245,10 @@ private fun TopBar(
                 viewModel.resetAllFull()
                 feedback.reset()
             },
-            onBatchAdd = { dialogs.batchAdd = true },
             onOpenDetails = { dialogs.allDetails = true },
             onClearAll = { dialogs.clearAll = true },
             onImportWatches = onImport,
+            onOpenSharedWatches = { dialogs.sharedWatches = true },
             onOpenSettings = { dialogs.settings = true },
             onOpenHelp = { dialogs.help = true },
             onOpenAbout = { dialogs.about = true },
@@ -299,7 +300,7 @@ private fun EmptyState(canEditWatches: Boolean, onAddWatch: () -> Unit, onBatchA
             )
             if (canEditWatches) {
                 Spacer(modifier = Modifier.height(32.dp))
-                AddWatchButtons(onAddWatch, onBatchAdd)
+                EmptyStateButtons(onAddWatch, onBatchAdd)
             }
         }
     }
@@ -342,7 +343,7 @@ private fun AppIconBadge() {
 }
 
 @Composable
-private fun AddWatchButtons(onAddWatch: () -> Unit, onBatchAdd: () -> Unit) {
+private fun EmptyStateButtons(onAddWatch: () -> Unit, onBatchAdd: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -439,7 +440,7 @@ private fun StopwatchGrid(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Adaptive(minSize = 340.dp),
-        // At the bottom room for the floating "Add watch" button, so it never covers a tile.
+        // At the bottom room for the floating "Add" buttons, so they never cover a tile.
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(tileSpacing(settings)),
         verticalArrangement = Arrangement.spacedBy(tileSpacing(settings)),
@@ -456,6 +457,7 @@ private fun StopwatchGrid(
                 watch = watch,
                 isFocused = watch.id == uiState.activeFocusedWatchId,
                 timePrecision = settings.timePrecision,
+                lapHold = settings.lapHoldSeconds.seconds,
                 tickerFlow = viewModel.tickerFlow,
                 autoSortOption = settings.autoSortOption,
                 onStart = actions.onStart,
@@ -567,11 +569,9 @@ private fun MainScreenDialogs(uiState: StopwatchUiState, viewModel: StopwatchVie
         SettingsDialogHost(uiState, viewModel, dialogs)
     }
     UnexpectedExitPrompt()
-    if (uiState.settings.sharedWatchesEnabled) {
-        EndedByHostNotice(application().sharedSession)
-        if (dialogs.sharedWatches) {
-            SharedWatchesDialogHost(uiState, viewModel, onDismiss = { dialogs.sharedWatches = false })
-        }
+    EndedByHostNotice(application().sharedSession)
+    if (dialogs.sharedWatches) {
+        SharedWatchesDialogHost(uiState, viewModel, onDismiss = { dialogs.sharedWatches = false })
     }
     if (dialogs.help || uiState.showHelpDialog) {
         HelpDialog(
@@ -712,11 +712,6 @@ private fun SettingsDialogHost(uiState: StopwatchUiState, viewModel: StopwatchVi
         onToggleKeepScreenOn = { viewModel.toggleKeepScreenOn() },
         onToggleRunningNotification = { viewModel.toggleRunningNotification() },
         onToggleProminentNotification = { viewModel.toggleProminentRunningNotification() },
-        onToggleSharedWatches = { viewModel.toggleSharedWatches() },
-        onOpenSharedWatches = {
-            dialogs.settings = false
-            dialogs.sharedWatches = true
-        },
         onToggleDiagnosticLog = { viewModel.toggleDiagnosticLog() },
         hasDiagnosticData = hasDiagnosticData,
         onSendDiagnostics = { application.diagnostics.shareReport(context, application.diagnosticInfo()) },
@@ -727,6 +722,7 @@ private fun SettingsDialogHost(uiState: StopwatchUiState, viewModel: StopwatchVi
         },
         onToggleDynamicColor = { viewModel.toggleDynamicColor() },
         onSetPrecision = { viewModel.setPrecision(it) },
+        onSetLapHoldSeconds = { viewModel.setLapHoldSeconds(it) },
         onLanguageSelected = { viewModel.setLanguage(it) },
         onSetThemeMode = { viewModel.setThemeMode(it) },
         onSetFontSizeScale = { viewModel.setFontSizeScale(it) },

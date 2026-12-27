@@ -49,6 +49,7 @@ import org.ear.watches.data.model.AppLanguage
 import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.AppSettings
 import org.ear.watches.data.model.AppThemeMode
+import org.ear.watches.data.model.LapHold
 import org.ear.watches.ui.theme.WatchesTheme
 
 /**
@@ -65,14 +66,13 @@ fun SettingsDialog(
     onToggleKeepScreenOn: () -> Unit = {},
     onToggleRunningNotification: () -> Unit = {},
     onToggleProminentNotification: () -> Unit = {},
-    onToggleSharedWatches: () -> Unit = {},
-    onOpenSharedWatches: () -> Unit = {},
     onToggleDiagnosticLog: () -> Unit = {},
     hasDiagnosticData: Boolean = false,
     onSendDiagnostics: () -> Unit = {},
     onClearDiagnostics: () -> Unit = {},
     onToggleDynamicColor: () -> Unit = {},
     onSetPrecision: (AppPrecision) -> Unit,
+    onSetLapHoldSeconds: (Int) -> Unit = {},
     onSetLanguage: (AppLanguage) -> Unit = {},
     onLanguageSelected: (AppLanguage) -> Unit = onSetLanguage,
     onSetThemeMode: (AppThemeMode) -> Unit = {},
@@ -106,6 +106,15 @@ fun SettingsDialog(
                             options = AppPrecision.entries,
                             optionLabel = { precisionLabel(it) },
                             onOptionSelected = onSetPrecision
+                        )
+
+                        // How long a lap just taken shows
+                        SettingDropdown(
+                            label = stringResource(R.string.setting_lap_hold),
+                            selectedLabel = stringResource(R.string.seconds_short, settings.lapHoldSeconds),
+                            options = LapHold.SECONDS_OPTIONS,
+                            optionLabel = { stringResource(R.string.seconds_short, it) },
+                            onOptionSelected = onSetLapHoldSeconds
                         )
 
                         // 2. Theme Mode Dropdown
@@ -220,25 +229,6 @@ fun SettingsDialog(
                                 onToggle = onToggleProminentNotification,
                                 modifier = Modifier.padding(start = 16.dp)
                             )
-                        }
-
-                        HorizontalDivider()
-
-                        // Shared watches (multi-device sessions); hides all session controls when off
-                        SettingSwitchRow(
-                            title = stringResource(R.string.setting_shared_watches),
-                            description = stringResource(R.string.setting_shared_watches_desc),
-                            checked = settings.sharedWatchesEnabled,
-                            onToggle = onToggleSharedWatches
-                        )
-                        if (settings.sharedWatchesEnabled) {
-                            OutlinedButton(
-                                onClick = onOpenSharedWatches,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(stringResource(R.string.btn_shared_host_join))
-                            }
                         }
 
                         HorizontalDivider()

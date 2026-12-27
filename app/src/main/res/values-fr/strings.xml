@@ -61,6 +61,8 @@
     <string name="setting_keep_screen_on">Garder l\'écran allumé</string>
     <string name="setting_keep_screen_on_desc">Empêcher la mise en veille pendant le chrono</string>
     <string name="setting_time_precision">Précision résultat &amp; tour</string>
+    <string name="setting_lap_hold">Figer le temps au tour</string>
+    <string name="seconds_short">%1$d s</string>
 
     <!-- Precision Options -->
     <string name="precision_tenths">Dixièmes (0,1s)</string>
@@ -209,9 +211,6 @@
     <string name="diagnostics_crash_text">Coach Stopwatch a été fermé par un plantage ou parce qu\'il ne répondait plus. Voulez-vous envoyer un rapport ? Vous choisissez comment l\'envoyer ; il ne contient aucun nom d\'athlète.</string>
     <string name="diagnostics_crash_send">Envoyer le rapport</string>
     <string name="diagnostics_crash_dismiss">Plus tard</string>
-    <string name="setting_shared_watches">Chronos partagés</string>
-    <string name="setting_shared_watches_desc">Chronométrer avec d\'autres appareils (par exemple à différents points de la piste). Affiche les commandes pour héberger et rejoindre ; le Wi-Fi ou les appareils à proximité ne sont utilisés que lorsque les chronos sont partagés</string>
-    <string name="btn_shared_host_join">Héberger ou rejoindre…</string>
     <string name="a11y_action_full_reset">Réinitialisation complète (effacer l\'historique)</string>
     <string name="a11y_action_start_and_name_run">Démarrer et nommer la course</string>
     <plurals name="dialog_batch_add_confirm">

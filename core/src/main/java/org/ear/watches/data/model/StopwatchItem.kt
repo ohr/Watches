@@ -3,6 +3,7 @@ package org.ear.watches.data.model
 import androidx.compose.runtime.Stable
 import kotlinx.serialization.Serializable
 import java.util.UUID
+import kotlin.time.Duration
 
 /**
  * Represents a single stopwatch instance containing its core configuration, current state,
@@ -159,6 +160,10 @@ data class StopwatchItem(
         val lastLapTotal = lastLap?.totalTimeMillis ?: 0L
         return (getElapsedMillis(nowNanos) - lastLapTotal).coerceAtLeast(0L)
     }
+
+    /** The lap just taken, for [hold] after it (see [LapHold]); null if the running times show. */
+    fun heldLap(nowNanos: Long, hold: Duration): LapRecord? =
+        lastLap?.takeIf { isRunning && getMillisSinceLastLap(nowNanos) < hold.inWholeMilliseconds }
 
     /**
      * Calculates the predictive timestamp (in nanoseconds) for the next lap completion based on average lap duration.

@@ -112,8 +112,7 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
         SessionPermissions.wifi() + if (nearbyTransport != null) SessionPermissions.nearby(discovering = joining) else emptyList()
 
     /**
-     * Shared multi-device sessions. Created on first use only, i.e. never while the
-     * "Shared watches" setting is off.
+     * Shared multi-device sessions. Uses no network until this device hosts or joins.
      */
     val sharedSession: SharedSessionController by sharedSessionLazy
 
@@ -218,21 +217,9 @@ class WatchesApplication : Application(), ViewModelStoreOwner {
         // are back: restoring them must not overwrite the session's newer state.
         sessionScope.launch {
             viewModel.isRestored.first { it }
-            if (SettingsRepository(this@WatchesApplication).settingsFlow.first().sharedWatchesEnabled) {
-                sharedSession.restore()
-            } else {
-                FileSessionStore(this@WatchesApplication).clear()
-            }
+            sharedSession.restore()
         }
         watchRemote.startIfUsedBefore()
-        // Switching "Shared watches" off ends any session.
-        viewModel.viewModelScope.launch {
-            viewModel.uiState
-                .map { it.settings.sharedWatchesEnabled }
-                .distinctUntilChanged()
-                .filter { enabled -> !enabled }
-                .collect { if (sharedSessionLazy.isInitialized()) sharedSession.shutdown() }
-        }
     }
 
     private companion object {

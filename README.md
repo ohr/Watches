@@ -29,7 +29,7 @@ In fast-paced race environments, coaches need to measure precise timing for mult
 
 ## Shared Watches
 
-Off by default; switch on "Shared watches" in the settings. When off, no session controls are shown and no network or nearby-device features are used.
+Open "Shared watches" in the ⋮ menu to host or join. Network and nearby-device features are only used while watches are shared.
 
 - **Hosting and joining**: One device starts the connection as host and shows a code; the others join with that code. The code itself is never sent: the host advertises only a hash of it, host and client prove to each other that they know the code, and everything after that is encrypted (key exchange bound to the code), over Wi-Fi as well as Nearby. Data from other devices is checked and bounded (sizes, counts, text), and a device can only record times under its own name. Each device enters a station name (e.g. "Start", "200 m"), which is recorded with every time it takes. Joining replaces the client's watches with the host's.
 - **Who may do what**: Every device may start, stop and take laps; when two devices start or stop the same watch, the earliest action wins. Only the host adds, edits or removes watches.

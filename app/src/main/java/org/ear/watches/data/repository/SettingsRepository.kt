@@ -69,6 +69,8 @@ class SettingsRepository(
 
     suspend fun setTimePrecision(precision: AppPrecision) = updateSettings { it.copy(timePrecision = precision) }
 
+    suspend fun setLapHoldSeconds(seconds: Int) = updateSettings { it.copy(lapHoldSeconds = seconds) }
+
     suspend fun setAutoSortOption(option: AppAutoSortOption) = updateSettings { it.copy(autoSortOption = option) }
 
     suspend fun setKeepScreenOnWhileRunning(enabled: Boolean) =
@@ -84,9 +86,6 @@ class SettingsRepository(
         updateSettings { it.copy(diagnosticLogEnabled = enabled) }
 
     suspend fun setStationName(name: String) = updateSettings { it.copy(stationName = name.trim()) }
-
-    suspend fun setSharedWatchesEnabled(enabled: Boolean) =
-        updateSettings { it.copy(sharedWatchesEnabled = enabled) }
 
     suspend fun setUseDynamicColor(enabled: Boolean) = updateSettings { it.copy(useDynamicColor = enabled) }
 

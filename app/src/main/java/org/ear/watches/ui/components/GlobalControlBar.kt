@@ -15,11 +15,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -48,11 +49,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -72,7 +76,7 @@ private object GlobalControlBarDefaults {
 /**
  * The top of the main screen: the app bar (settings, and the less frequent actions behind ⋮) and,
  * when there are watches, a summary line with the actions for all watches (start, stop, reset).
- * Adding a single watch is the [AddWatchButton] below the list.
+ * Adding watches is done with the [AddWatchButtons] below the list.
  */
 @Composable
 fun GlobalControlBar(
@@ -81,7 +85,6 @@ fun GlobalControlBar(
     onStopAll: () -> Unit,
     onResetAll: () -> Unit,
     onFullResetAll: () -> Unit,
-    onBatchAdd: () -> Unit,
     onOpenDetails: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
@@ -90,6 +93,7 @@ fun GlobalControlBar(
     onNameAllRuns: () -> Unit = {},
     onImportWatches: () -> Unit = {},
     onClearAll: () -> Unit = {},
+    onOpenSharedWatches: () -> Unit = {},
     onToggleCompactTiles: () -> Unit = {}
 ) {
     val hasWatches = uiState.stopwatches.isNotEmpty()
@@ -105,9 +109,9 @@ fun GlobalControlBar(
                 detailsEnabled = hasWatches,
                 // Shared watches: clients may not change the list, and an import would replace
                 // the shared watches.
-                onBatchAdd = onBatchAdd.takeIf { uiState.canEditWatches },
                 onImportWatches = onImportWatches.takeIf { uiState.canImport },
                 importEnabled = allStopped,
+                onOpenSharedWatches = onOpenSharedWatches,
                 onClearAll = onClearAll.takeIf { uiState.canEditWatches },
                 clearAllEnabled = hasWatches && allStopped,
                 onOpenHelp = onOpenHelp,
@@ -132,9 +136,9 @@ fun GlobalControlBar(
 private class MainMenuActions(
     val onOpenDetails: () -> Unit,
     val detailsEnabled: Boolean,
-    val onBatchAdd: (() -> Unit)?,
     val onImportWatches: (() -> Unit)?,
     val importEnabled: Boolean,
+    val onOpenSharedWatches: () -> Unit,
     val onClearAll: (() -> Unit)?,
     val clearAllEnabled: Boolean,
     val onOpenHelp: () -> Unit,
@@ -204,12 +208,6 @@ private fun MainMenu(actions: MainMenuActions) {
                 onClick = close(actions.onOpenDetails),
                 enabled = actions.detailsEnabled
             )
-            actions.onBatchAdd?.let { onBatchAdd ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_batch_add)) },
-                    onClick = close(onBatchAdd)
-                )
-            }
             actions.onImportWatches?.let { onImport ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.action_import)) },
@@ -217,6 +215,10 @@ private fun MainMenu(actions: MainMenuActions) {
                     enabled = actions.importEnabled
                 )
             }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.shared_title)) },
+                onClick = close(actions.onOpenSharedWatches)
+            )
             actions.onClearAll?.let { onClearAll ->
                 ClearAllMenuItem(enabled = actions.clearAllEnabled, onClick = close(onClearAll))
             }
@@ -316,7 +318,7 @@ private fun GlobalStartStopButton(
     if (anyRunning) {
         BarButton(
             text = stringResource(R.string.action_stop_all),
-            icon = Icons.Default.Pause,
+            icon = Icons.Default.Stop,
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = pressModifier
@@ -400,19 +402,66 @@ private fun BarButton(
 }
 
 /**
- * "+ Add watch", floating at the bottom of the screen; not shown where the list cannot be changed
- * (shared watches on a client) or while the list is empty (the empty state has its own buttons).
+ * "Add watch" and "Batch add", floating at the bottom of the screen; not shown where the list cannot
+ * be changed (shared watches on a client) or while the list is empty (the empty state has its own
+ * buttons). Where the labels do not fit next to each other, "Batch add" is only an icon.
  */
 @Composable
-fun AddWatchButton(uiState: StopwatchUiState, onAddWatch: () -> Unit) {
+fun AddWatchButtons(uiState: StopwatchUiState, onAddWatch: () -> Unit, onBatchAdd: () -> Unit) {
     if (!uiState.canEditWatches || uiState.stopwatches.isEmpty()) {
         return
     }
-    val label = stringResource(R.string.action_add_watch)
+    val addLabel = stringResource(R.string.action_add_watch)
+    val batchLabel = stringResource(R.string.action_batch_add)
+    Row(horizontalArrangement = Arrangement.spacedBy(AddButtonDefaults.Spacing)) {
+        AddButton(
+            label = batchLabel,
+            icon = Icons.Default.GroupAdd,
+            onClick = onBatchAdd,
+            expanded = labelsFit(addLabel, batchLabel),
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        )
+        AddButton(
+            label = addLabel,
+            icon = Icons.Default.Add,
+            onClick = onAddWatch,
+            expanded = true,
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
+    }
+}
+
+private object AddButtonDefaults {
+    val Spacing = 8.dp
+
+    /** Icon and paddings of an extended floating button, without its label. */
+    val WidthWithoutLabel = 72.dp
+
+    /** Between the buttons and the edges of the screen, on both sides together. */
+    val ScreenMargins = 32.dp
+}
+
+@Composable
+private fun labelsFit(vararg labels: String): Boolean {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val screenWidth = LocalWindowInfo.current.containerSize.width
+    return with(LocalDensity.current) {
+        val texts = labels.sumOf { measurer.measure(it, style, maxLines = 1).size.width }
+        val rest = AddButtonDefaults.WidthWithoutLabel * labels.size +
+            AddButtonDefaults.Spacing * (labels.size - 1) + AddButtonDefaults.ScreenMargins
+        texts + rest.toPx() <= screenWidth
+    }
+}
+
+@Composable
+private fun AddButton(label: String, icon: ImageVector, onClick: () -> Unit, expanded: Boolean, containerColor: Color) {
     ExtendedFloatingActionButton(
-        onClick = onAddWatch,
-        icon = { Icon(imageVector = Icons.Default.Add, contentDescription = null) },
-        text = { Text(label) },
+        onClick = onClick,
+        expanded = expanded,
+        icon = { Icon(imageVector = icon, contentDescription = null) },
+        text = { Text(label, maxLines = 1) },
+        containerColor = containerColor,
         // The button does not expose its text to accessibility services by itself.
         modifier = Modifier.semantics { contentDescription = label }
     )
@@ -430,7 +479,6 @@ fun GlobalControlBarPreview() {
             onStopAll = {},
             onResetAll = {},
             onFullResetAll = {},
-            onBatchAdd = {},
             onOpenDetails = {},
             onOpenSettings = {},
             onOpenHelp = {},

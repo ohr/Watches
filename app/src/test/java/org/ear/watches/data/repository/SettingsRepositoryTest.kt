@@ -91,6 +91,13 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun setLapHoldSeconds_isStored() = testScope.runTest {
+        assertEquals(2, repository.settingsFlow.first().lapHoldSeconds)
+        repository.setLapHoldSeconds(0)
+        assertEquals(0, repository.settingsFlow.first().lapHoldSeconds)
+    }
+
+    @Test
     fun setTimePrecision_updatesDataStoreAndFlow() = testScope.runTest {
         repository.setTimePrecision(AppPrecision.HUNDREDTHS)
         val settings = repository.settingsFlow.first()

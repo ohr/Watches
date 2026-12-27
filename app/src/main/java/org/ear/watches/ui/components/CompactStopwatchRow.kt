@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -69,6 +69,7 @@ internal fun CompactStopwatchRow(
     isFocused: Boolean,
     formattedTime: () -> String,
     showCurrentLapTime: Boolean,
+    shownLapNumber: Int,
     onToggleLapDisplay: () -> Unit,
     timePrecision: AppPrecision,
     subsecondSeparator: String,
@@ -89,6 +90,7 @@ internal fun CompactStopwatchRow(
             CompactLapInfo(
                 watch = watch,
                 showCurrentLapTime = showCurrentLapTime,
+                shownLapNumber = shownLapNumber,
                 timePrecision = timePrecision,
                 subsecondSeparator = subsecondSeparator
             )
@@ -150,12 +152,13 @@ private fun NameWithMenu(watch: StopwatchItem, isFocused: Boolean, menu: WatchMe
 
 /**
  * Under the name: the last lap and its time; "Lap n" in the primary color
- * while the time shows the lap in progress. Empty (but keeping its height) before the first lap.
+ * while the time shows the lap in progress (or the one just taken). Empty (but keeping its height) before the first lap.
  */
 @Composable
 private fun CompactLapInfo(
     watch: StopwatchItem,
     showCurrentLapTime: Boolean,
+    shownLapNumber: Int,
     timePrecision: AppPrecision,
     subsecondSeparator: String
 ) {
@@ -163,7 +166,7 @@ private fun CompactLapInfo(
     val lastLap = watch.lastLap
     when {
         showCurrentLapTime -> Text(
-            text = stringResource(R.string.label_lap_in_progress, watch.currentLapNumber),
+            text = stringResource(R.string.label_lap_in_progress, shownLapNumber),
             style = style,
             color = MaterialTheme.colorScheme.primary
         )
@@ -192,14 +195,14 @@ private fun CompactButtons(watch: StopwatchItem, timing: TimingActions) {
         if (watch.isRunning) {
             TileIconButton(
                 label = stringResource(R.string.btn_stop),
-                icon = Icons.Default.Pause,
+                icon = Icons.Default.Stop,
                 style = TileButtonStyle.TONAL,
                 size = CompactRowDefaults.SecondaryButtonSize,
                 modifier = startStop
             )
             TileIconButton(
                 label = stringResource(R.string.btn_lap),
-                icon = Icons.Default.Flag,
+                icon = Icons.Default.Timer,
                 style = TileButtonStyle.FILLED,
                 size = CompactRowDefaults.MainButtonSize,
                 modifier = Modifier.lapGesture(watch, timing.onLap)

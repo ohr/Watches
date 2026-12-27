@@ -639,14 +639,6 @@ class StopwatchViewModel(
         }
     }
 
-    fun toggleSharedWatches() {
-        val enabled = !_uiState.value.settings.sharedWatchesEnabled
-        _uiState.update { it.withSettings { copy(sharedWatchesEnabled = enabled) } }
-        viewModelScope.launch(dispatcher) {
-            settingsRepository?.setSharedWatchesEnabled(enabled)
-        }
-    }
-
     fun toggleDynamicColor() {
         val newValue = !_uiState.value.settings.useDynamicColor
         setUseDynamicColor(newValue)
@@ -670,6 +662,13 @@ class StopwatchViewModel(
         _uiState.update { it.withSettings { copy(timePrecision = precision) } }
         viewModelScope.launch(dispatcher) {
             settingsRepository?.setTimePrecision(precision)
+        }
+    }
+
+    fun setLapHoldSeconds(seconds: Int) {
+        _uiState.update { it.withSettings { copy(lapHoldSeconds = seconds) } }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository?.setLapHoldSeconds(seconds)
         }
     }
 

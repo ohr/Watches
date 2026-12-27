@@ -14,7 +14,7 @@ import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.data.model.SessionUiInfo
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.model.StopwatchUiState
-import org.ear.watches.ui.components.AddWatchButton
+import org.ear.watches.ui.components.AddWatchButtons
 import org.ear.watches.ui.components.GlobalControlBar
 import org.ear.watches.ui.components.StopwatchTile
 import org.junit.Assert.assertEquals
@@ -40,11 +40,11 @@ class SharedWatchesClientControlsTest {
                 GlobalControlBar(
                     uiState = uiState,
                     onStartAll = {}, onStopAll = {}, onResetAll = {}, onFullResetAll = {},
-                    onBatchAdd = {}, onOpenDetails = {},
+                    onOpenDetails = {},
                     onOpenSettings = {}, onOpenHelp = {}, onOpenAbout = {},
                     onImportWatches = {}, onClearAll = {}
                 )
-                AddWatchButton(uiState = uiState, onAddWatch = {})
+                AddWatchButtons(uiState = uiState, onAddWatch = {}, onBatchAdd = {})
             }
         }
         compose.onNodeWithContentDescription(context.getString(R.string.cd_more_actions)).performClick()
@@ -63,7 +63,7 @@ class SharedWatchesClientControlsTest {
         assertEquals(0, countByText(R.string.action_import))
         assertEquals(0, countByText(R.string.action_clear_all))
         assertEquals(0, countByDescription(R.string.action_add_watch))
-        assertEquals(0, countByText(R.string.action_batch_add))
+        assertEquals(0, countByDescription(R.string.action_batch_add))
         assertEquals(1, countByText(R.string.action_start_all))
         assertEquals(1, countByText(R.string.menu_details))
     }
@@ -73,6 +73,7 @@ class SharedWatchesClientControlsTest {
         setControlBar(SessionUiInfo(isHost = true))
 
         assertEquals(1, countByText(R.string.action_clear_all))
+        assertEquals(1, countByDescription(R.string.action_batch_add))
         assertEquals(1, countByDescription(R.string.action_add_watch))
         assertEquals(0, countByText(R.string.action_import))
     }

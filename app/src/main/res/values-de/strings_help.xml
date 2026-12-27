@@ -30,7 +30,7 @@
     <string name="help_share_desc">Ergebnisse als Text (Messenger) oder als .csv-Tabelle (Excel, Google Sheets) teilen, oder alle Uhren als Sicherungsdatei. „Importieren“ stellt eine Sicherung wieder her (ersetzen oder hinzufügen).</string>
     <string name="help_section_shared">Gemeinsame Stoppuhren</string>
     <string name="help_shared_title">Gemeinsam messen</string>
-    <string name="help_shared_desc">Mehrere Geräte stoppen dieselben Athleten, z. B. am Start und im Ziel. In den Einstellungen „Gemeinsame Stoppuhren“ einschalten, dann „Verbindung…“ öffnen.</string>
+    <string name="help_shared_desc">Mehrere Geräte stoppen dieselben Athleten, z. B. am Start und im Ziel. Dazu „Gemeinsame Stoppuhren“ im Menü ⋮ öffnen.</string>
     <string name="help_host_title">Host &amp; Beitreten</string>
     <string name="help_host_desc">Ein Gerät startet als Host und zeigt einen Code, die anderen geben ihn ein und treten bei. Beim Beitreten werden die Uhren des Geräts durch die des Hosts ersetzt. Nur der Host verwaltet die Athleten; jedes Gerät kann starten, stoppen und Runden nehmen.</string>
     <string name="help_station_title">Stationsnamen</string>
@@ -41,7 +41,7 @@
     <string name="help_offline_desc">Ein Verbindungsabbruch ist kein Problem: Jedes Gerät erfasst seine Zeiten weiter, sie werden beim Wiederverbinden abgeglichen, auch nach einem Neustart der App. Beendet der Host die Verbindung, behalten alle Geräte ihre Uhren.</string>
     <string name="help_section_settings">Einstellungen</string>
     <string name="help_settings_title">Anzeige &amp; Verhalten</string>
-    <string name="help_settings_desc">Genauigkeit der Ergebnisse und Runden (eine laufende Zeit zeigt höchstens Zehntel, ab 5 Minuten nur noch ganze Sekunden), Design, Textgröße, Sprache, automatische Sortierung, Bildschirm anlassen, Ton, Vibration, Lautstärketasten, Benachrichtigung und gemeinsame Stoppuhren.</string>
+    <string name="help_settings_desc">Genauigkeit der Ergebnisse und Runden (eine laufende Zeit zeigt höchstens Zehntel, ab 5 Minuten nur noch ganze Sekunden), wie lange eine genommene Runde stehen bleibt, Design, Textgröße, Sprache, automatische Sortierung, Bildschirm anlassen, Ton, Vibration, Lautstärketasten und Benachrichtigung.</string>
     <string name="help_diagnostics_title">Diagnose-Protokoll &amp; Berichte</string>
     <string name="help_diagnostics_desc">Zum Testen: Mit „Diagnose-Protokoll“ in den Einstellungen zeichnet die App auf, was sie tut, ohne Namen von Athleten. Nach einem Problem packt „Bericht senden“ das Protokoll mit Geräteangaben zusammen, sodass du es per E-Mail oder Messenger schicken kannst. Ist die App abgestürzt oder hat nicht mehr reagiert, bietet sie beim nächsten Start einen Bericht an. Nichts verlässt das Gerät, solange du es nicht sendest.</string>
 </resources>

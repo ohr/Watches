@@ -32,11 +32,13 @@ import kotlinx.coroutines.flow.StateFlow
 import org.ear.watches.R
 import org.ear.watches.data.model.AppAutoSortOption
 import org.ear.watches.data.model.AppPrecision
+import org.ear.watches.data.model.LapHold
 import org.ear.watches.data.model.LapRecord
 import org.ear.watches.data.model.Run
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.data.util.TimeFormatter
 import org.ear.watches.ui.theme.WatchesTheme
+import kotlin.time.Duration
 
 /**
  * A reusable UI component that displays the state and controls for a single stopwatch.
@@ -65,11 +67,16 @@ fun StopwatchTile(
     minimized: Boolean = false,
     onToggleMinimized: ((String) -> Unit)? = null,
     /** A compact row instead of the wide tile (a minimized watch looks the same in both). */
-    compact: Boolean = false
+    compact: Boolean = false,
+    /** How long a lap just taken shows (see [LapHold]). */
+    lapHold: Duration = Duration.ZERO
 ) {
     var showCurrentLapTime by rememberSaveable { mutableStateOf(false) }
     val subsecondSeparator = stringResource(R.string.subsecond_separator)
-    val formattedTime = rememberFormattedTime(watch, tickerFlow, showCurrentLapTime, timePrecision, subsecondSeparator)
+    val tick = rememberTick(watch, tickerFlow)
+    val formattedTime = rememberFormattedTime(watch, tick, showCurrentLapTime, timePrecision, subsecondSeparator, lapHold)
+    val holdsLap by remember(watch, tick, lapHold) { derivedStateOf { watch.heldLap(tick.value, lapHold) != null } }
+    val shownLapNumber = if (holdsLap) watch.currentRunLaps.size else watch.currentLapNumber
     // Minimized: the time of the current run in the title row, running or stopped (not after a reset).
     val headerTime: (() -> String)? = if (minimized && watch.hasTimeInCurrentRun) {
         { formattedTime.value }
@@ -101,6 +108,7 @@ fun StopwatchTile(
                 isFocused = isFocused,
                 formattedTime = { formattedTime.value },
                 showCurrentLapTime = showCurrentLapTime,
+                shownLapNumber = shownLapNumber,
                 onToggleLapDisplay = { showCurrentLapTime = !showCurrentLapTime },
                 timePrecision = timePrecision,
                 subsecondSeparator = subsecondSeparator,
@@ -140,7 +148,9 @@ fun StopwatchTile(
             Column(modifier = Modifier.padding(end = StopwatchTileDefaults.TilePadding / 2)) {
                 StopwatchTimeDisplay(
                     formattedTime = { formattedTime.value },
-                    secondLine = rememberSecondTimeLine(watch, tickerFlow, showCurrentLapTime, timePrecision, subsecondSeparator),
+                    secondLine = rememberSecondTimeLine(
+                        watch, tick, showCurrentLapTime, shownLapNumber, timePrecision, subsecondSeparator, lapHold
+                    ),
                     recentLaps = watch.recentLaps(StopwatchTileDefaults.RECENT_LAP_COUNT),
                     timePrecision = timePrecision,
                     subsecondSeparator = subsecondSeparator,
@@ -170,16 +180,18 @@ fun StopwatchTile(
 @Composable
 private fun rememberSecondTimeLine(
     watch: StopwatchItem,
-    tickerFlow: StateFlow<Long>,
+    tick: State<Long>,
     showCurrentLapTime: Boolean,
+    shownLapNumber: Int,
     precision: AppPrecision,
-    subsecondSeparator: String
+    subsecondSeparator: String,
+    lapHold: Duration
 ): SecondTimeLine? {
-    val otherTime = rememberFormattedTime(watch, tickerFlow, !showCurrentLapTime, precision, subsecondSeparator)
+    val otherTime = rememberFormattedTime(watch, tick, !showCurrentLapTime, precision, subsecondSeparator, lapHold)
     val label = if (showCurrentLapTime) {
         stringResource(R.string.label_total_time)
     } else {
-        stringResource(R.string.label_lap_in_progress, watch.currentLapNumber)
+        stringResource(R.string.label_lap_in_progress, shownLapNumber)
     }
     if (!showCurrentLapTime && watch.currentRunLaps.isEmpty()) {
         return null
@@ -187,30 +199,40 @@ private fun rememberSecondTimeLine(
     return SecondTimeLine(label) { otherTime.value }
 }
 
-/**
- * The displayed time: total, or since the last lap ([showCurrentLapTime]).
- *
- * Performance: the ticker fires up to 60x/s. It is deliberately NOT read in the tile's body (that
- * would re-run the whole tile on every tick). Only the derived time string reads it, and
- * derivedStateOf notifies its single reader (the time Text) only when the displayed string
- * actually changes. Stopped watches do not collect the ticker at all.
- */
+/** The time to show a running watch at; stopped watches do not collect the ticker at all. */
 @Composable
-private fun rememberFormattedTime(
-    watch: StopwatchItem,
-    tickerFlow: StateFlow<Long>,
-    showCurrentLapTime: Boolean,
-    precision: AppPrecision,
-    subsecondSeparator: String
-): State<String> {
-    val tick = produceState(initialValue = SystemClock.elapsedRealtimeNanos(), watch.isRunning, tickerFlow) {
+private fun rememberTick(watch: StopwatchItem, tickerFlow: StateFlow<Long>): State<Long> =
+    produceState(initialValue = SystemClock.elapsedRealtimeNanos(), watch.isRunning, tickerFlow) {
         if (watch.isRunning) {
             tickerFlow.collect { value = it }
         }
     }
-    return remember(watch, showCurrentLapTime, precision, subsecondSeparator) {
-        derivedStateOf {
-            val nowNanos = if (watch.isRunning) tick.value else 0L
+
+/**
+ * The displayed time: total, or since the last lap ([showCurrentLapTime]). For [lapHold] after a
+ * lap both stand still at that lap.
+ *
+ * Performance: the ticker fires up to 60x/s. It is deliberately NOT read in the tile's body (that
+ * would re-run the whole tile on every tick). Only the derived time string reads it, and
+ * derivedStateOf notifies its single reader (the time Text) only when the displayed string
+ * actually changes.
+ */
+@Composable
+private fun rememberFormattedTime(
+    watch: StopwatchItem,
+    tick: State<Long>,
+    showCurrentLapTime: Boolean,
+    precision: AppPrecision,
+    subsecondSeparator: String,
+    lapHold: Duration
+): State<String> = remember(watch, tick, showCurrentLapTime, precision, subsecondSeparator, lapHold) {
+    derivedStateOf {
+        val nowNanos = if (watch.isRunning) tick.value else 0L
+        val heldLap = watch.heldLap(nowNanos, lapHold)
+        if (heldLap != null) {
+            val millis = if (showCurrentLapTime) heldLap.lapTimeMillis else heldLap.totalTimeMillis
+            TimeFormatter.formatTime(millis, precision, subsecondSeparator)
+        } else {
             val millis = displayedMillis(watch, nowNanos, showCurrentLapTime)
             TimeFormatter.formatTime(millis, precision, subsecondSeparator, running = watch.isRunning)
         }

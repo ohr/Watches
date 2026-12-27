@@ -4,8 +4,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.ear.watches.data.model.AppPrecision
+import org.ear.watches.data.model.LapHold
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.session.timeline.SessionEvent
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.nanoseconds
 
 /**
  * Messages between a Wear OS remote and the phone it is paired with. The remote shows the phone's
@@ -89,6 +92,7 @@ sealed interface RemoteMessage {
  * @property nextWatchId The watch whose next lap is expected first.
  * @property totalWatches All watches of the phone, also those not in [watches] (minimized ones).
  * @property canAddWatches False on a phone that has joined shared watches: only the host adds and removes.
+ * @property lapHoldSeconds The phone's setting, see [LapHold].
  * @property namePrefix What the phone names new watches, in its language ("Athlete"); see [NewWatch].
  */
 @Serializable
@@ -98,7 +102,8 @@ data class RemoteWatches(
     val precision: AppPrecision,
     val totalWatches: Int = watches.size,
     val canAddWatches: Boolean = true,
-    val namePrefix: String? = null
+    val namePrefix: String? = null,
+    val lapHoldSeconds: Int = LapHold.DEFAULT_SECONDS
 ) {
     companion object {
         /** Keeps the state below the 100 KB limit of a data item, far above what fits a wrist. */
@@ -183,6 +188,14 @@ data class RemoteWatch(
     /** Time of the lap in progress (when stopped: since the last lap) at [nowNanos], as [timeAt]. */
     fun lapTimeAt(nowNanos: Long): Long =
         (timeAt(nowNanos) - (lastLapTotalNanos ?: 0L)).coerceAtLeast(0L)
+
+    /** How long the lap just taken still shows at [nowNanos] (see [LapHold]); zero if it does not. */
+    fun lapHoldLeft(nowNanos: Long, hold: Duration): Duration {
+        if (!isRunning || lapCount == 0) {
+            return Duration.ZERO
+        }
+        return (hold - lapTimeAt(nowNanos).nanoseconds).coerceAtLeast(Duration.ZERO)
+    }
 
     /** The same watch on a clock that is [offsetNanos] behind. */
     fun shiftedBy(offsetNanos: Long): RemoteWatch =

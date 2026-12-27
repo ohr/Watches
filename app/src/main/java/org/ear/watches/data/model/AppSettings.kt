@@ -18,6 +18,8 @@ data class AppSettings(
     val hapticsEnabled: Boolean = true,
     val hardwareVolumeKeysEnabled: Boolean = true,
     val timePrecision: AppPrecision = AppPrecision.TENTHS,
+    /** How long a lap just taken shows, here and on the Wear OS remote; see [LapHold]. */
+    val lapHoldSeconds: Int = LapHold.DEFAULT_SECONDS,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val autoSortOption: AppAutoSortOption = AppAutoSortOption.NONE,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM_DEFAULT,
@@ -34,11 +36,6 @@ data class AppSettings(
     val prominentRunningNotification: Boolean = false,
     /** Writes a diagnostic log for bug reports (test phase); see `diagnostics/Diagnostics`. */
     val diagnosticLogEnabled: Boolean = false,
-    /**
-     * Enables sharing a timing session with other devices (proposal #19). Off by default: when
-     * off, no session controls are shown and no network or nearby-device features are used.
-     */
-    val sharedWatchesEnabled: Boolean = false,
     /** Name of this device's station in shared watches (e.g. "200 m"); blank = device name. */
     val stationName: String = "",
     val proposedAthleteNames: List<String> = emptyList(),

@@ -2,7 +2,10 @@ package org.ear.watches.remote
 
 import kotlinx.coroutines.flow.StateFlow
 import org.ear.watches.data.model.AppPrecision
+import org.ear.watches.data.model.LapHold
 import org.ear.watches.session.timeline.SessionEvent
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * What the screens of the watch app need, wherever the watches come from: the paired phone
@@ -31,6 +34,7 @@ interface WristTiming {
  * @property isConnected The last contact worked.
  * @property canAddWatches False if the list is full, or as [canRemoveWatches].
  * @property canRemoveWatches False if the phone has joined shared watches (only the host adds and removes).
+ * @property lapHold How long a lap just taken shows, see [LapHold].
  * @property waitingActions Actions the other side has not confirmed yet.
  */
 data class WristState(
@@ -41,7 +45,8 @@ data class WristState(
     val isConnected: Boolean = false,
     val canAddWatches: Boolean = true,
     val canRemoveWatches: Boolean = true,
-    val waitingActions: Int = 0
+    val waitingActions: Int = 0,
+    val lapHold: Duration = LapHold.DEFAULT_SECONDS.seconds
 ) {
     val anyRunning: Boolean get() = watches.any { it.timing.isRunning }
 

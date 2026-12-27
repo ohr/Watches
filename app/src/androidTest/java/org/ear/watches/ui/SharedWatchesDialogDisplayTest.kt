@@ -2,12 +2,11 @@ package org.ear.watches.ui
 
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -15,11 +14,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.ear.watches.R
-import org.ear.watches.data.model.AppSettings
+import org.ear.watches.data.model.StopwatchUiState
 import org.ear.watches.session.DeviceInfo
 import org.ear.watches.session.SharedSessionController
+import org.ear.watches.ui.components.GlobalControlBar
 import org.ear.watches.ui.dialogs.SharedWatchesDialog
-import org.ear.watches.ui.dialogs.SettingsDialog
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -27,7 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class SharedWatchesSettingDisplayTest {
+class SharedWatchesDialogDisplayTest {
 
     @get:Rule
     val compose = createComposeRule()
@@ -39,28 +38,18 @@ class SharedWatchesSettingDisplayTest {
     fun tearDown() = scope.cancel()
 
     @Test
-    fun hostJoinButton_onlyVisibleWhenSharedWatchesEnabled() {
-        var settings by mutableStateOf(AppSettings())
+    fun menuItem_opensSharedWatches() {
         var opened = false
         compose.setContent {
-            SettingsDialog(
-                settings = settings,
-                onToggleSound = {},
-                onToggleHaptics = {},
-                onToggleHardwareKeys = {},
-                onToggleSharedWatches = { settings = settings.copy(sharedWatchesEnabled = !settings.sharedWatchesEnabled) },
-                onOpenSharedWatches = { opened = true },
-                onSetPrecision = {},
-                onDismiss = {}
+            GlobalControlBar(
+                uiState = StopwatchUiState(),
+                onStartAll = {}, onStopAll = {}, onResetAll = {}, onFullResetAll = {},
+                onOpenDetails = {}, onOpenSettings = {}, onOpenHelp = {}, onOpenAbout = {},
+                onOpenSharedWatches = { opened = true }
             )
         }
-        val buttonText = context.getString(R.string.btn_shared_host_join)
-
-        compose.onNodeWithText(buttonText).assertDoesNotExist()
-
-        compose.onNodeWithText(context.getString(R.string.setting_shared_watches)).performScrollTo().performClick()
-
-        compose.onNodeWithText(buttonText).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.cd_more_actions)).performClick()
+        compose.onNodeWithText(context.getString(R.string.shared_title)).performClick()
         assertTrue(opened)
     }
 

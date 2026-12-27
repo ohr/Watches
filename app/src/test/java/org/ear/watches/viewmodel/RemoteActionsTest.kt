@@ -130,4 +130,11 @@ class RemoteActionsTest {
         viewModel.removeRemoteWatch(RemovedWatch("wrist", 3, "new", hadRuns = false))
         assertEquals(listOf(watch.id), viewModel.uiState.value.stopwatches.map { it.id })
     }
+
+    @Test
+    fun lapHold_isTwoSecondsByDefault_andTheRemoteGetsTheSetting() {
+        assertEquals(2, viewModel.uiState.value.toRemoteWatches().lapHoldSeconds)
+        viewModel.setLapHoldSeconds(0)
+        assertEquals(0, viewModel.uiState.value.toRemoteWatches().lapHoldSeconds)
+    }
 }

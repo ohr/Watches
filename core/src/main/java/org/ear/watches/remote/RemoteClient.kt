@@ -408,7 +408,8 @@ class RemoteClient(
             isConnected = isConnected,
             canAddWatches = content.canAddWatches && saved.totalWatches < RemoteWatches.MAX_WATCHES,
             canRemoveWatches = content.canAddWatches,
-            waitingActions = saved.waitingSeqs.size
+            waitingActions = saved.waitingSeqs.size,
+            lapHold = content.lapHoldSeconds.seconds
         )
     }
 

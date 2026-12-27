@@ -30,7 +30,7 @@
     <string name="help_share_desc">Partagez les résultats en texte (messageries) ou en tableau .csv (Excel, Google Sheets), ou tous les chronos comme fichier de sauvegarde. Importer restaure une sauvegarde (remplacer ou ajouter).</string>
     <string name="help_section_shared">Chronos partagés</string>
     <string name="help_shared_title">Chronométrer ensemble</string>
-    <string name="help_shared_desc">Plusieurs appareils chronomètrent les mêmes athlètes, p. ex. au départ et à l\'arrivée. Activez « Chronos partagés » dans les paramètres, puis ouvrez « Héberger ou rejoindre… ».</string>
+    <string name="help_shared_desc">Plusieurs appareils chronomètrent les mêmes athlètes, p. ex. au départ et à l\'arrivée. Ouvrez « Chronos partagés » dans le menu ⋮.</string>
     <string name="help_host_title">Héberger &amp; rejoindre</string>
     <string name="help_host_desc">Un appareil démarre comme hôte et affiche un code ; les autres le saisissent pour rejoindre. Rejoindre remplace les chronos de l\'appareil par ceux de l\'hôte. Seul l\'hôte gère les athlètes ; chaque appareil peut démarrer, arrêter et prendre des tours.</string>
     <string name="help_station_title">Noms de poste</string>
@@ -41,7 +41,7 @@
     <string name="help_offline_desc">Perdre la connexion n\'est pas un problème : chaque appareil enregistre ses temps, qui sont réconciliés à la reconnexion, même après un redémarrage de l\'app. Quand l\'hôte met fin à la connexion, chaque appareil garde ses chronos.</string>
     <string name="help_section_settings">Paramètres</string>
     <string name="help_settings_title">Affichage &amp; comportement</string>
-    <string name="help_settings_desc">Précision des résultats et des tours (un temps en cours affiche au plus les dixièmes, puis seulement les secondes à partir de 5 minutes), thème, taille du texte, langue, tri automatique, écran allumé, son, vibration, boutons de volume, notification et chronos partagés.</string>
+    <string name="help_settings_desc">Précision des résultats et des tours (un temps en cours affiche au plus les dixièmes, puis seulement les secondes à partir de 5 minutes), durée d\'affichage d\'un tour pris, thème, taille du texte, langue, tri automatique, écran allumé, son, vibration, boutons de volume et notification.</string>
     <string name="help_diagnostics_title">Journal de diagnostic et rapports</string>
     <string name="help_diagnostics_desc">Pour les tests : activez « Journal de diagnostic » dans les paramètres et l\'application enregistre ce qu\'elle fait, sans noms d\'athlètes. Après un problème, « Envoyer un rapport » regroupe le journal et les informations de l\'appareil pour l\'envoyer par e-mail ou messagerie. Si l\'application a planté ou ne répondait plus, elle propose un rapport au démarrage suivant. Rien ne quitte l\'appareil sans votre envoi.</string>
 </resources>
