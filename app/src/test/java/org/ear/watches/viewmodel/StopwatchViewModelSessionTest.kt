@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.setMain
 import org.ear.watches.data.model.StopwatchItem
 import org.ear.watches.session.SessionTiming
 import org.ear.watches.session.SessionWatches
+import org.ear.watches.remote.NewWatch
 import org.ear.watches.session.timeline.SessionEvent
 import org.ear.watches.session.timeline.SessionTimeline
 import org.ear.watches.ui.viewmodel.StopwatchViewModel
@@ -175,5 +176,23 @@ class StopwatchViewModelSessionTest {
         vm.lapStopwatch("anna")
         assertEquals(1, vm.uiState.value.stopwatches.single().currentRunLaps.size)
         assertEquals(1, session.recorded.size)
+    }
+
+    @Test
+    fun remoteActionsInSession_areRecordedAsEvents_andOnlyTheHostAddsWatches() {
+        for (isHost in listOf(true, false)) {
+            val vm = viewModel()
+            val session = FakeSession(isHost = isHost, roster = listOf(anna))
+            vm.attachSession(session)
+            session.begin()
+            assertEquals(isHost, vm.uiState.value.toRemoteWatches().canAddWatches)
+
+            vm.applyRemoteAction(SessionEvent.Type.START, "anna", time.currentTimeNanos - 500L)
+            assertEquals(listOf(SessionEvent.Type.START to listOf("anna")), session.recorded)
+            assertTrue(vm.uiState.value.stopwatches.single().isRunning)
+
+            vm.addRemoteWatch(NewWatch("wrist", 1, "new", "Athlete", position = 1))
+            assertEquals(if (isHost) 2 else 1, vm.uiState.value.stopwatches.size)
+        }
     }
 }

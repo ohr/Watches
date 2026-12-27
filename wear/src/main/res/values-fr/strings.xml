@@ -12,11 +12,15 @@
     <string name="position">%1$d/%2$d</string>
     <string name="open_phone_app">Ouvrez Coach Chronomètre sur votre téléphone</string>
     <string name="no_athletes">Aucun athlète. Ajoutez-en sur votre téléphone.</string>
-    <string name="phone_not_connected">Téléphone non connecté</string>
-    <string name="actions_waiting">Hors ligne · %1$d en attente</string>
+    <string name="offline">Hors ligne</string>
     <string name="running_channel">Chronos en cours</string>
     <string name="tile_description">Affiche le chrono en cours et ouvre l\'application</string>
     <string name="tile_running">En cours : %1$d</string>
     <string name="tile_athletes">Athlètes : %1$d</string>
     <string name="subsecond_separator">,</string>
+    <string name="add_watch">Ajouter un chrono</string>
+    <string name="default_athlete_prefix">Athlète</string>
+    <string name="only_host_adds">Seul l\'hôte peut ajouter des chronos</string>
+    <string name="remove_watch">Supprimer le chrono</string>
+    <string name="hold_to_remove">Maintenir : supprimer</string>
 </resources>

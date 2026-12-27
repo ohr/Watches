@@ -21,11 +21,24 @@ class RemoteHostTest {
     }
 
     private val applied = mutableListOf<Pair<Type, Long>>()
+    private val added = mutableListOf<String>()
     private val handled = MemoryHandled()
     private var boot = 7
 
     private fun host() = RemoteHost(
-        target = { type, _, atNanos -> applied += type to atNanos },
+        target = object : RemoteHost.Target {
+            override suspend fun apply(type: Type, watchId: String, atNanos: Long) {
+                applied += type to atNanos
+            }
+
+            override suspend fun add(watch: NewWatch) {
+                added += watch.id
+            }
+
+            override suspend fun remove(watch: RemovedWatch) {
+                added -= watch.id
+            }
+        },
         handled = handled,
         clock = { 1_000L },
         bootCount = { boot }
@@ -60,6 +73,27 @@ class RemoteHostTest {
         val ack = host().handle(actions(event(1, Type.START, 100), event(2, Type.LAP, null), event(3, Type.STOP, 300)))
         assertEquals(listOf(Type.START to 100L), applied)
         assertEquals(RemoteMessage.Ack(1), ack)
+    }
+
+    @Test
+    fun newWatches_areAddedOnce_alsoAfterAReboot() = runTest {
+        boot = 8
+        val message = RemoteMessage.Actions(emptyList(), 7, listOf(NewWatch("watch", 1, "x", "Athlete", 0)))
+        assertEquals(RemoteMessage.Ack(1), host().handle(message))
+        assertEquals(RemoteMessage.Ack(1), host().handle(message))
+        assertEquals(listOf("x"), added)
+        assertEquals(message, RemoteMessage.decode(RemoteMessage.encode(message)))
+    }
+
+    @Test
+    fun addingAndRemoving_happenInOrder() = runTest {
+        val message = RemoteMessage.Actions(
+            emptyList(), 7,
+            newWatches = listOf(NewWatch("watch", 1, "x", "Athlete", 0), NewWatch("watch", 3, "y", "Athlete", 0)),
+            removedWatches = listOf(RemovedWatch("watch", 2, "x", hadRuns = false))
+        )
+        assertEquals(RemoteMessage.Ack(3), host().handle(message))
+        assertEquals(listOf("y"), added)
     }
 
     @Test

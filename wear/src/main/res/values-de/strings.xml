@@ -12,11 +12,15 @@
     <string name="position">%1$d/%2$d</string>
     <string name="open_phone_app">Öffne Coach Stoppuhr auf deinem Telefon</string>
     <string name="no_athletes">Noch keine Athleten. Füge sie auf dem Telefon hinzu.</string>
-    <string name="phone_not_connected">Telefon nicht verbunden</string>
-    <string name="actions_waiting">Offline · %1$d ausstehend</string>
+    <string name="offline">Offline</string>
     <string name="running_channel">Laufende Stoppuhren</string>
     <string name="tile_description">Zeigt die laufende Stoppuhr und öffnet die App</string>
     <string name="tile_running">Aktiv: %1$d</string>
     <string name="tile_athletes">Athleten: %1$d</string>
     <string name="subsecond_separator">,</string>
+    <string name="add_watch">Neue Uhr</string>
+    <string name="default_athlete_prefix">Athlet</string>
+    <string name="only_host_adds">Nur der Gastgeber kann Uhren hinzufügen</string>
+    <string name="remove_watch">Uhr entfernen</string>
+    <string name="hold_to_remove">Halten zum Entfernen</string>
 </resources>

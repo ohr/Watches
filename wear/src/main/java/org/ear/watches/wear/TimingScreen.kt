@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -52,8 +55,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,6 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.LocalContentColor
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import kotlinx.coroutines.delay
@@ -79,28 +89,35 @@ private val StopRingColor = Color.White
 private val DeleteRingColor = Color(0xFFFF5449)
 private val EdgeWidth = 4.dp
 private val HoldRingWidth = 12.dp
+private val LapLineHeight = 26.dp
+private val LastLineHeight = 22.dp
 
 /** How far the crown scrolls per athlete. */
 private val CrownStep = 32.dp
 
-/** How long the screen stays on for a start. */
+/** How long the screen stays on for a start, and for the next lap or stop. */
 private val ReadyScreenTime = 2.minutes
+private val RunningScreenTime = 15.minutes
 
 /** Tabular digits, so a running time does not jump (as `TimeTypography` in the phone app). */
 object TimeStyles {
     val large = TextStyle(fontSize = 44.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum", letterSpacing = (-0.5).sp)
     val largeWithHours = large.copy(fontSize = 36.sp)
+    val lapInProgress = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
     val list = TextStyle(fontSize = 15.sp, fontFeatureSettings = "tnum")
 }
 
 /** The time of [watch], or dashes while it is not known. */
 @Composable
-fun timeText(watch: WristWatch, nowNanos: Long, precision: AppPrecision): String {
+fun timeText(watch: WristWatch, nowNanos: Long, precision: AppPrecision): String =
+    timeText(watch, nowNanos, precision, stringResource(R.string.subsecond_separator))
+
+private fun timeText(watch: WristWatch, nowNanos: Long, precision: AppPrecision, separator: String): String {
     if (!watch.isTimeKnown) {
         return "–:––"
     }
     val millis = watch.timing.timeAt(nowNanos) / 1_000_000L
-    return TimeFormatter.formatTime(millis, precision, stringResource(R.string.subsecond_separator), watch.timing.isRunning)
+    return TimeFormatter.formatTime(millis, precision, separator, watch.timing.isRunning)
 }
 
 /** One athlete; the whole screen is the button (see [TouchTarget]), the crown and swiping up or down change the athlete. */
@@ -109,10 +126,12 @@ fun TimingScreen(
     state: WristState,
     watch: WristWatch,
     onAction: (Type, id: String, atNanos: Long) -> Unit,
-    onStep: (steps: Int) -> Unit
+    onRemove: (id: String) -> Unit,
+    onStep: (steps: Int) -> Unit,
+    onMenu: () -> Unit
 ) {
     val touch = remember { TouchState() }
-    if (watch.timing.isRunning || isWaitingForStart(watch)) {
+    if (isInUse(watch, touch.count)) {
         KeepScreenOn()
     }
     Box(
@@ -120,14 +139,14 @@ fun TimingScreen(
             .fillMaxSize()
             .background(Color.Black)
             .crownSteps(onStep)
-            .timingActions(watch, onAction)
-            .timingTouch(watch.timing, touch, onAction, onStep)
+            .timingActions(watch, state.canRemoveWatches, onAction, onRemove)
+            .timingTouch(watch.timing, state.canRemoveWatches, touch, onAction, onRemove, onStep, onMenu)
     ) {
         if (watch.timing.phase == Phase.STOPPED) {
             StoppedHalves()
         }
         EdgeRings(Color(watch.timing.colorHex), touch)
-        SlidingTexts(state, watch)
+        SlidingTexts(state, watch, touch)
     }
 }
 
@@ -141,26 +160,31 @@ private fun KeepScreenOn() {
     }
 }
 
-/** True for the first [ReadyScreenTime] with a watch that is ready, so its start does not find a dark screen. */
+/**
+ * True while a touch may come any moment: for a time after the last touch ([touches] counts them),
+ * after changing the athlete, and after coming back to the app. Not forever, or a forgotten
+ * stopwatch would empty the battery.
+ */
 @Composable
-private fun isWaitingForStart(watch: WristWatch): Boolean {
-    val isReady = watch.timing.phase == Phase.READY
-    var isWaiting by remember(watch.id, isReady) { mutableStateOf(isReady) }
+private fun isInUse(watch: WristWatch, touches: Int): Boolean {
+    val phase = watch.timing.phase
+    var isInUse by remember(watch.id, phase, touches) { mutableStateOf(phase != Phase.STOPPED) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(watch.id, isReady) {
-        // Again whenever the app comes back to the front.
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            isWaiting = isReady
-            delay(ReadyScreenTime)
-            isWaiting = false
+    LaunchedEffect(watch.id, phase, touches) {
+        if (phase != Phase.STOPPED) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                isInUse = true
+                delay(if (phase == Phase.RUNNING) RunningScreenTime else ReadyScreenTime)
+                isInUse = false
+            }
         }
     }
-    return isWaiting
+    return isInUse
 }
 
 /** The texts of [watch]; those of another athlete slide in from the side they are on in the list. */
 @Composable
-private fun SlidingTexts(state: WristState, watch: WristWatch) {
+private fun SlidingTexts(state: WristState, watch: WristWatch, touch: TouchState) {
     val currentState by rememberUpdatedState(state)
     AnimatedContent(
         targetState = watch.id,
@@ -171,14 +195,12 @@ private fun SlidingTexts(state: WristState, watch: WristWatch) {
         },
         label = "athlete"
     ) { id ->
-        state.watch(id)?.let { TimingTexts(state, it) }
+        state.watch(id)?.let { TimingTexts(state, it, touch) }
     }
 }
 
 @Composable
-private fun TimingTexts(state: WristState, watch: WristWatch) {
-    val now by rememberNow(watch.timing.isRunning, state.precision)
-    val time = timeText(watch, now, state.precision)
+private fun TimingTexts(state: WristState, watch: WristWatch, touch: TouchState) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -188,7 +210,7 @@ private fun TimingTexts(state: WristState, watch: WristWatch) {
         if (state.isConnected) {
             Text(positionText(state, watch), Modifier.height(18.dp), style = MaterialTheme.typography.labelSmall)
         } else {
-            ConnectionText(state, Modifier.height(18.dp))
+            OfflineText(Modifier.height(18.dp))
         }
         Text(
             watch.timing.name,
@@ -198,10 +220,83 @@ private fun TimingTexts(state: WristState, watch: WristWatch) {
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium
         )
-        Text(time, maxLines = 1, style = if (time.count { it == ':' } > 1) TimeStyles.largeWithHours else TimeStyles.large)
-        Text(detailText(state, watch), Modifier.height(24.dp), maxLines = 1, style = TimeStyles.list)
-        Spacer(Modifier.height(18.dp))
+        TickingTimes(watch, state.precision, touch)
+        if (watch.timing.phase == Phase.READY) {
+            // In the place of the lap in progress.
+            DetailText(stringResource(R.string.tap_to_start), LapLineHeight)
+            DetailText(if (state.canRemoveWatches) stringResource(R.string.hold_to_remove) else "", LastLineHeight)
+        } else {
+            DetailText(lastLapText(state, watch), LastLineHeight)
+        }
     }
+}
+
+/**
+ * The time of the run and below it that of the lap in progress. Ten times a second there is a new
+ * digit: it is only drawn, without composing and laying out. That would be most of the work, and it
+ * costs battery as long as a stopwatch runs. While a finger is on a running watch, the times stand
+ * still (see [TouchState.frozenAtNanos]).
+ */
+@Composable
+private fun TickingTimes(watch: WristWatch, precision: AppPrecision, touch: TouchState) {
+    val timing = watch.timing
+    val now = rememberNow(timing.isRunning) { untilNextChange(timing, it, precision) }
+    val separator = stringResource(R.string.subsecond_separator)
+    val lapLabel = if (showsLapInProgress(watch)) stringResource(R.string.lap_result, timing.lapCount + 1, "") else null
+    val color = LocalContentColor.current
+    val measurer = rememberTextMeasurer()
+    val large = remember(measurer, color) { DrawnTexts(measurer, TimeStyles.large.copy(color = color)) }
+    val withHours = remember(measurer, color) { DrawnTexts(measurer, TimeStyles.largeWithHours.copy(color = color)) }
+    val lap = remember(measurer, color) { DrawnTexts(measurer, TimeStyles.lapInProgress.copy(color = color)) }
+    // Accessibility services get whole seconds.
+    val spoken by remember(watch, separator) {
+        derivedStateOf { timeText(watch, now.value, AppPrecision.SECONDS.takeIf { timing.isRunning } ?: precision, separator) }
+    }
+    val height = with(LocalDensity.current) { large.height.toDp() }
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .height(if (timing.phase == Phase.READY) height else height + LapLineHeight)
+            .semantics { text = AnnotatedString(spoken) }
+            // A layer of its own, so that the texts around it are not drawn again.
+            .graphicsLayer()
+            .drawBehind {
+                val shownAt = touch.frozenAtNanos ?: now.value
+                val time = timeText(watch, shownAt, precision, separator)
+                val texts = if (time.count { it == ':' } > 1) withHours else large
+                with(texts) { drawCentered(time, centerY = height.toPx() / 2) }
+                if (lapLabel != null) {
+                    val lapMillis = timing.lapTimeAt(shownAt) / 1_000_000L
+                    val lapTime = TimeFormatter.formatTime(lapMillis, precision, separator, timing.isRunning)
+                    with(lap) { drawCentered(lapTime, centerY = (height + LapLineHeight / 2).toPx(), label = lapLabel) }
+                }
+            }
+    )
+}
+
+/** In the first lap it is the same as the time of the run. */
+private fun showsLapInProgress(watch: WristWatch): Boolean =
+    watch.isTimeKnown && watch.timing.phase != Phase.READY && watch.timing.lapCount > 0
+
+/** Measures each character and label once; the digits are all equally wide ([TimeStyles]). */
+private class DrawnTexts(private val measurer: TextMeasurer, private val style: TextStyle) {
+    private val layouts = mutableMapOf<String, TextLayoutResult>()
+
+    val height: Int get() = layout("0").size.height
+
+    fun DrawScope.drawCentered(time: String, centerY: Float, label: String = "") {
+        val parts = listOf(label).filter { it.isNotEmpty() }.map(::layout) + time.map { layout(it.toString()) }
+        var x = (size.width - parts.sumOf { it.width.toDouble() }.toFloat()) / 2
+        for (part in parts) {
+            drawText(part, topLeft = Offset(x, centerY - part.size.height / 2f))
+            x += part.width
+        }
+    }
+
+    private val TextLayoutResult.width: Float get() = multiParagraph.maxIntrinsicWidth
+
+    private fun layout(text: String): TextLayoutResult =
+        layouts.getOrPut(text) { measurer.measure(text, style, maxLines = 1) }
 }
 
 @Composable
@@ -212,13 +307,26 @@ private fun positionText(state: WristState, watch: WristWatch): String {
     return stringResource(R.string.position, state.watches.indexOf(watch) + 1, state.watches.size)
 }
 
-/** The last lap, or what a tap does on a watch that is ready. */
 @Composable
-private fun detailText(state: WristState, watch: WristWatch): String {
+private fun DetailText(text: String, height: Dp) {
+    Text(
+        text,
+        Modifier.height(height),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        style = TimeStyles.list
+    )
+}
+
+/**
+ * The last lap. Nothing when stopped: the icons need the room, and the line above has the time
+ * since the last lap.
+ */
+@Composable
+private fun lastLapText(state: WristState, watch: WristWatch): String {
     val lapNanos = watch.timing.lastLapNanos
     return when {
-        watch.timing.phase == Phase.READY -> stringResource(R.string.tap_to_start)
-        lapNanos == null -> ""
+        lapNanos == null || watch.timing.phase == Phase.STOPPED -> ""
         else -> stringResource(
             R.string.lap_result,
             watch.timing.lapCount,
@@ -253,13 +361,13 @@ private fun EdgeRings(color: Color, touch: TouchState) {
     var now by remember { mutableLongStateOf(0L) }
     LaunchedEffect(touch.target) {
         now = 0L
-        while (touch.target?.hold != null) {
+        while (touch.target?.canHold == true) {
             withFrameNanos { now = SystemClock.elapsedRealtimeNanos() }
         }
     }
     Box(Modifier.fillMaxSize().drawBehind {
         drawRing(color, EdgeWidth, 1f)
-        val ringColor = if (touch.target == TouchTarget.RESET) DeleteRingColor else StopRingColor
+        val ringColor = if (touch.target?.deletes == true) DeleteRingColor else StopRingColor
         touch.progress(now)?.let { drawRing(ringColor, HoldRingWidth, it) }
     })
 }
@@ -312,7 +420,12 @@ class CrownSteps {
 
 /** The touch actions for accessibility services, which cannot hold or hit halves. */
 @Composable
-private fun Modifier.timingActions(watch: WristWatch, onAction: (Type, String, Long) -> Unit): Modifier {
+private fun Modifier.timingActions(
+    watch: WristWatch,
+    canRemove: Boolean,
+    onAction: (Type, String, Long) -> Unit,
+    onRemove: (String) -> Unit
+): Modifier {
     val types = when (watch.timing.phase) {
         Phase.READY -> listOf(Type.START to R.string.start)
         Phase.RUNNING -> listOf(Type.LAP to R.string.lap, Type.STOP to R.string.stop)
@@ -326,5 +439,10 @@ private fun Modifier.timingActions(watch: WristWatch, onAction: (Type, String, L
             true
         }
     }
-    return semantics(mergeDescendants = true) { customActions = actions }
+    val removal = CustomAccessibilityAction(stringResource(R.string.remove_watch)) {
+        onRemove(watch.id)
+        true
+    }
+    val isRemovable = canRemove && watch.timing.phase == Phase.READY
+    return semantics(mergeDescendants = true) { customActions = if (isRemovable) actions + removal else actions }
 }

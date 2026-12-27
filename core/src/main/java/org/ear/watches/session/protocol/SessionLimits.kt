@@ -1,6 +1,8 @@
 package org.ear.watches.session.protocol
 
 import org.ear.watches.data.model.StopwatchItem
+import org.ear.watches.remote.NewWatch
+import org.ear.watches.remote.RemovedWatch
 import org.ear.watches.session.timeline.SessionEvent
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -76,6 +78,14 @@ object SessionLimits {
     fun isPlausible(event: SessionEvent): Boolean =
         isId(event.deviceId) && isId(event.watchId) && event.seq >= 0 && event.rev >= 0 &&
             event.localTimeNanos >= 0 && event.wallClockMillis >= 0
+
+    /** A watch added on a Wear OS remote. */
+    fun isPlausible(watch: NewWatch): Boolean =
+        isId(watch.deviceId) && isId(watch.id) && watch.seq >= 0 && watch.position in 0 until MAX_WATCHES &&
+            watch.namePrefix == cleanText(watch.namePrefix)
+
+    fun isPlausible(watch: RemovedWatch): Boolean =
+        isId(watch.deviceId) && isId(watch.id) && watch.seq >= 0
 
     /** [event] with its texts cleaned (see [cleanText]). */
     fun cleaned(event: SessionEvent): SessionEvent = event.withTexts(::cleanText)

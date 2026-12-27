@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
             askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { timing.keepFresh() }
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { timing.keepFresh() }
         }
         readWatchId(intent)
         setContent {

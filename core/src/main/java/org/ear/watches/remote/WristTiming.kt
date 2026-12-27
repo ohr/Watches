@@ -13,11 +13,24 @@ interface WristTiming {
 
     /** Does [type] for [watchIds] as of [atNanos] on this device's clock; [state] shows it at once. */
     fun record(type: SessionEvent.Type, watchIds: List<String>, atNanos: Long)
+
+    /**
+     * Adds a watch at the end of the list; [state] shows it at once.
+     *
+     * @param defaultNamePrefix Its name without the number, if the phone has not told its own yet.
+     * @return its ID, or null if watches cannot be added here (see [WristState.canAddWatches]).
+     */
+    fun addWatch(defaultNamePrefix: String): String?
+
+    /** Removes a watch that is ready, with its recorded runs, if [WristState.canRemoveWatches]. */
+    fun removeWatch(id: String)
 }
 
 /**
  * @property isLoaded Watches have been received at least once.
  * @property isConnected The last contact worked.
+ * @property canAddWatches False if the list is full, or as [canRemoveWatches].
+ * @property canRemoveWatches False if the phone has joined shared watches (only the host adds and removes).
  * @property waitingActions Actions the other side has not confirmed yet.
  */
 data class WristState(
@@ -26,6 +39,8 @@ data class WristState(
     val precision: AppPrecision = AppPrecision.TENTHS,
     val isLoaded: Boolean = false,
     val isConnected: Boolean = false,
+    val canAddWatches: Boolean = true,
+    val canRemoveWatches: Boolean = true,
     val waitingActions: Int = 0
 ) {
     val anyRunning: Boolean get() = watches.any { it.timing.isRunning }

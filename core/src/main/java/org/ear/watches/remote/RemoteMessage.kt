@@ -30,11 +30,17 @@ sealed interface RemoteMessage {
 
     /**
      * Remote → phone: actions in the order of their `seq`, with `hostTimeNanos` on the phone's
-     * clock. Sent again until the phone confirms them with [Ack].
+     * clock. [newWatches] and [removedWatches] share the numbering, so events of a new watch come
+     * after it. Sent again until the phone confirms them with [Ack].
      */
     @Serializable
     @SerialName("actions")
-    data class Actions(val events: List<SessionEvent>, val hostBoot: Int?) : RemoteMessage
+    data class Actions(
+        val events: List<SessionEvent>,
+        val hostBoot: Int?,
+        val newWatches: List<NewWatch> = emptyList(),
+        val removedWatches: List<RemovedWatch> = emptyList()
+    ) : RemoteMessage
 
     /**
      * Phone → remote: all actions up to [lastSeq] are handled and need not be sent again. [state]
@@ -81,12 +87,18 @@ sealed interface RemoteMessage {
  * The watches as the remote shows them.
  *
  * @property nextWatchId The watch whose next lap is expected first.
+ * @property totalWatches All watches of the phone, also those not in [watches] (minimized ones).
+ * @property canAddWatches False on a phone that has joined shared watches: only the host adds and removes.
+ * @property namePrefix What the phone names new watches, in its language ("Athlete"); see [NewWatch].
  */
 @Serializable
 data class RemoteWatches(
     val watches: List<RemoteWatch>,
     val nextWatchId: String?,
-    val precision: AppPrecision
+    val precision: AppPrecision,
+    val totalWatches: Int = watches.size,
+    val canAddWatches: Boolean = true,
+    val namePrefix: String? = null
 ) {
     companion object {
         /** Keeps the state below the 100 KB limit of a data item, far above what fits a wrist. */
@@ -97,6 +109,42 @@ data class RemoteWatches(
             return RemoteWatches(shown, nextWatchId?.takeIf { id -> shown.any { it.id == id } }, precision)
         }
     }
+}
+
+/**
+ * A watch added on the remote. It gets its ID there, so it can be timed before the phone knows it.
+ *
+ * @property position Its place in the phone's list, from 0, as far as the remote knew it.
+ */
+@Serializable
+data class NewWatch(
+    val deviceId: String,
+    val seq: Long,
+    val id: String,
+    val namePrefix: String,
+    val position: Int
+) {
+    /**
+     * The watch, named and colored by its place like one added on the phone. A place further back if
+     * there are more watches by now ([existing]), so that no two get the same name.
+     */
+    fun toStopwatch(existing: Int = 0): StopwatchItem {
+        val place = maxOf(position, existing)
+        return StopwatchItem.newAt(place, "$namePrefix ${place + 1}").copy(id = id)
+    }
+}
+
+/**
+ * A watch removed on the remote.
+ *
+ * @property hadRuns Whether the remote knew of recorded runs. If not, but there are some on the
+ *   phone by now, they must not be lost.
+ */
+@Serializable
+data class RemovedWatch(val deviceId: String, val seq: Long, val id: String, val hadRuns: Boolean) {
+    /** False if [watch] was used on the phone in the meantime. */
+    fun appliesTo(watch: RemoteWatch): Boolean =
+        watch.phase == RemoteWatch.Phase.READY && (hadRuns || !watch.hasRuns)
 }
 
 /**
@@ -131,6 +179,10 @@ data class RemoteWatch(
     /** Time of the current run at [nowNanos], on the clock of [startTimeNanos]. */
     fun timeAt(nowNanos: Long): Long =
         if (isRunning) (nowNanos - startTimeNanos).coerceAtLeast(0L) else elapsedNanos
+
+    /** Time of the lap in progress (when stopped: since the last lap) at [nowNanos], as [timeAt]. */
+    fun lapTimeAt(nowNanos: Long): Long =
+        (timeAt(nowNanos) - (lastLapTotalNanos ?: 0L)).coerceAtLeast(0L)
 
     /** The same watch on a clock that is [offsetNanos] behind. */
     fun shiftedBy(offsetNanos: Long): RemoteWatch =

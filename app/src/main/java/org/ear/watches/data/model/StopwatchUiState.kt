@@ -77,8 +77,9 @@ data class StopwatchUiState(
     val canImport: Boolean get() = session == null
 
     /** What the Wear OS remote shows: the visible watches, and which one is expected next. */
-    fun toRemoteWatches(): RemoteWatches =
+    fun toRemoteWatches(namePrefix: String? = null): RemoteWatches =
         RemoteWatches.of(visibleStopwatches, activeFocusedWatchId, settings.timePrecision)
+            .copy(totalWatches = stopwatches.size, canAddWatches = canEditWatches, namePrefix = namePrefix)
 
     // ---- Transitions: each returns the new state, sorted and with a valid focus ---------------
 

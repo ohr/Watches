@@ -1,6 +1,10 @@
 package org.ear.watches.util
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
+import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import org.ear.watches.data.model.AppLanguage
@@ -55,4 +59,22 @@ class AppCompatLocaleController : LocaleController {
         }
         AppCompatDelegate.setApplicationLocales(locales)
     }
+}
+
+/**
+ * This context with the app language, for texts outside of activities: Android 13+ applies the
+ * per-app language to all contexts, older versions only to AppCompat activities.
+ */
+// AppBundleLocaleChanges: no Play Core language download is needed, because the bundle ships
+// all languages (`bundle { language { enableSplit = false } }` in app/build.gradle.kts).
+// Gradle lint sees that; the IDE inspection does not evaluate the Kotlin DSL and warns anyway.
+@SuppressLint("AppBundleLocaleChanges")
+fun Context.withAppLanguage(): Context {
+    val locales = AppCompatDelegate.getApplicationLocales()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || locales.isEmpty) {
+        return this
+    }
+    val config = Configuration(resources.configuration)
+    config.setLocales(LocaleList.forLanguageTags(locales.toLanguageTags()))
+    return createConfigurationContext(config)
 }

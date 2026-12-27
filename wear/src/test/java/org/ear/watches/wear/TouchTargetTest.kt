@@ -12,12 +12,12 @@ class TouchTargetTest {
 
     @Test
     fun onlyAStoppedWatch_hasHalves() {
-        assertEquals(TouchTarget.START, TouchTarget.at(Phase.READY, onLeftHalf = true))
-        assertEquals(TouchTarget.START, TouchTarget.at(Phase.READY, onLeftHalf = false))
-        assertEquals(TouchTarget.LAP_OR_STOP, TouchTarget.at(Phase.RUNNING, onLeftHalf = true))
-        assertEquals(TouchTarget.LAP_OR_STOP, TouchTarget.at(Phase.RUNNING, onLeftHalf = false))
-        assertEquals(TouchTarget.RESET, TouchTarget.at(Phase.STOPPED, onLeftHalf = true))
-        assertEquals(TouchTarget.RESUME, TouchTarget.at(Phase.STOPPED, onLeftHalf = false))
+        assertEquals(TouchTarget.START_OR_REMOVE, TouchTarget.at(Phase.READY, onLeftHalf = true, canRemove = true))
+        assertEquals(TouchTarget.START_OR_REMOVE, TouchTarget.at(Phase.READY, onLeftHalf = false, canRemove = true))
+        assertEquals(TouchTarget.LAP_OR_STOP, TouchTarget.at(Phase.RUNNING, onLeftHalf = true, canRemove = true))
+        assertEquals(TouchTarget.LAP_OR_STOP, TouchTarget.at(Phase.RUNNING, onLeftHalf = false, canRemove = true))
+        assertEquals(TouchTarget.RESET, TouchTarget.at(Phase.STOPPED, onLeftHalf = true, canRemove = true))
+        assertEquals(TouchTarget.RESUME, TouchTarget.at(Phase.STOPPED, onLeftHalf = false, canRemove = true))
     }
 
     @Test
@@ -36,16 +36,41 @@ class TouchTargetTest {
     }
 
     @Test
-    fun onlyAClearVerticalSwipe_changesTheAthlete() {
-        assertEquals(1, swipeSteps(x = 10f, y = -80f, minDistance = 64f))
-        assertEquals(-1, swipeSteps(x = -10f, y = 80f, minDistance = 64f))
-        assertEquals(0, swipeSteps(x = 0f, y = -50f, minDistance = 64f))
-        assertEquals(0, swipeSteps(x = 90f, y = 80f, minDistance = 64f))
+    fun swipes_needADirectionAndDistance_rightBelongsToTheSystem() {
+        assertEquals(Swipe.UP, Swipe.of(x = 10f, y = -80f, minDistance = 64f))
+        assertEquals(Swipe.DOWN, Swipe.of(x = -10f, y = 80f, minDistance = 64f))
+        assertEquals(Swipe.LEFT, Swipe.of(x = -90f, y = 80f, minDistance = 64f))
+        assertNull(Swipe.of(x = 90f, y = 10f, minDistance = 64f))
+        assertNull(Swipe.of(x = 0f, y = -50f, minDistance = 64f))
     }
 
     @Test
     fun startAndResume_doNotCareHowLong() {
         assertEquals(Type.START, TouchTarget.START.released(5.seconds))
         assertEquals(Type.START, TouchTarget.RESUME.released(5.seconds))
+    }
+
+    @Test
+    fun touchingARunningWatch_freezesTheTime_untilReleased() {
+        val touch = TouchState()
+        touch.begin(TouchTarget.LAP_OR_STOP, atNanos = 5L)
+        assertEquals(5L, touch.frozenAtNanos)
+        touch.end()
+        assertEquals(5L, touch.frozenAtNanos)
+        touch.release()
+        assertNull(touch.frozenAtNanos)
+        touch.begin(TouchTarget.RESUME, atNanos = 6L)
+        assertNull(touch.frozenAtNanos)
+    }
+
+    @Test
+    fun holdingAReadyWatch_removesIt_lettingGoEarlierStarts() {
+        assertEquals(TouchTarget.START, TouchTarget.at(Phase.READY, onLeftHalf = true, canRemove = false))
+        assertEquals(Type.START, TouchTarget.START_OR_REMOVE.released(990.milliseconds))
+        assertNull(TouchTarget.START_OR_REMOVE.hold)
+        val touch = TouchState()
+        touch.begin(TouchTarget.START_OR_REMOVE, atNanos = 0L)
+        assertNull(touch.progress(200_000_000L))
+        assertEquals(0.5f, touch.progress(500_000_000L))
     }
 }

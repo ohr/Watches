@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.diagnostics.Diag
 import org.ear.watches.session.sync.ClockModel
 import org.ear.watches.session.sync.SyncBurst
@@ -18,6 +19,8 @@ import org.ear.watches.session.sync.SyncExchange
 import org.ear.watches.session.sync.SyncSample
 import org.ear.watches.session.timeline.SessionEvent
 import java.util.UUID
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -65,8 +68,33 @@ class RemoteClient(
         val hostState: RemoteMessage.State?,
         val hostBoot: Int?,
         val bootCount: Int?,
-        val lastSeqBeforeReboot: Long
-    )
+        val lastSeqBeforeReboot: Long,
+        val newWatches: List<NewWatch> = emptyList(),
+        val removedWatches: List<RemovedWatch> = emptyList()
+    ) {
+        /** The numbers of everything the phone has not confirmed yet. */
+        val waitingSeqs: List<Long>
+            get() = (waiting.map { it.seq } + newWatches.map { it.seq } + removedWatches.map { it.seq }).sorted()
+
+        /** What the phone has told, or an empty list if a watch was added before the first contact. */
+        val content: RemoteWatches?
+            get() = hostState?.content
+                ?: RemoteWatches(emptyList(), null, AppPrecision.TENTHS).takeIf { newWatches.isNotEmpty() }
+
+        private val hostWatches: List<RemoteWatch> get() = hostState?.content?.watches.orEmpty()
+
+        /** The phone's watches and the new ones it does not know yet, without the removed ones. */
+        val watches: List<RemoteWatch>
+            get() {
+                val unknown = newWatches.filter { new -> hostWatches.none { it.id == new.id } }
+                return (hostWatches + unknown.map { RemoteWatch.of(it.toStopwatch()) })
+                    .filter { watch -> removedWatches.none { it.id == watch.id } }
+            }
+
+        /** How many watches the phone will have, also those it does not tell about. */
+        val totalWatches: Int
+            get() = (hostState?.content?.totalWatches ?: 0) - hostWatches.size + watches.size
+    }
 
     private var saved: Saved = restored()
     private var clockModel = ClockModel(saved.samples)
@@ -128,21 +156,63 @@ class RemoteClient(
         scope.launch { sendWaiting() }
     }
 
-    /** Keeps the state and the clock fresh; runs until cancelled. For the time the app is visible. */
+    override fun addWatch(defaultNamePrefix: String): String? {
+        if (!_state.value.canAddWatches) {
+            return null
+        }
+        val content = saved.content
+        val watch = NewWatch(
+            deviceId = saved.deviceId,
+            seq = saved.nextSeq,
+            id = UUID.randomUUID().toString(),
+            namePrefix = content?.namePrefix ?: defaultNamePrefix,
+            position = saved.totalWatches
+        )
+        Diag.i(TAG) { "Add ${watch.id}" }
+        update(saved.copy(nextSeq = saved.nextSeq + 1, newWatches = saved.newWatches + watch))
+        scope.launch { sendWaiting() }
+        return watch.id
+    }
+
+    override fun removeWatch(id: String) {
+        val watch = _state.value.watch(id)?.timing ?: return
+        if (!_state.value.canRemoveWatches || watch.phase != RemoteWatch.Phase.READY) {
+            return
+        }
+        Diag.i(TAG) { "Remove $id" }
+        val removed = RemovedWatch(saved.deviceId, saved.nextSeq, id, watch.hasRuns)
+        update(saved.copy(nextSeq = saved.nextSeq + 1, removedWatches = saved.removedWatches + removed))
+        scope.launch { sendWaiting() }
+    }
+
+    /**
+     * Keeps the state and the clock fresh; runs until cancelled. For the time the app is visible.
+     * The clocks are only compared again when needed: each time costs ten messages. While nothing
+     * runs, that waits until the next action (see [sendWaiting]).
+     */
     suspend fun keepFresh() {
+        var retryAfter = FIRST_RETRY
         while (true) {
             send(RemoteMessage.StateRequest)
             if (isConnected) {
-                sync()
+                if (clockModel.isEmpty || (_state.value.anyRunning && isSyncDue())) {
+                    sync()
+                }
                 sendWaiting()
             }
-            delay(if (isConnected) REFRESH_INTERVAL else RETRY_INTERVAL)
+            if (isConnected) {
+                retryAfter = FIRST_RETRY
+                delay(REFRESH_INTERVAL)
+            } else {
+                delay(retryAfter)
+                retryAfter = minOf(retryAfter * 2, LAST_RETRY)
+            }
         }
     }
 
     /** Sends the waiting actions, if any and if the phone is in range; returns when confirmed. */
     suspend fun sendWaiting() = sendMutex.withLock {
-        while (saved.waiting.isNotEmpty()) {
+        while (saved.waitingSeqs.isNotEmpty()) {
             if (isSyncDue() && !sync()) {
                 return@withLock
             }
@@ -154,11 +224,17 @@ class RemoteClient(
 
     /** @return true if the phone confirmed at least one action. */
     private suspend fun sendOnce(): Boolean {
-        val events = saved.waiting.take(MAX_ACTIONS).map(::converted)
+        val seqs = saved.waitingSeqs.take(MAX_ACTIONS)
+        val message = RemoteMessage.Actions(
+            events = saved.waiting.filter { it.seq <= seqs.last() }.map(::converted),
+            hostBoot = saved.hostBoot,
+            newWatches = saved.newWatches.filter { it.seq <= seqs.last() },
+            removedWatches = saved.removedWatches.filter { it.seq <= seqs.last() }
+        )
         val answer = CompletableDeferred<RemoteMessage.Ack>()
         openAck = answer
         try {
-            if (!send(RemoteMessage.Actions(events, saved.hostBoot))) {
+            if (!send(message)) {
                 return false
             }
             val ack = withTimeoutOrNull(ANSWER_TIMEOUT) { answer.await() }
@@ -166,7 +242,7 @@ class RemoteClient(
                 setConnected(false)
                 return false
             }
-            return ack.lastSeq >= events.first().seq
+            return ack.lastSeq >= seqs.first()
         } finally {
             openAck = null
             heldState?.let(::onState)
@@ -191,7 +267,19 @@ class RemoteClient(
 
     private fun isSyncDue(): Boolean {
         val last = clockModel.samples.lastOrNull() ?: return true
-        return (clock() - last.localTimeNanos).nanoseconds > MAX_SYNC_AGE
+        return (clock() - last.localTimeNanos).nanoseconds > maxSyncAge()
+    }
+
+    /**
+     * How long the last comparison is good enough. The drift between the clocks is known the better
+     * the longer they have been compared; looking ahead by half that time adds no more error than
+     * the comparisons themselves have.
+     */
+    private fun maxSyncAge(): Duration {
+        val samples = clockModel.samples
+        val end = samples.last().localTimeNanos
+        val start = samples.first { end - it.localTimeNanos <= ClockModel.DRIFT_WINDOW_NANOS }.localTimeNanos
+        return ((end - start).nanoseconds / 2).coerceIn(MIN_SYNC_AGE, MAX_SYNC_AGE)
     }
 
     /** Compares the clocks with a burst of pings. @return false if that did not work. */
@@ -263,7 +351,11 @@ class RemoteClient(
     }
 
     private fun onAck(ack: RemoteMessage.Ack) {
-        saved = saved.copy(waiting = saved.waiting.filter { it.seq > ack.lastSeq })
+        saved = saved.copy(
+            waiting = saved.waiting.filter { it.seq > ack.lastSeq },
+            newWatches = saved.newWatches.filter { it.seq > ack.lastSeq },
+            removedWatches = saved.removedWatches.filter { it.seq > ack.lastSeq }
+        )
         val state = ack.state
         if (state == null) {
             update(saved)
@@ -305,16 +397,18 @@ class RemoteClient(
 
     /** The phone's watches on this clock, with the waiting actions already done. */
     private fun projected(): WristState {
-        val content = saved.hostState?.content ?: return WristState(isConnected = isConnected)
+        val content = saved.content ?: return WristState(isConnected = isConnected)
         val offset = clockModel.offsetAt(clock())
         val waiting = saved.waiting.groupBy { it.watchId }
         return WristState(
-            watches = content.watches.map { projected(it, offset, waiting[it.id].orEmpty()) },
+            watches = saved.watches.map { projected(it, offset, waiting[it.id].orEmpty()) },
             nextWatchId = content.nextWatchId,
             precision = content.precision,
             isLoaded = true,
             isConnected = isConnected,
-            waitingActions = saved.waiting.size
+            canAddWatches = content.canAddWatches && saved.totalWatches < RemoteWatches.MAX_WATCHES,
+            canRemoveWatches = content.canAddWatches,
+            waitingActions = saved.waitingSeqs.size
         )
     }
 
@@ -343,9 +437,11 @@ class RemoteClient(
         private const val MAX_ACTIONS = 100
         private val ANSWER_TIMEOUT = 4.seconds
         private val REFRESH_INTERVAL = 60.seconds
-        private val RETRY_INTERVAL = 5.seconds
+        private val FIRST_RETRY = 5.seconds
+        private val LAST_RETRY = 40.seconds
 
-        /** Without a known drift this adds at most 4 ms to the error. */
-        private val MAX_SYNC_AGE = 75.seconds
+        /** Without a known drift this adds at most 3 ms to the error. */
+        private val MIN_SYNC_AGE = 55.seconds
+        private val MAX_SYNC_AGE = 5.minutes
     }
 }

@@ -37,6 +37,9 @@ import org.ear.watches.data.repository.StopwatchStateStore
 import org.ear.watches.data.util.SystemTimeProvider
 import org.ear.watches.data.util.TimeProvider
 import org.ear.watches.session.SessionTiming
+import org.ear.watches.remote.NewWatch
+import org.ear.watches.remote.RemoteWatch
+import org.ear.watches.remote.RemovedWatch
 import org.ear.watches.session.timeline.SessionEvent
 import org.ear.watches.util.LocaleController
 import org.ear.watches.util.StopwatchFileHelper
@@ -442,6 +445,25 @@ class StopwatchViewModel(
             updateWatch(id) { it.withRemoteAction(type, atNanos, atMillis) }
         }
         checkTicker()
+    }
+
+    /** Adds a watch from the Wear OS remote; ignored if it is there already or only the host may add. */
+    fun addRemoteWatch(watch: NewWatch) {
+        if (_uiState.value.watch(watch.id) != null) {
+            return
+        }
+        Diag.i(TAG) { "Remote add ${watch.id}" }
+        addWatches { existing -> listOf(watch.toStopwatch(existing)) }
+    }
+
+    /** Removes a watch from the Wear OS remote, unless it was used here in the meantime. */
+    fun removeRemoteWatch(removed: RemovedWatch) {
+        val watch = _uiState.value.watch(removed.id) ?: return
+        if (removed.appliesTo(RemoteWatch.of(watch))) {
+            deleteStopwatch(removed.id)
+        } else {
+            Diag.i(TAG) { "Remote remove ${removed.id} ignored, used here since" }
+        }
     }
 
     private fun isOutdated(type: SessionEvent.Type, watch: StopwatchItem, age: Duration): Boolean = when (type) {

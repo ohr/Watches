@@ -5,6 +5,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.ear.watches.remote.NewWatch
+import org.ear.watches.remote.RemovedWatch
 import org.ear.watches.session.timeline.SessionEvent.Type
 import org.ear.watches.ui.viewmodel.StopwatchViewModel
 import org.junit.jupiter.api.AfterEach
@@ -94,5 +96,38 @@ class RemoteActionsTest {
         val remote = viewModel.uiState.value.toRemoteWatches()
         assertEquals(listOf("Ben"), remote.watches.map { it.name })
         assertEquals(remote.watches.single().id, remote.nextWatchId)
+    }
+
+    @Test
+    fun watchAddedOnTheRemote_isAddedOnce_withItsId() {
+        val added = NewWatch("wrist", 1, "new", "Athlete", position = 1)
+        viewModel.addRemoteWatch(added)
+        viewModel.addRemoteWatch(added)
+        val watches = viewModel.uiState.value.stopwatches
+        assertEquals(listOf("Anna", "Athlete 2"), watches.map { it.name })
+        assertEquals("new", watches.last().id)
+        viewModel.applyRemoteAction(Type.START, "new", 100 * second)
+        assertTrue(viewModel.uiState.value.stopwatches.single { it.id == "new" }.isRunning)
+    }
+
+    @Test
+    fun remoteState_countsMinimizedWatchesToo() {
+        viewModel.toggleMinimized(watch.id)
+        val remote = viewModel.uiState.value.toRemoteWatches("Athlet")
+        assertEquals(0, remote.watches.size)
+        assertEquals(1, remote.totalWatches)
+        assertEquals("Athlet", remote.namePrefix)
+        assertTrue(remote.canAddWatches)
+    }
+
+    @Test
+    fun watchRemovedOnTheRemote_isRemoved_unlessItWasUsedHere() {
+        viewModel.applyRemoteAction(Type.START, watch.id, 100 * second)
+        viewModel.removeRemoteWatch(RemovedWatch("wrist", 1, watch.id, hadRuns = true))
+        assertEquals(1, viewModel.uiState.value.stopwatches.size)
+
+        viewModel.addRemoteWatch(NewWatch("wrist", 2, "new", "Athlete", position = 1))
+        viewModel.removeRemoteWatch(RemovedWatch("wrist", 3, "new", hadRuns = false))
+        assertEquals(listOf(watch.id), viewModel.uiState.value.stopwatches.map { it.id })
     }
 }

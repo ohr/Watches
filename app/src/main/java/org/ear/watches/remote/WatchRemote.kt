@@ -12,9 +12,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ear.watches.R
 import org.ear.watches.data.repository.StopwatchStateRepository
 import org.ear.watches.diagnostics.Diag
+import org.ear.watches.session.timeline.SessionEvent
 import org.ear.watches.ui.viewmodel.StopwatchViewModel
+import org.ear.watches.util.withAppLanguage
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -31,8 +34,15 @@ class WatchRemote(
     private val started = AtomicBoolean(false)
 
     private val host = RemoteHost(
-        target = { type, watchId, atNanos ->
-            withContext(Dispatchers.Main) { viewModel.applyRemoteAction(type, watchId, atNanos) }
+        target = object : RemoteHost.Target {
+            override suspend fun apply(type: SessionEvent.Type, watchId: String, atNanos: Long) =
+                withContext(Dispatchers.Main) { viewModel.applyRemoteAction(type, watchId, atNanos) }
+
+            override suspend fun add(watch: NewWatch) =
+                withContext(Dispatchers.Main) { viewModel.addRemoteWatch(watch) }
+
+            override suspend fun remove(watch: RemovedWatch) =
+                withContext(Dispatchers.Main) { viewModel.removeRemoteWatch(watch) }
         },
         handled = object : RemoteHost.HandledActions {
             override suspend fun lastSeq(deviceId: String): Long? =
@@ -64,7 +74,7 @@ class WatchRemote(
         scope.launch {
             viewModel.isRestored.first { it }
             viewModel.uiState
-                .map { it.toRemoteWatches() }
+                .map { it.toRemoteWatches(namePrefix()) }
                 .distinctUntilChanged()
                 .collect(::publish)
         }
@@ -99,7 +109,10 @@ class WatchRemote(
 
     /** On the main thread after everything queued there: shared watches update the UI state from it. */
     private suspend fun currentState(): RemoteMessage.State =
-        withContext(Dispatchers.Main) { state(viewModel.uiState.value.toRemoteWatches()) }
+        withContext(Dispatchers.Main) { state(viewModel.uiState.value.toRemoteWatches(namePrefix())) }
+
+    /** Read every time: the language may have been changed. */
+    private fun namePrefix(): String = context.withAppLanguage().getString(R.string.default_athlete_prefix)
 
     private fun state(watches: RemoteWatches) =
         RemoteMessage.State(watches, bootCount(), SystemClock.elapsedRealtimeNanos())

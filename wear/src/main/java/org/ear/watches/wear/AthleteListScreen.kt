@@ -1,11 +1,12 @@
 package org.ear.watches.wear
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,27 +26,33 @@ import org.ear.watches.data.model.AppPrecision
 import org.ear.watches.remote.WristState
 import org.ear.watches.remote.WristWatch
 import org.ear.watches.session.timeline.SessionEvent.Type
+import kotlin.time.Duration.Companion.milliseconds
+
+/** The watches started at different moments, so their seconds change at different moments too. */
+private val ListRefresh = 500.milliseconds
 
 @Composable
 fun AthleteListScreen(
     state: WristState,
     onOpen: (id: String) -> Unit,
-    onAction: (Type, ids: List<String>, atNanos: Long) -> Unit
+    onAction: (Type, ids: List<String>, atNanos: Long) -> Unit,
+    onAdd: () -> Unit,
+    onMenu: () -> Unit
 ) {
     if (state.watches.isEmpty()) {
-        EmptyList(state)
+        EmptyList(state, onAdd)
         return
     }
     val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
-    val now by rememberNow(state.anyRunning, AppPrecision.SECONDS)
+    val now = rememberNow(state.anyRunning) { ListRefresh }
     ScreenScaffold(scrollState = listState) { contentPadding ->
         ScalingLazyColumn(
             state = listState,
             contentPadding = contentPadding,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().swipeLeft(onMenu)
         ) {
             if (!state.isConnected) {
-                item { ConnectionText(state) }
+                item { OfflineText() }
             }
             if (state.watches.size > 1 && state.stoppedWatchIds.isNotEmpty()) {
                 item { StartAllButton { atNanos -> onAction(Type.START, state.stoppedWatchIds, atNanos) } }
@@ -58,22 +65,25 @@ fun AthleteListScreen(
 }
 
 @Composable
-private fun EmptyList(state: WristState) {
+private fun EmptyList(state: WristState, onAdd: () -> Unit) {
     val text = if (state.isLoaded) R.string.no_athletes else R.string.open_phone_app
-    Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-        Text(stringResource(text), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+    ) {
+        Text(stringResource(text), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+        AddWatchButton(state, onAdd)
     }
 }
 
-/** Says that the phone is out of range, and how many actions wait for it. */
+/** The phone is out of range; what is done meanwhile is sent later. */
 @Composable
-fun ConnectionText(state: WristState, modifier: Modifier = Modifier) {
-    val text = if (state.waitingActions > 0) {
-        stringResource(R.string.actions_waiting, state.waitingActions)
-    } else {
-        stringResource(R.string.phone_not_connected)
-    }
-    Text(text, modifier, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+fun OfflineText(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(R.string.offline), modifier,
+        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall
+    )
 }
 
 @Composable
@@ -87,12 +97,14 @@ private fun StartAllButton(onStart: (atNanos: Long) -> Unit) {
 }
 
 @Composable
-private fun AthleteButton(watch: WristWatch, nowNanos: Long, precision: AppPrecision, onClick: () -> Unit) {
+private fun AthleteButton(watch: WristWatch, now: State<Long>, precision: AppPrecision, onClick: () -> Unit) {
+    // Running times in whole seconds: the list is for finding an athlete, and redraws cost battery.
+    val shownPrecision = if (watch.timing.isRunning) AppPrecision.SECONDS else precision
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = ButtonDefaults.filledTonalButtonColors(contentColor = Color(watch.timing.colorHex)),
         label = { Text(watch.timing.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        secondaryLabel = { Text(timeText(watch, nowNanos, precision), style = TimeStyles.list) }
+        secondaryLabel = { Text(timeText(watch, now.value, shownPrecision), style = TimeStyles.list) }
     )
 }

@@ -1,7 +1,6 @@
 package org.ear.watches.service
 
 import org.ear.watches.diagnostics.Diag
-import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,12 +8,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.LocaleList
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -32,6 +28,7 @@ import org.ear.watches.WatchesApplication
 import org.ear.watches.data.util.SystemTimeProvider
 import org.ear.watches.data.util.TimeFormatter
 import org.ear.watches.ui.viewmodel.StopwatchViewModel
+import org.ear.watches.util.withAppLanguage
 
 /**
  * Foreground service that runs while at least one stopwatch is running.
@@ -52,22 +49,7 @@ class StopwatchService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    // AppBundleLocaleChanges: no Play Core language download is needed, because the bundle ships
-    // all languages (`bundle { language { enableSplit = false } }` in app/build.gradle.kts).
-    // Gradle lint sees that; the IDE inspection does not evaluate the Kotlin DSL and warns anyway.
-    @SuppressLint("AppBundleLocaleChanges")
-    override fun attachBaseContext(base: Context) {
-        // Android 13+ applies the per-app language to all contexts; older versions only to
-        // AppCompat activities, so localize the notification texts explicitly.
-        val locales = AppCompatDelegate.getApplicationLocales()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && !locales.isEmpty) {
-            val config = Configuration(base.resources.configuration)
-            config.setLocales(LocaleList.forLanguageTags(locales.toLanguageTags()))
-            super.attachBaseContext(base.createConfigurationContext(config))
-        } else {
-            super.attachBaseContext(base)
-        }
-    }
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.withAppLanguage())
 
     override fun onCreate() {
         super.onCreate()

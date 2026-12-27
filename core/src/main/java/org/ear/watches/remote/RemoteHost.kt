@@ -19,9 +19,13 @@ class RemoteHost(
     private val bootCount: () -> Int?
 ) {
     /** Where the actions go. */
-    fun interface Target {
+    interface Target {
         /** Does [type] for [watchId] as of [atNanos] on the phone's clock, never in the future. */
         suspend fun apply(type: SessionEvent.Type, watchId: String, atNanos: Long)
+
+        suspend fun add(watch: NewWatch)
+
+        suspend fun remove(watch: RemovedWatch)
     }
 
     /** The last handled action per remote; must survive an app restart. */
@@ -39,24 +43,65 @@ class RemoteHost(
 
     /** Applies the new ones of [message]; null if there is nothing to confirm. */
     suspend fun handle(message: RemoteMessage.Actions): RemoteMessage.Ack? = actionMutex.withLock {
-        val events = message.events.filter(SessionLimits::isPlausible).sortedBy { it.seq }
-        val deviceId = events.firstOrNull()?.deviceId ?: return null
+        val steps = steps(message)
+        val deviceId = steps.firstOrNull()?.deviceId ?: return null
         var lastSeq = handled.lastSeq(deviceId)
-        for (event in events) {
-            if (event.deviceId != deviceId || (lastSeq != null && event.seq <= lastSeq)) {
+        for (step in steps) {
+            if (step.deviceId != deviceId || (lastSeq != null && step.seq <= lastSeq)) {
                 continue
             }
             // Not converted to the phone's clock yet: it and all later ones have to come again.
-            val hostTime = event.hostTimeNanos ?: break
-            if (message.hostBoot == bootCount()) {
-                target.apply(event.type, event.watchId, minOf(hostTime, clock()))
-            } else {
-                Diag.i(TAG) { "Remote ${event.type} from before a reboot dropped" }
+            if (step is Step.Timing && step.event.hostTimeNanos == null) {
+                break
             }
-            handled.save(deviceId, event.seq)
-            lastSeq = event.seq
+            perform(step, isSameBoot = message.hostBoot == bootCount())
+            handled.save(deviceId, step.seq)
+            lastSeq = step.seq
         }
         lastSeq?.let { RemoteMessage.Ack(it) }
+    }
+
+    private sealed interface Step {
+        val deviceId: String
+        val seq: Long
+
+        class Timing(val event: SessionEvent) : Step {
+            override val deviceId get() = event.deviceId
+            override val seq get() = event.seq
+        }
+
+        class Adding(val watch: NewWatch) : Step {
+            override val deviceId get() = watch.deviceId
+            override val seq get() = watch.seq
+        }
+
+        class Removing(val watch: RemovedWatch) : Step {
+            override val deviceId get() = watch.deviceId
+            override val seq get() = watch.seq
+        }
+    }
+
+    /** Everything plausible in [message], in the order it was done. */
+    private fun steps(message: RemoteMessage.Actions): List<Step> {
+        val timing = message.events.filter(SessionLimits::isPlausible).map { Step.Timing(it) }
+        val adding = message.newWatches.filter(SessionLimits::isPlausible).map { Step.Adding(it) }
+        val removing = message.removedWatches.filter(SessionLimits::isPlausible).map { Step.Removing(it) }
+        return (timing + adding + removing).sortedBy { it.seq }
+    }
+
+    private suspend fun perform(step: Step, isSameBoot: Boolean) {
+        when (step) {
+            is Step.Adding -> target.add(step.watch)
+            is Step.Removing -> target.remove(step.watch)
+            is Step.Timing -> {
+                val hostTime = step.event.hostTimeNanos
+                if (isSameBoot && hostTime != null) {
+                    target.apply(step.event.type, step.event.watchId, minOf(hostTime, clock()))
+                } else {
+                    Diag.i(TAG) { "Remote ${step.event.type} from before a reboot dropped" }
+                }
+            }
+        }
     }
 
     private companion object {
